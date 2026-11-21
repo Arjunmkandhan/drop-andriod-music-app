@@ -8,14 +8,15 @@ lifecycleRuntimeKtx = "2.6.1"
 activityCompose = "1.8.0"
 kotlin = "2.2.10"
 composeBom = "2026.02.01"
-# Added ones for project
-ksp = "2.1.10-1.0.31" # Match your project's Kotlin version prefix
+
+# Added for project
+ksp = "2.2.10-2.0.2"
 media3 = "1.11.1"
 room = "2.8.0"
 work = "2.12.0"
 coil = "3.6.3"
 okhttp = "5.5.1"
-newpipe = "v0.27.1"
+newpipe = "0.26.5"
 desugar = "2.1.5"
 navigation = "2.9.0"
 
@@ -35,7 +36,6 @@ androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 
-# Added ones for project :
 # Jetpack Media3 (Audio + Video Player & Lock-Screen Session)
 androidx-media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
 androidx-media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
@@ -49,7 +49,7 @@ androidx-room-compiler = { group = "androidx.room", name = "room-compiler", vers
 # WorkManager & Networking (YouTube Extraction & Background Downloads)
 androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
-newpipe-extractor = { group = "com.github.TeamNewPipe", name = "NewPipeExtractor", version.ref = "newpipe" }
+newpipe-extractor = { group = "com.github.teamnewpipe", name = "newpipeextractor", version.ref = "newpipe" }
 desugar-jdk-libs-nio = { group = "com.android.tools", name = "desugar_jdk_libs_nio", version.ref = "desugar" }
 
 # Compose Navigation, Extended Icons & Coil 3 Image Loading
@@ -58,9 +58,7 @@ androidx-material-icons-extended = { group = "androidx.compose.material", name =
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
 
-
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
-
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
