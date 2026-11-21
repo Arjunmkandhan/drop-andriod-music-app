@@ -1,0 +1,62 @@
+# Project Context — MusicPlayer2
+
+## 1. Project Identity & Origin
+* **Project Name:** MusicPlayer2
+* **Repository Root:** `C:\Users\arjun\AndroidStudioProjects\MusicPlayer2`
+* **Android Package / Namespace:** `com.example.musicplayer`
+* **Target Platform:** Android-only (Native Kotlin + Jetpack Compose).
+* **Architectural Decision Log:**
+    * Initially considered cross-platform Dart/Flutter, but pivoted to **100% native Kotlin** to leverage direct POSIX/Java filesystem traversal (`MANAGE_EXTERNAL_STORAGE`), native JVM YouTube extraction (`NewPipeExtractor`), first-party background playback (`Jetpack Media3`), and hardware 4K stream muxing (`android.media.MediaMuxer`) without platform-channel overhead.
+    * Distribution is via direct sideloaded APK (not Google Play Store), allowing full device storage scanning (`All files access`) and local YouTube stream downloading.
+
+---
+
+## 2. Core Product Requirements
+
+### Feature A: VLC-Style Full-Storage Media Scanner & Local Player
+* Request `MANAGE_EXTERNAL_STORAGE` (with `READ_MEDIA_AUDIO` / `READ_MEDIA_VIDEO` / `READ_EXTERNAL_STORAGE` fallback).
+* Recursively traverse internal storage (`Environment.getExternalStorageDirectory()`) to discover all audio files (`.mp3`, `.flac`, `.m4a`, `.wav`, `.ogg`, `.opus`, `.aac`, `.wma`) and locally downloaded videos (`.mp4`, `.mkv`, `.webm`), including files inside folders ignored by Android `MediaStore` (e.g., `.nomedia` directories, messaging caches).
+* Extract embedded metadata (title, artist, album, duration, album art) via `MediaMetadataRetriever` and cache results in a local Room (SQLite) database for instant startup, paired with incremental background rescans.
+* Provide both an **All Songs** view and a **Folder Browser** view similar to VLC.
+
+### Feature B: Custom Playlists & Full Playback Controls
+* Create, rename, and delete custom playlists persisted in Room.
+* Add or remove local songs (and downloaded YouTube tracks) to/from any playlist.
+* **Custom Track Ordering:** Drag-and-drop reordering inside playlists (`position` integer column in Room) that immediately updates the active `Media3` playback queue.
+* **Playback Modes:** Background playback with lock-screen/notification controls (`MediaSessionService`), seek scrubbing, shuffle toggle, and 3-state repeat/loop cycling (`OFF` -> `LOOP_ALL` -> `LOOP_SINGLE`).
+
+### Feature C: In-App Ad-Free YouTube Browser & Multi-Format Downloader
+* Search and browse YouTube videos in-app without ads or API quotas using `NewPipeExtractor`.
+* Play YouTube streams directly in-app via `Media3` (`ExoPlayer`) with resolution switching.
+* **Multi-Format Download Sheet:** Allow downloading any YouTube video in any available stream format:
+    * **Video + Audio:** 4K (2160p), 1440p, 1080p, 720p, 480p, 360p (MP4).
+    * **Audio Only:** M4A / Opus at available bitrates (auto-indexed into the Local Songs library upon completion).
+    * **Video Only:** Raw adaptive video streams.
+* **Download Manager UI:** Real-time progress bars, transfer speeds, status states (`Queued`, `Downloading`, `Muxing`, `Completed`, `Failed`), and pause/cancel actions backed by `WorkManager`.
+* Locally downloaded videos and audio files must be playable offline inside the app and addable to playlists.
+
+---
+
+## 3. UI & Navigation Layout
+* **Theme:** Dark-first VLC-inspired media UI built with Jetpack Compose and Material 3 (`Theme.MusicPlayer`).
+* **Bottom Navigation Bar (3 Primary Tabs):**
+    1. `Songs` — All device audio + folder filter + search/sort.
+    2. `Playlists` — Custom playlists + auto-playlists + drag-and-drop track ordering.
+    3. `YouTube` — Top segmented toggle between **Browse/Search** and **Downloads**.
+* **Persistent Overlay:** A docked **Mini-Player** sitting directly above the bottom `NavigationBar`, expanding into a full-screen `ModalBottomSheet` / player screen with album art, seek bar, shuffle, loop mode, and live queue.
+
+---
+
+## 4. Locked Environment & Dependency Versions
+* **Build System:** Android Gradle Plugin (AGP) `9.3.3` (built-in Kotlin support; do **not** apply `org.jetbrains.kotlin.android` or `kotlinOptions`), Gradle `9.5.0`, JVM Target `17`.
+* **SDKs:** `compileSdk = 36`, `targetSdk = 36`, `minSdk = 26`, Core Library Desugaring enabled (`desugar_jdk_libs_nio:2.1.5`).
+* **Kotlin & KSP:** Kotlin `2.2.10`, KSP `2.2.10-2.0.2`.
+* **Key Libraries (`gradle/libs.versions.toml`):**
+    * `androidx.media3` (`media3-exoplayer`, `media3-session`, `media3-ui`): `1.11.1`
+    * `androidx.room` (`room-runtime`, `room-ktx`, `room-compiler`): `2.8.0`
+    * `androidx.work:work-runtime-ktx`: `2.12.0`
+    * `com.github.teamnewpipe:newpipeextractor`: `0.26.5` (via JitPack)
+    * `com.squareup.okhttp3:okhttp`: `5.5.1`
+    * `io.coil-kt.coil3` (`coil-compose`, `coil-network-okhttp`): `3.6.3`
+    * `androidx.navigation:navigation-compose`: `2.9.0`
+* **ProGuard / Keep Rules:** Located at `app/src/main/keepRules/rules.keep` (must preserve `org.mozilla.javascript.**` for NewPipeExtractor).

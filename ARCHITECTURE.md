@@ -1,0 +1,148 @@
+# System Architecture & Execution Plan — MusicPlayer2
+
+## 1. High-Level Architecture
+
+The application follows a **unidirectional data flow (UDF)** layered architecture with clear module boundaries so multiple agents can implement features concurrently against shared interfaces.
+
+```text
++-----------------------------------------------------------------------+
+|                         JETPACK COMPOSE UI LAYER                      |
+|  [SongsScreen]   [PlaylistsScreen]   [YouTubeScreen]   [PlayerSheet]  |
++--------|-----------------|------------------|----------------|--------+
+         |                 |                  |                |
+         v                 v                  v                v
++-----------------------------------------------------------------------+
+|                      VIEWMODELS & UI STATE HOLDERS                    |
+|   SongsViewModel   PlaylistViewModel   YouTubeViewModel   PlayerVM    |
++--------|-----------------|------------------|----------------|--------+
+         |                 |                  |                |
+         v                 v                  v                v
++-----------------------------------------------------------------------+
+|                    DOMAIN / REPOSITORY & CONTROLLERS                  |
+|  MediaLibraryRepo   PlaylistRepo   YouTubeRepo   PlayerController     |
++--------|-----------------|--------------|---------------|-------------+
+         |                 |              |               |
+         v                 v              v               v
++-----------------------------------------------------------------------+
+|                 DATA SOURCES, SERVICES & OS FRAMEWORK                 |
+|  [StorageScanner]  [Room SQLite]  [NewPipe/OkHttp]  [Media3 Service]  |
+|  (File.walkTopDown)  (Entities)   [WorkManager + NativeMediaMuxer]    |
++-----------------------------------------------------------------------+
+```
+
+---
+
+## 2. Package Structure & Module Ownership
+
+All source files live under `app/src/main/java/com/example/musicplayer/`:
+
+```text
+com.example.musicplayer/
+├── data/
+│   ├── local/
+│   │   ├── entity/
+│   │   │   ├── MediaItemEntity.kt        # Local audio/video metadata & file path
+│   │   │   ├── PlaylistEntity.kt         # Playlist header (id, name, createdAt)
+│   │   │   └── PlaylistTrackCrossRef.kt  # Join table with `position: Int`
+│   │   ├── dao/
+│   │   │   ├── MediaDao.kt               # Queries, search, folder grouping, upsert/delete
+│   │   │   └── PlaylistDao.kt            # CRUD + transactional drag-and-drop reorder
+│   │   ├── AppDatabase.kt                # Room database singleton
+│   │   ├── StorageScanner.kt             # Recursive storage walker + MediaMetadataRetriever
+│   │   └── MediaLibraryRepository.kt     # Coordinates scanner + Room Flows
+│   └── youtube/
+│       ├── OkHttpDownloader.kt           # NewPipe Extractor Downloader implementation
+│       ├── YouTubeModels.kt              # Clean domain models for videos & stream options
+│       └── YouTubeRepository.kt          # Search, stream manifest extraction, DASH pairing
+├── download/
+│   ├── NativeMediaMuxer.kt               # Lossless MP4 muxer (android.media.MediaMuxer)
+│   ├── MediaDownloadWorker.kt            # WorkManager CoroutineWorker + progress updates
+│   └── DownloadRepository.kt             # Enqueues jobs, observes WorkInfo, triggers scan
+├── player/
+│   ├── PlaybackService.kt                # Media3 MediaSessionService (background + lockscreen)
+│   └── PlayerController.kt               # Wraps MediaController (queue, shuffle, loop, seek)
+├── ui/
+│   ├── navigation/
+│   │   └── AppNavGraph.kt                # Bottom bar routes + nested playlist/player routes
+│   ├── components/
+│   │   ├── MiniPlayerBar.kt              # Docked mini-player above NavigationBar
+│   │   ├── FullPlayerSheet.kt            # Expanded player with queue, shuffle, loop controls
+│   │   └── PermissionGate.kt             # MANAGE_EXTERNAL_STORAGE + fallback prompt UI
+│   ├── songs/
+│   │   ├── SongsViewModel.kt
+│   │   └── SongsScreen.kt                # All Tracks tab + Folders tab + sort/search
+│   ├── playlists/
+│   │   ├── PlaylistViewModel.kt
+│   │   ├── PlaylistsScreen.kt            # Playlist grid/list + Create dialog
+│   │   └── PlaylistDetailScreen.kt       # Drag-and-drop Reorderable list + play controls
+│   ├── youtube/
+│   │   ├── YouTubeViewModel.kt
+│   │   ├── YouTubeScreen.kt              # Segmented tab: Browse vs Downloads
+│   │   ├── YouTubePlayerView.kt          # Media3 ExoPlayer surface for ad-free playback
+│   │   ├── FormatSelectionSheet.kt       # ModalBottomSheet for 4K/1080p/Audio streams
+│   │   └── DownloadsTab.kt               # Active & completed download list with progress
+│   └── theme/                            # Existing Color.kt, Theme.kt, Type.kt
+└── MainActivity.kt                       # Root Compose host, permission check, Scaffold
+```
+
+---
+
+## 3. Detailed Subsystem Specifications
+
+### 3.1 Full-Storage Scanner & Room Database (`data/local/`)
+* **Entities:**
+    * `MediaItemEntity`: `id: Long (PK, autoGenerate)`, `filePath: String (Unique Index)`, `folderPath: String`, `title: String`, `artist: String`, `album: String`, `durationMs: Long`, `sizeBytes: Long`, `dateAddedSec: Long`, `mediaType: MediaType` (`AUDIO` or `VIDEO`), `isYouTubeDownload: Boolean`.
+    * `PlaylistEntity`: `playlistId: Long (PK, autoGenerate)`, `name: String`, `createdAt: Long`.
+    * `PlaylistTrackCrossRef`: `playlistId: Long`, `mediaId: Long`, `position: Int` (Composite PK `["playlistId", "mediaId"]` + Index on `playlistId`).
+* **Scanner Algorithm (`StorageScanner.kt`):**
+    1. Check `Environment.isExternalStorageManager()`.
+    2. Walk `Environment.getExternalStorageDirectory()` using `File.walkTopDown()` on `Dispatchers.IO`, skipping hidden system directories (`/Android/data`, `/Android/obb`, `.thumbnails`) to prevent permission exceptions and junk audio assets.
+    3. Match extensions: Audio (`mp3`, `flac`, `m4a`, `wav`, `ogg`, `opus`, `aac`, `wma`) and Downloaded Videos (only inside app's download folder or user-selected folders, or tagged `VIDEO`).
+    4. Diff discovered paths against existing `filePath` entries in Room: only run `MediaMetadataRetriever` on **new or modified** files, and batch-delete stale Room rows whose files no longer exist on disk.
+* **Playlist Reordering (`PlaylistDao.kt`):**
+    * `@Transaction suspend fun reorderTracks(playlistId: Long, orderedMediaIds: List<Long>)` updates `position = index` for each track atomically.
+
+### 3.2 Media3 Background Playback Engine (`player/`)
+* **`PlaybackService.kt`:**
+    * Extends `MediaSessionService`.
+    * Builds `ExoPlayer` configured with `AudioAttributes` (`USAGE_MEDIA`, `CONTENT_TYPE_MUSIC`) and `setHandleAudioBecomingNoisy(true)` (auto-pauses when headphones disconnect).
+    * Exposes a `MediaSession` so Android SystemUI, lock screen, and Bluetooth devices control playback automatically.
+* **`PlayerController.kt`:**
+    * Connects asynchronously to `PlaybackService` via `MediaController.Builder`.
+    * Exposes reactive `StateFlow` properties: `currentMediaItem`, `isPlaying`, `currentPositionMs`, `durationMs`, `shuffleEnabled`, `repeatMode` (`Player.REPEAT_MODE_OFF`, `Player.REPEAT_MODE_ALL`, `Player.REPEAT_MODE_ONE`), and `activeQueue`.
+    * Syncs live playlist drag-and-drop edits via `mediaController.moveMediaItem(fromIndex, toIndex)`.
+
+### 3.3 Ad-Free YouTube Extraction (`data/youtube/`)
+* **`OkHttpDownloader.kt`:**
+    * Implements `org.schabi.newpipe.extractor.downloader.Downloader` using a shared `OkHttpClient` with desktop/mobile browser User-Agent headers.
+    * Initialized once in `Application.onCreate()` (or lazy singleton) via `NewPipe.init(OkHttpDownloader.instance)`.
+* **`YouTubeRepository.kt`:**
+    * `searchVideos(query: String): Result<List<YouTubeVideoItem>>` via `ServiceList.YouTube.getSearchExtractor(query)`.
+    * `getStreamOptions(videoUrl: String): Result<YouTubeStreamBundle>` via `StreamInfo.getInfo(ServiceList.YouTube, videoUrl)`:
+        * Extracts **Muxed Streams** (`videoStreams` — typically 360p MP4 with audio).
+        * Extracts **Adaptive Video-Only Streams** (`videoOnlyStreams` — 4K/2160p, 1440p, 1080p, 720p, 480p; filters best H.264/MP4 or VP9/WebM per resolution).
+        * Extracts **Audio-Only Streams** (`audioStreams` — M4A/AAC and Opus/WebM sorted by `averageBitrate`).
+
+### 3.4 Multi-Format Downloader & Native 4K Muxer (`download/`)
+* **Stream Selection Logic:**
+    * **Audio Only:** Downloads selected audio stream directly to `/storage/emulated/0/Music/MusicPlayer2/<sanitized_title>.<ext>`.
+    * **Muxed Video (<=360p):** Downloads directly to `/storage/emulated/0/Movies/MusicPlayer2/<sanitized_title>.mp4`.
+    * **High-Res DASH Video (720p / 1080p / 1440p / 4K):**
+        1. Downloads the chosen `videoOnlyStream` (preferring `MediaFormat.MPEG_4` / H.264 or compatible AVC1 track for `MediaMuxer`) to `context.cacheDir/vid_<workId>.mp4`.
+        2. Downloads the highest-bitrate `M4A` audio stream to `context.cacheDir/aud_<workId>.m4a`.
+        3. Invokes `NativeMediaMuxer.mux(videoCacheFile, audioCacheFile, finalOutputFile)` using `MediaExtractor` + `android.media.MediaMuxer` (`MUXER_OUTPUT_MPEG_4`) to copy sample buffers losslessly without re-encoding.
+        4. Deletes both temporary cache files and triggers `MediaLibraryRepository.insertDownloadedMedia(finalOutputFile)` so the file appears immediately in the app's local library.
+* **Resilience (`MediaDownloadWorker.kt`):**
+    * Extends `CoroutineWorker`, promotes itself to a foreground notification via `setForeground(ForegroundInfo(...))` (`FOREGROUND_SERVICE_TYPE_DATA_SYNC`), and emits progress (`progressPercent`, `bytesDownloaded`, `totalBytes`, `stage`) via `setProgress(...)`.
+
+---
+
+## 4. Phased Execution Plan for Agents
+
+| Phase | Target Package | Deliverable | Verification Criteria |
+| :--- | :--- | :--- | :--- |
+| **Phase 1: Storage & DB** | `data/local/` | Room entities, DAOs, `AppDatabase`, `StorageScanner`, `MediaLibraryRepository` | Grants `MANAGE_EXTERNAL_STORAGE`, scans device storage on `Dispatchers.IO`, persists tracks and playlists in SQLite. |
+| **Phase 2: Audio Engine** | `player/` | `PlaybackService` + `PlayerController` | Plays local MP3/FLAC/MP4 in background, survives Activity destruction, supports shuffle, `REPEAT_MODE_ONE`/`ALL`, and queue moves. |
+| **Phase 3: YouTube & Muxer** | `data/youtube/`, `download/` | `OkHttpDownloader`, `YouTubeRepository`, `NativeMediaMuxer`, `MediaDownloadWorker` | Searches YouTube without API keys, extracts 4K/1080p/M4A streams, downloads with progress, muxes 4K MP4 cleanly. |
+| **Phase 4: Local & Playlist UI** | `ui/songs/`, `ui/playlists/`, `ui/components/` | `SongsScreen` (All + Folders), `PlaylistsScreen`, `PlaylistDetailScreen` (drag-reorder), `MiniPlayerBar`, `FullPlayerSheet` | Users can browse folders, create playlists, drag-reorder songs, and control playback from mini/full player. |
+| **Phase 5: YouTube & App Wiring** | `ui/youtube/`, `ui/navigation/`, `MainActivity.kt` | `YouTubeScreen` (Browse + Downloads), `FormatSelectionSheet`, `AppNavGraph` | End-to-end flow: search YouTube -> watch ad-free -> download 4K/M4A -> play offline or add to playlist. |
