@@ -128,7 +128,7 @@ If you are running low on tokens during a session:
 - `MainActivity.kt` → constructs `AppDatabase`, repos, `PlayerController`, ViewModels; wraps `AppNavGraph` in `PermissionGate`
 - `ui/components/MediaArtwork.kt` → `LocalMediaArtwork` (LRU-cached embedded art), `EqualizerIndicator`, `formatDurationMs`, `formatBytes`
 - `ui/youtube/YouTubePlayerView.kt` → dedicated lifecycle-aware `ExoPlayer` using `MergingMediaSource` for adaptive HD/4K streams
-- `download/DownloadRepository.kt` → attaches `title:` / `label:` WorkManager tags so `DownloadsTab` retains metadata across process restarts
+- `download/DownloadRepository.kt` → attaches `title:` / `label:` WorkManager tags and persists retry payloads + dismissed IDs in `download_state_prefs` `SharedPreferences` so `DownloadsTab` supports retry/delete across restarts
 
 ---
 

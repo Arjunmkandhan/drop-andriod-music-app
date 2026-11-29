@@ -17,8 +17,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -39,12 +41,14 @@ import java.util.UUID
 
 /**
  * WorkManager-backed download queue tab displaying real-time transfer progress, muxing stage,
- * cancel controls, and instant offline playback for completed tracks.
+ * cancel/retry/delete controls, and instant offline playback for completed tracks.
  */
 @Composable
 fun DownloadsTab(
     downloads: List<DownloadItemState>,
     onCancel: (UUID) -> Unit,
+    onRetry: (UUID) -> Unit,
+    onDelete: (UUID) -> Unit,
     onPlayOffline: (String) -> Unit,
     onClearCompleted: () -> Unit,
     modifier: Modifier = Modifier,
@@ -107,6 +111,8 @@ fun DownloadsTab(
                 DownloadItemCard(
                     item = item,
                     onCancel = { onCancel(item.workId) },
+                    onRetry = { onRetry(item.workId) },
+                    onDelete = { onDelete(item.workId) },
                     onPlayOffline = {
                         item.outputPath?.let(onPlayOffline)
                     },
@@ -120,11 +126,14 @@ fun DownloadsTab(
 private fun DownloadItemCard(
     item: DownloadItemState,
     onCancel: () -> Unit,
+    onRetry: () -> Unit,
+    onDelete: () -> Unit,
     onPlayOffline: () -> Unit,
 ) {
     val isActive = !item.workState.isFinished
     val isSucceeded = item.workState == WorkInfo.State.SUCCEEDED
     val isFailed = item.workState == WorkInfo.State.FAILED
+    val isCancelled = item.workState == WorkInfo.State.CANCELLED
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -198,14 +207,38 @@ private fun DownloadItemCard(
                             tint = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier.size(20.dp),
                         )
+                        IconButton(onClick = onDelete) {
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = "Delete download entry",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
 
-                    isFailed -> {
-                        Icon(
-                            imageVector = Icons.Rounded.ErrorOutline,
-                            contentDescription = "Failed",
-                            tint = MaterialTheme.colorScheme.error,
-                        )
+                    isFailed || isCancelled -> {
+                        if (item.canRetry) {
+                            IconButton(onClick = onRetry) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = "Retry download",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.ErrorOutline,
+                                contentDescription = "Failed",
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                        IconButton(onClick = onDelete) {
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = "Delete download entry",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }

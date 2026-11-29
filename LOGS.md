@@ -97,4 +97,13 @@
 **Next agent should:** Run runtime/emulator verification (grant All Files Access, test local scan, playlist drag-reorder, YouTube search/playback, and WorkManager download/muxing) and add unit/Compose tests if requested.
 
 ---
+
+## [2026-11-30 00:34 IST] [ANTIGRAVITY] — Git version control timeline + Download Retry & Delete
+**Phase/Task:** Git / Downloads UX
+**Files changed:** `.gitignore`, `AGENT_PROTOCOL.md`, `AGENTS.md`, `download/DownloadRepository.kt`, `ui/youtube/YouTubeViewModel.kt`, `ui/youtube/DownloadsTab.kt`, `ui/youtube/YouTubeScreen.kt`, `SHARED.md`, `LOGS.md`
+**Summary:** Created a clean Conventional Commits timeline on `master` with tag `v0.1.0-stable` as a verified rollback point, polished `.gitignore`, and documented mandatory Git commit rules in `AGENT_PROTOCOL.md` and `AGENTS.md`. Added persistent per-item **Retry** (re-enqueues failed/cancelled jobs from stored `SharedPreferences` JSON payload and replaces the old entry) and **Delete** (cancels if active, removes retry payload, hides item ID persistently). Verified with `.\gradlew.bat assembleDebug` (`BUILD SUCCESSFUL`).
+**Breaking changes:** `DownloadRepository(workManager, appContext)` now requires `Context` in its constructor (use `DownloadRepository.create(context)`).
+**Next agent should:** Check `git log --oneline` for rollback points and run device/emulator QA for local scan, playback, and YouTube download retry/delete flows.
+
+---
 <!-- APPEND NEW ENTRIES ABOVE THIS LINE. Newest entries go at the bottom. -->

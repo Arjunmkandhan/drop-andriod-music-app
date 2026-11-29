@@ -1,6 +1,7 @@
 package com.example.musicplayer.download
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.work.Constraints
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
@@ -10,7 +11,10 @@ import com.example.musicplayer.data.youtube.StreamKind
 import com.example.musicplayer.data.youtube.YouTubeStreamOption
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapNotNull
+import org.json.JSONObject
 
 /**
  * UI-friendly snapshot of a download job tracked by WorkManager.
@@ -26,23 +30,42 @@ data class DownloadItemState(
     val outputPath: String?,
     val errorMessage: String?,
     val workState: WorkInfo.State,
+    val canRetry: Boolean = false,
+)
+
+private data class RetryPayload(
+    val videoUrl: String?,
+    val audioUrl: String?,
+    val title: String,
+    val label: String,
+    val extension: String,
+    val isAudioOnly: Boolean,
+    val pairedAudioUrl: String?,
 )
 
 /**
  * Coordinates WorkManager download requests and exposes reactive [WorkInfo] streams for the UI.
+ *
+ * Persists lightweight retry parameters and dismissed item IDs in [SharedPreferences] so users
+ * can retry failed/cancelled downloads or delete individual history entries even across restarts.
  */
-class DownloadRepository(private val workManager: WorkManager) {
+class DownloadRepository(
+    private val workManager: WorkManager,
+    appContext: Context,
+) {
+    private val prefs: SharedPreferences =
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val hiddenWorkIds = MutableStateFlow(
+        prefs.getStringSet(KEY_HIDDEN_IDS, emptySet())?.toSet().orEmpty(),
+    )
 
     /**
      * Enqueues a background download for [option] under [title].
-     *
-     * Metadata tags (`title:...`, `label:...`) are attached to the [OneTimeWorkRequest] so the
-     * Downloads UI can display the track name and quality even while the job is `ENQUEUED` or
-     * across process restarts.
      */
     fun enqueueDownload(option: YouTubeStreamOption, title: String): UUID {
         val isAudioOnly = option.kind == StreamKind.AUDIO_ONLY
-        val inputData = MediaDownloadWorker.buildInputData(
+        val payload = RetryPayload(
             videoUrl = if (isAudioOnly) null else option.streamUrl,
             audioUrl = if (isAudioOnly) option.streamUrl else null,
             title = title,
@@ -50,6 +73,65 @@ class DownloadRepository(private val workManager: WorkManager) {
             extension = option.extension,
             isAudioOnly = isAudioOnly,
             pairedAudioUrl = option.pairedAudioUrl,
+        )
+        return enqueuePayload(payload)
+    }
+
+    /**
+     * Re-enqueues a failed or cancelled download by [workId] and removes the old failed entry
+     * from the visible Downloads list. Returns the new request [UUID], or `null` if unavailable.
+     */
+    fun retryDownload(workId: UUID): UUID? {
+        val payload = readRetryPayload(workId) ?: return null
+        removeRetryPayload(workId)
+        hideWorkId(workId)
+        return enqueuePayload(payload)
+    }
+
+    /**
+     * Cancels [workId] if still active and permanently hides it from the Downloads tab.
+     */
+    fun deleteDownload(workId: UUID) {
+        workManager.cancelWorkById(workId)
+        removeRetryPayload(workId)
+        hideWorkId(workId)
+    }
+
+    /** Observes a single download request by its [workId]. */
+    fun observeDownload(workId: UUID): Flow<WorkInfo> =
+        workManager.getWorkInfoByIdFlow(workId).mapNotNull { it }
+
+    /** Observes all visible queued, active, completed, and failed downloads ordered newest-first. */
+    fun observeAllDownloads(): Flow<List<DownloadItemState>> = combine(
+        workManager.getWorkInfosByTagFlow(MediaDownloadWorker.WORK_TAG),
+        hiddenWorkIds,
+    ) { infos, hidden ->
+        infos.asSequence()
+            .filterNot { it.id.toString() in hidden }
+            .map { info -> info.toDownloadItemState() }
+            .toList()
+            .reversed()
+    }
+
+    /** Cancels an active or queued download while leaving its card visible (so user can retry/delete). */
+    fun cancelDownload(workId: UUID) {
+        workManager.cancelWorkById(workId)
+    }
+
+    /** Clears finished (succeeded/failed/cancelled) download history entries from WorkManager. */
+    fun clearCompletedHistory() {
+        workManager.pruneWork()
+    }
+
+    private fun enqueuePayload(payload: RetryPayload): UUID {
+        val inputData = MediaDownloadWorker.buildInputData(
+            videoUrl = payload.videoUrl,
+            audioUrl = payload.audioUrl,
+            title = payload.title,
+            label = payload.label,
+            extension = payload.extension,
+            isAudioOnly = payload.isAudioOnly,
+            pairedAudioUrl = payload.pairedAudioUrl,
         )
 
         val constraints = Constraints.Builder()
@@ -60,33 +142,52 @@ class DownloadRepository(private val workManager: WorkManager) {
             .setConstraints(constraints)
             .setInputData(inputData)
             .addTag(MediaDownloadWorker.WORK_TAG)
-            .addTag("$TAG_TITLE_PREFIX${title.take(100)}")
-            .addTag("$TAG_LABEL_PREFIX${option.label.take(60)}")
+            .addTag("$TAG_TITLE_PREFIX${payload.title.take(100)}")
+            .addTag("$TAG_LABEL_PREFIX${payload.label.take(60)}")
             .build()
 
+        saveRetryPayload(request.id, payload)
         workManager.enqueue(request)
         return request.id
     }
 
-    /** Observes a single download request by its [workId]. */
-    fun observeDownload(workId: UUID): Flow<WorkInfo> =
-        workManager.getWorkInfoByIdFlow(workId).mapNotNull { it }
-
-    /** Observes all queued, active, completed, and failed downloads ordered newest-first. */
-    fun observeAllDownloads(): Flow<List<DownloadItemState>> =
-        workManager.getWorkInfosByTagFlow(MediaDownloadWorker.WORK_TAG)
-            .mapNotNull { infos ->
-                infos.map { info -> info.toDownloadItemState() }.reversed()
-            }
-
-    /** Cancels an active or queued download. */
-    fun cancelDownload(workId: UUID) {
-        workManager.cancelWorkById(workId)
+    private fun hideWorkId(workId: UUID) {
+        val updated = hiddenWorkIds.value + workId.toString()
+        hiddenWorkIds.value = updated
+        prefs.edit().putStringSet(KEY_HIDDEN_IDS, updated).apply()
     }
 
-    /** Clears finished (succeeded/failed/cancelled) download history entries from WorkManager. */
-    fun clearCompletedHistory() {
-        workManager.pruneWork()
+    private fun saveRetryPayload(workId: UUID, payload: RetryPayload) {
+        val json = JSONObject().apply {
+            put("videoUrl", payload.videoUrl)
+            put("audioUrl", payload.audioUrl)
+            put("title", payload.title)
+            put("label", payload.label)
+            put("extension", payload.extension)
+            put("isAudioOnly", payload.isAudioOnly)
+            put("pairedAudioUrl", payload.pairedAudioUrl)
+        }
+        prefs.edit().putString("$KEY_RETRY_PREFIX$workId", json.toString()).apply()
+    }
+
+    private fun readRetryPayload(workId: UUID): RetryPayload? {
+        val raw = prefs.getString("$KEY_RETRY_PREFIX$workId", null) ?: return null
+        return runCatching {
+            val json = JSONObject(raw)
+            RetryPayload(
+                videoUrl = json.optString("videoUrl").ifBlank { null },
+                audioUrl = json.optString("audioUrl").ifBlank { null },
+                title = json.optString("title", "YouTube_Media"),
+                label = json.optString("label", ""),
+                extension = json.optString("extension", "mp4"),
+                isAudioOnly = json.optBoolean("isAudioOnly", false),
+                pairedAudioUrl = json.optString("pairedAudioUrl").ifBlank { null },
+            )
+        }.getOrNull()
+    }
+
+    private fun removeRetryPayload(workId: UUID) {
+        prefs.edit().remove("$KEY_RETRY_PREFIX$workId").apply()
     }
 
     private fun WorkInfo.toDownloadItemState(): DownloadItemState {
@@ -110,6 +211,8 @@ class DownloadRepository(private val workManager: WorkManager) {
             MediaDownloadWorker.KEY_PROGRESS_PERCENT,
             if (state == WorkInfo.State.SUCCEEDED) 100 else 0,
         )
+        val retryable = (state == WorkInfo.State.FAILED || state == WorkInfo.State.CANCELLED) &&
+            prefs.contains("$KEY_RETRY_PREFIX$id")
 
         return DownloadItemState(
             workId = id,
@@ -122,14 +225,20 @@ class DownloadRepository(private val workManager: WorkManager) {
             outputPath = data.getString(MediaDownloadWorker.KEY_OUTPUT_PATH),
             errorMessage = data.getString(MediaDownloadWorker.KEY_ERROR_MESSAGE),
             workState = state,
+            canRetry = retryable,
         )
     }
 
     companion object {
         private const val TAG_TITLE_PREFIX = "title:"
         private const val TAG_LABEL_PREFIX = "label:"
+        private const val PREFS_NAME = "download_state_prefs"
+        private const val KEY_HIDDEN_IDS = "hidden_work_ids"
+        private const val KEY_RETRY_PREFIX = "retry_"
 
-        fun create(context: Context): DownloadRepository =
-            DownloadRepository(WorkManager.getInstance(context.applicationContext))
+        fun create(context: Context): DownloadRepository {
+            val appCtx = context.applicationContext
+            return DownloadRepository(WorkManager.getInstance(appCtx), appCtx)
+        }
     }
 }

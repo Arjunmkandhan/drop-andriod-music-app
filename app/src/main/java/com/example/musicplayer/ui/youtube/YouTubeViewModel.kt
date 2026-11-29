@@ -217,6 +217,24 @@ class YouTubeViewModel(
         downloadRepository.cancelDownload(workId)
     }
 
+    fun retryDownload(workId: UUID) {
+        val retriedId = downloadRepository.retryDownload(workId)
+        _uiState.update {
+            it.copy(
+                statusMessage = if (retriedId != null) {
+                    "Retrying download..."
+                } else {
+                    "Retry details unavailable for this item"
+                },
+            )
+        }
+    }
+
+    fun deleteDownload(workId: UUID) {
+        downloadRepository.deleteDownload(workId)
+        _uiState.update { it.copy(statusMessage = "Removed from downloads") }
+    }
+
     fun clearFinishedDownloads() {
         downloadRepository.clearCompletedHistory()
     }

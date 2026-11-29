@@ -234,6 +234,8 @@ fun YouTubeScreen(
                     DownloadsTab(
                         downloads = downloads,
                         onCancel = viewModel::cancelDownload,
+                        onRetry = viewModel::retryDownload,
+                        onDelete = viewModel::deleteDownload,
                         onPlayOffline = viewModel::playDownloadedFile,
                         onClearCompleted = viewModel::clearFinishedDownloads,
                     )
