@@ -1,47 +1,105 @@
 package com.example.musicplayer
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.musicplayer.data.local.AppDatabase
+import com.example.musicplayer.data.local.MediaLibraryRepository
+import com.example.musicplayer.data.youtube.YouTubeRepository
+import com.example.musicplayer.download.DownloadRepository
+import com.example.musicplayer.player.PlayerController
+import com.example.musicplayer.ui.components.PermissionGate
+import com.example.musicplayer.ui.navigation.AppNavGraph
+import com.example.musicplayer.ui.playlists.PlaylistViewModel
+import com.example.musicplayer.ui.songs.SongsViewModel
 import com.example.musicplayer.ui.theme.MusicPlayerTheme
+import com.example.musicplayer.ui.youtube.YouTubeViewModel
 
+/**
+ * Single-Activity Jetpack Compose host wiring Room repositories, Media3 [PlayerController],
+ * WorkManager downloads, storage permissions, and [AppNavGraph].
+ */
 class MainActivity : ComponentActivity() {
+    private lateinit var playerController: PlayerController
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        val appContext = applicationContext
+        val database = AppDatabase.getInstance(appContext)
+        val mediaRepository = MediaLibraryRepository.create(appContext)
+        val youTubeRepository = YouTubeRepository()
+        val downloadRepository = DownloadRepository.create(appContext)
+        playerController = PlayerController(appContext)
+
         setContent {
-            MusicPlayerTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
+            MusicPlayerTheme(darkTheme = true, dynamicColor = false) {
+                val notificationLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.RequestPermission(),
+                ) { /* Notification permission is optional; media and downloads degrade gracefully. */ }
+
+                LaunchedEffect(Unit) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val granted = ContextCompat.checkSelfPermission(
+                            this@MainActivity,
+                            Manifest.permission.POST_NOTIFICATIONS,
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (!granted) {
+                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    }
+                }
+
+                val songsViewModel: SongsViewModel = viewModel(
+                    factory = SongsViewModel.factory(
+                        mediaRepository = mediaRepository,
+                        playlistDao = database.playlistDao(),
+                        playerController = playerController,
+                    ),
+                )
+                val playlistViewModel: PlaylistViewModel = viewModel(
+                    factory = PlaylistViewModel.factory(
+                        playlistDao = database.playlistDao(),
+                        playerController = playerController,
+                    ),
+                )
+                val youTubeViewModel: YouTubeViewModel = viewModel(
+                    factory = YouTubeViewModel.factory(
+                        youTubeRepository = youTubeRepository,
+                        downloadRepository = downloadRepository,
+                        mediaLibraryRepository = mediaRepository,
+                        playerController = playerController,
+                    ),
+                )
+
+                PermissionGate(
+                    onPermissionGranted = { songsViewModel.refreshLibrary() },
+                ) {
+                    AppNavGraph(
+                        songsViewModel = songsViewModel,
+                        playlistViewModel = playlistViewModel,
+                        youTubeViewModel = youTubeViewModel,
+                        playerController = playerController,
                     )
                 }
             }
         }
     }
-}
 
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    MusicPlayerTheme {
-        Greeting("Android")
+    override fun onDestroy() {
+        if (::playerController.isInitialized) {
+            playerController.close()
+        }
+        super.onDestroy()
     }
 }

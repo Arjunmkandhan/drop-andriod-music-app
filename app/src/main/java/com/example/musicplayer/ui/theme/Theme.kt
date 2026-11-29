@@ -1,44 +1,59 @@
 package com.example.musicplayer.ui.theme
 
-import android.app.Activity
 import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+    primary = AmberPrimary,
+    onPrimary = Color.White,
+    primaryContainer = AmberContainer,
+    onPrimaryContainer = AmberLight,
+    secondary = CyanSecondary,
+    onSecondary = Color.Black,
+    secondaryContainer = CyanContainer,
+    onSecondaryContainer = CyanSecondary,
+    tertiary = AmberLight,
+    background = ObsidianBg,
+    onBackground = TextPrimaryDark,
+    surface = ObsidianSurface,
+    onSurface = TextPrimaryDark,
+    surfaceVariant = ObsidianSurfaceVariant,
+    onSurfaceVariant = TextSecondaryDark,
+    surfaceContainerHigh = ObsidianSurfaceElevated,
+    outline = OutlineDark,
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
+    primary = AmberPrimary,
     onPrimary = Color.White,
+    primaryContainer = Color(0xFFFFE0C2),
+    onPrimaryContainer = Color(0xFF3B1800),
+    secondary = Color(0xFF00838F),
     onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    background = LightBg,
+    onBackground = TextPrimaryLight,
+    surface = LightSurface,
+    onSurface = TextPrimaryLight,
+    surfaceVariant = LightSurfaceVariant,
+    onSurfaceVariant = TextSecondaryLight,
 )
 
+/**
+ * Root theme for MusicPlayer2. Defaults to the dark-first Obsidian + Amber scheme
+ * (`dynamicColor = false`) so the custom media aesthetic stays consistent across devices.
+ */
 @Composable
 fun MusicPlayerTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
+    darkTheme: Boolean = true,
+    dynamicColor: Boolean = false,
+    content: @Composable () -> Unit,
 ) {
     val colorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
@@ -53,6 +68,6 @@ fun MusicPlayerTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,
-        content = content
+        content = content,
     )
 }
