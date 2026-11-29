@@ -1,15 +1,94 @@
+# ==========================================
+# Gradle & Build Artifacts
+# ==========================================
+.gradle/
+.kotlin/
+build/
+**/build/
+capture/
+captures/
+out/
+bin/
+gen/
+.gradletasknamecache
+
+# Keep Gradle Wrapper JAR & Properties
+!gradle/wrapper/gradle-wrapper.jar
+!gradle/wrapper/gradle-wrapper.properties
+
+# ==========================================
+# Android Studio / IntelliJ IDEA
+# ==========================================
+.idea/*
+!.idea/codeStyles/
+!.idea/inspectionProfiles/
+!.idea/runConfigurations/
 *.iml
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+*.iws
+*.ipr
+.navigation/
+.cxx/
+.externalNativeBuild/
+
+# ==========================================
+# Local Machine Config & Secrets
+# ==========================================
 local.properties
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+google-services.json
+.env
+.env.*
+
+# ==========================================
+# Compiled Binaries, Logs & Profiling
+# ==========================================
+*.apk
+*.aab
+*.ap_
+*.aar
+*.dex
+*.class
+*.log
+*.hprof
+proguard/
+mapping.txt
+
+# ==========================================
+# Local Media / Downloaded Test Artifacts
+# (Prevents accidentally committing test MP3s/4K MP4s)
+# ==========================================
+*.mp3
+*.flac
+*.m4a
+*.wav
+*.ogg
+*.opus
+*.mp4
+*.mkv
+*.webm
+downloads/
+sample_media/
+
+# ==========================================
+# AI Agent Temporary Scratch Files
+# (Keep AGENTS.md, CONTEXT.md, ARCHITECTURE.md, SHARED.md, TASKS.md tracked)
+# ==========================================
+.claude/
+.cursor/
+.aider*
+*.bak
+*.tmp
+
+# ==========================================
+# OS-Specific Metadata
+# ==========================================
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
