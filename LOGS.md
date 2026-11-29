@@ -1,0 +1,100 @@
+# MusicPlayer2 — Agent Change Log
+
+> **Purpose:** Chronological record of every significant change made by any AI agent.
+> Every agent MUST append an entry here when it completes work. This file is the
+> fastest way for any new agent to understand what changed and when, without reading
+> every source file.
+>
+> **Format:**
+> ```
+> ## [YYYY-MM-DD HH:MM IST] [AGENT] — Short title
+> **Phase/Task:** T-XX | Build | Config | Bug
+> **Files changed:** comma-separated list
+> **Summary:** 2-4 sentence plain-English description of what was done and why.
+> **Breaking changes:** None | description
+> **Next agent should:** what to do next
+> ```
+
+---
+
+## [2026-11-21 22:25 IST] [SETUP] — Project initialised
+**Phase/Task:** Project Init
+**Files changed:** `gradle/libs.versions.toml`, `app/build.gradle.kts`, `settings.gradle.kts`, `AndroidManifest.xml`, `gradle.properties`
+**Summary:** Android project bootstrapped with AGP 9.3.3, Kotlin 2.2.10, KSP 2.2.10-2.0.2. All core dependencies declared — Media3 1.11.1, Room 2.8.0, WorkManager 2.12.0, NewPipe 0.26.5, Coil 3.0.4, OkHttp, Navigation Compose. JitPack added for NewPipe.
+**Breaking changes:** None
+**Next agent should:** Implement T-01 (Room entities and DAOs)
+
+---
+
+## [2026-11-29 ~10:00 IST] [CODEX] — Room DB, entities, DAOs (T-01)
+**Phase/Task:** T-01
+**Files changed:** `data/local/entity/MediaItemEntity.kt`, `data/local/entity/PlaylistEntity.kt`, `data/local/entity/PlaylistTrackCrossRef.kt`, `data/local/dao/MediaDao.kt`, `data/local/dao/PlaylistDao.kt`, `data/local/AppDatabase.kt`, `data/local/Converters.kt`
+**Summary:** Full Room database layer created. Three entities: MediaItemEntity (audio/video metadata), PlaylistEntity (playlist headers), PlaylistTrackCrossRef (join table with position for drag-reorder). Both DAOs with full CRUD, search, folder grouping. Singleton AppDatabase. Verified: `BUILD SUCCESSFUL`.
+**Breaking changes:** None
+**Next agent should:** Implement T-02 (StorageScanner + MediaLibraryRepository)
+
+---
+
+## [2026-11-29 ~12:00 IST] [CODEX] — Storage Scanner & Library Repo (T-02)
+**Phase/Task:** T-02
+**Files changed:** `data/local/StorageScanner.kt`, `data/local/MediaLibraryRepository.kt`, `AndroidManifest.xml`
+**Summary:** VLC-style recursive storage scanner using File.walkTopDown() on Dispatchers.IO. Skips /Android/data, /Android/obb, .thumbnails. Handles MANAGE_EXTERNAL_STORAGE (API 30+), READ_MEDIA_AUDIO/VIDEO (API 33+), and READ_EXTERNAL_STORAGE (API ≤32) gracefully. MediaLibraryRepository does incremental diff-sync — only re-extracts metadata for new/modified files. Verified: `BUILD SUCCESSFUL`.
+**Breaking changes:** None
+**Next agent should:** Implement T-03 (Media3 PlaybackService + PlayerController)
+
+---
+
+## [2026-11-29 ~14:00 IST] [CODEX] — Media3 Playback Engine (T-03)
+**Phase/Task:** T-03
+**Files changed:** `player/PlaybackService.kt`, `player/PlayerController.kt`, `AndroidManifest.xml`
+**Summary:** PlaybackService extends MediaSessionService — ExoPlayer with AudioAttributes (USAGE_MEDIA/CONTENT_TYPE_MUSIC), handles audio-becoming-noisy (auto-pause on headphone disconnect), cleans up ExoPlayer+MediaSession in onDestroy. PlayerController connects asynchronously via MediaController.Builder, exposes StateFlows for all playback state, and implements playQueue, seek, skip, shuffle, 3-state repeat cycle, and drag-reorder (moveMediaItem). Verified: `BUILD SUCCESSFUL`.
+**Breaking changes:** None
+**Next agent should:** Implement T-04 (YouTube data layer) and T-06 (UI components) in parallel
+
+---
+
+## [2026-11-29 ~15:00 IST] [CODEX] — Compose BOM + Coil downgrade (Build fix)
+**Phase/Task:** Build fix
+**Files changed:** `gradle/libs.versions.toml`, `gradle.properties`
+**Summary:** Compose BOM downgraded from 2026.02.01 to 2025.02.00, Coil downgraded from 3.6.3 to 3.0.4. Both newer versions require Kotlin 2.4 metadata but AGP 9.3.3's built-in compiler is locked to Kotlin 2.2.10. Added `android.disallowKotlinSourceSets=false` for KSP generated Room sources.
+**Breaking changes:** Coil API: use `coil3.compose.AsyncImage` and `coil3.request.ImageRequest` (unchanged from 3.x API)
+**Next agent should:** No action needed on build system; proceed with feature tickets
+
+---
+
+## [2026-11-29 23:32 IST] [ANTIGRAVITY] — OkHttp downgrade 5.5.1 → 4.12.0 (Build fix)
+**Phase/Task:** Build fix / BREAKING CHANGE
+**Files changed:** `gradle/libs.versions.toml`, `SHARED.md`, `CONTEXT.md`
+**Summary:** OkHttp 5.5.1 declares minCompileSdk=37 in its AAR metadata, conflicting with this project's compileSdk=36. Android SDK 37 is not a stable release, so compileSdk was NOT bumped. OkHttp downgraded to 4.12.0 (current stable). Zero call-site changes needed — the API surface used (OkHttpClient builder, interceptors) is identical between 4.x and 5.x.
+**Breaking changes:** Do NOT bump OkHttp back to 5.x unless compileSdk ≥ 37 is first confirmed stable and the SDK is installed.
+**Next agent should:** Sync Gradle in Android Studio, then build T-04 (YouTube layer)
+
+---
+
+## [2026-11-29 23:48 IST] [ANTIGRAVITY] — Agent workflow protocol + LOGS.md created
+**Phase/Task:** Infrastructure
+**Files changed:** `LOGS.md` (this file), `AGENT_PROTOCOL.md`
+**Summary:** Created this change-log system so agents can quickly catch up on project history without reading every source file. Created AGENT_PROTOCOL.md as the definitive agent onboarding guide covering startup checklist, file-read order, lock protocol, logging format, and token-budget management.
+**Breaking changes:** None
+**Next agent should:** Read AGENT_PROTOCOL.md first, then proceed with T-04
+
+---
+
+## [2026-11-30 00:04 IST] [ANTIGRAVITY] — Completed Phases 3–5 (T-04 through T-10)
+**Phase/Task:** T-04, T-05, T-06, T-07, T-08, T-09, T-10
+**Files changed:**
+- Manifest/Config: `AndroidManifest.xml` (added `INTERNET`, `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE_DATA_SYNC`, `android:name=".MusicPlayerApplication"`, WorkManager `SystemForegroundService`), `app/src/main/keepRules/rules.keep` (added Rhino JS keep rules), `CLAUDE.md`
+- YouTube (`data/youtube/`): `OkHttpDownloader.kt`, `YouTubeModels.kt`, `YouTubeRepository.kt`
+- Download (`download/`): `NativeMediaMuxer.kt`, `MediaDownloadWorker.kt`, `DownloadRepository.kt`
+- Player (`player/`): `PlayerController.kt` (added `playNext`, `addToQueue`, `seekToQueueItem`, `refreshPosition`)
+- Theme & Components (`ui/theme/`, `ui/components/`): `Color.kt`, `Theme.kt`, `MediaArtwork.kt` (12 MB LRU embedded art/video thumbnail cache + lightweight `EqualizerIndicator`), `PermissionGate.kt`, `MiniPlayerBar.kt`, `FullPlayerSheet.kt`
+- Library & Playlists (`ui/songs/`, `ui/playlists/`): `SongsViewModel.kt`, `SongsScreen.kt`, `PlaylistViewModel.kt`, `PlaylistsScreen.kt`, `PlaylistDetailScreen.kt`
+- YouTube UI (`ui/youtube/`): `YouTubeViewModel.kt`, `YouTubeScreen.kt`, `YouTubePlayerView.kt` (`MergingMediaSource` for adaptive HD/4K), `FormatSelectionSheet.kt`, `DownloadsTab.kt`
+- Navigation & Entry (`ui/navigation/`, root): `MusicPlayerApplication.kt`, `AppNavGraph.kt`, `MainActivity.kt`
+
+**Summary:** Built the full ad-free YouTube browser/downloader (including lossless Android `MediaMuxer` merging for >=480p/4K streams) and the complete dark-first Obsidian+Amber Jetpack Compose UI. Replaced the template `MainActivity` placeholder with `PermissionGate` -> 3-tab `AppNavGraph` (`Songs`, `Playlists`, `YouTube`) + persistent `MiniPlayerBar` + expandable `FullPlayerSheet`. Verified with `.\gradlew.bat assembleDebug` (`BUILD SUCCESSFUL`, 0 warnings).
+**Breaking changes:** None (all frozen contracts in `SHARED.md` preserved)
+**Next agent should:** Run runtime/emulator verification (grant All Files Access, test local scan, playlist drag-reorder, YouTube search/playback, and WorkManager download/muxing) and add unit/Compose tests if requested.
+
+---
+<!-- APPEND NEW ENTRIES ABOVE THIS LINE. Newest entries go at the bottom. -->

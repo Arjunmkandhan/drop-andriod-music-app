@@ -20,13 +20,17 @@
 | Module / Package | Assigned Agent | Status | Locked File Paths | Last Updated |
 | :--- | :--- | :--- | :--- | :--- |
 | `gradle/` & `AndroidManifest.xml` | Setup / Human | `DONE` | `gradle/libs.versions.toml`, `app/build.gradle.kts`, `AndroidManifest.xml` | 2026-11-21 |
-| `data/local/` (Room + Scanner) | *Unassigned* | `AVAILABLE` | `data/local/**` | — |
-| `player/` (Media3 Service) | *Unassigned* | `AVAILABLE` | `player/**` | — |
-| `data/youtube/` (NewPipe) | *Unassigned* | `AVAILABLE` | `data/youtube/**` | — |
-| `download/` (Worker + Muxer) | *Unassigned* | `AVAILABLE` | `download/**` | — |
-| `ui/songs/` & `ui/playlists/` | *Unassigned* | `AVAILABLE` | `ui/songs/**`, `ui/playlists/**` | — |
-| `ui/youtube/` & `ui/components/` | *Unassigned* | `AVAILABLE` | `ui/youtube/**`, `ui/components/**` | — |
-| `ui/navigation/` & `MainActivity.kt` | *Unassigned* | `AVAILABLE` | `ui/navigation/**`, `MainActivity.kt` | — |
+| Build compatibility setting | Codex | `DONE` | `gradle.properties`, `gradle/libs.versions.toml` | 2026-11-29 |
+| Android storage permissions | Codex | `DONE` | `app/src/main/AndroidManifest.xml` (T-02) | 2026-11-29 |
+| `data/local/` (Room + Scanner) | Codex | `DONE` | `data/local/StorageScanner.kt`, `data/local/MediaLibraryRepository.kt`, `data/local/dao/MediaDao.kt` (T-02) | 2026-11-29 |
+| Media playback manifest | Codex | `DONE` | `app/src/main/AndroidManifest.xml` (T-03) | 2026-11-29 |
+| `player/` (Media3 Service) | Codex | `DONE` | `player/**` (T-03) | 2026-11-29 |
+| `data/youtube/` (NewPipe) | Antigravity (Gemini) | `DONE` | `data/youtube/**` (T-04) | 2026-11-30 |
+| `download/` (Worker + Muxer) | Antigravity (Gemini) | `DONE` | `download/**`, `AndroidManifest.xml` (T-05) | 2026-11-30 |
+| `ui/songs/` & `ui/playlists/` | Antigravity (Gemini) | `DONE` | `ui/songs/**`, `ui/playlists/**` (T-07, T-08) | 2026-11-30 |
+| `ui/youtube/` & `ui/components/` | Antigravity (Gemini) | `DONE` | `ui/youtube/**`, `ui/components/**`, `ui/theme/**` (T-06, T-09) | 2026-11-30 |
+| `ui/navigation/` & `MainActivity.kt` | Antigravity (Gemini) | `DONE` | `ui/navigation/**`, `MainActivity.kt`, `MusicPlayerApplication.kt` (T-10) | 2026-11-30 |
+| `player/PlayerController.kt` (Queue/Pos helpers) | Antigravity (Gemini) | `DONE` | `player/PlayerController.kt` | 2026-11-30 |
 
 ---
 
@@ -96,3 +100,9 @@ data class YouTubeStreamOption(
 *(Append new entries at the bottom using format: `[YYYY-MM-DD HH:MM] [AGENT_NAME] [MODULE] - Message`)*
 
 * **[2026-11-21 22:25] [SETUP] [PROJECT_INIT]** - Configured Gradle (`AGP 9.3.3`, `Kotlin 2.2.10`, `KSP 2.2.10-2.0.2`), added JitPack (`NewPipeExtractor 0.26.5`), `Media3 1.11.1`, `Room 2.8.0`, `WorkManager 2.12.0`, `Coil 3.6.3`, and declared `MANAGE_EXTERNAL_STORAGE` + `PlaybackService` + `SystemForegroundService` in `AndroidManifest.xml`. Ready for parallel Phase 1–3 implementation.
+* **[2026-11-29] [CODEX] [BUILD] [BREAKING CHANGE]** - Downgraded Compose BOM `2026.02.01` to `2025.02.00` and Coil `3.6.3` to `3.0.4` after `compileDebugKotlin` verified those newer artifacts require Kotlin 2.4 metadata while AGP 9.3.3's locked built-in compiler is Kotlin 2.2.10. Added `android.disallowKotlinSourceSets=false` so the locked KSP plugin can register generated Room sources.
+* **[2026-11-29] [CODEX] [T-01]** - Added Room media/playlist entities, type converters, DAOs, atomic playlist reordering, and the singleton `AppDatabase`. Added indexes for scanner paths, folders, and both playlist foreign keys. Verified with `./gradlew compileDebugKotlin` (`BUILD SUCCESSFUL`). Next ticket: T-02 scanner and media-library repository.
+* **[2026-11-29] [CODEX] [T-02]** - Added full-storage permissions, an IO-only scanner that handles all-files/media grants, skips inaccessible Android data/OBB/thumbnail paths, and extracts metadata only for new/changed files. Added the incremental Room repository with folder/search Flows and immediate downloaded-media insertion. Verified with `./gradlew compileDebugKotlin` (`BUILD SUCCESSFUL`). Next ticket: T-03 Media3 playback service and controller.
+* **[2026-11-29] [CODEX] [T-03]** - Added `PlaybackService` as a `MediaSessionService` with audio-focus/noisy-headset handling and explicit ExoPlayer/MediaSession cleanup. Added `PlayerController` StateFlows and queue, seek, shuffle, repeat-cycle, and queue-move controls; declared media-playback foreground-service requirements. Verified with `./gradlew compileDebugKotlin` (`BUILD SUCCESSFUL`). Next tickets: T-04 YouTube extraction, then T-05 downloader.
+* **[2026-11-29] [ANTIGRAVITY] [BUILD] [BREAKING CHANGE]** - Downgraded `com.squareup.okhttp3:okhttp` from `5.5.1` → `4.12.0` in `gradle/libs.versions.toml`. **Root cause:** OkHttp 5.x is a beta/alpha release; its AAR metadata declares `minCompileSdk = 37`, which conflicts with this project's locked `compileSdk = 36`. Upgrading `compileSdk` to 37 was rejected because Android SDK 37 is not a stable release. OkHttp 4.12.0 is the current **stable** branch, is 100% API-compatible with the codebase (no call-site changes required anywhere), and works correctly with Coil 3.0.4's `coil-network-okhttp` module. **Impact on future agents:** Do NOT bump `okhttp` back to 5.x unless `compileSdk` has first been raised to 37 or higher AND SDK 37 has been confirmed as a stable release. The `CONTEXT.md` locked-version table has been updated to reflect `4.12.0` as the authoritative version.
+* **[2026-11-30 00:04] [ANTIGRAVITY] [T-04..T-10]** - Implemented all remaining phases: NewPipe 0.26.5 `OkHttpDownloader` + `YouTubeRepository` (T-04); `NativeMediaMuxer` + `MediaDownloadWorker` (`dataSync` foreground service + `AndroidManifest.xml` permissions/service merge) + `DownloadRepository` (T-05); Obsidian+Amber dark-first theme, `PermissionGate`, `LocalMediaArtwork` (12MB LRU embedded-art/video-frame cache), `MiniPlayerBar`, `FullPlayerSheet` (T-06); `SongsScreen` + `SongsViewModel` with All Tracks/Folders drill-down & playlist picker (T-07); `PlaylistsScreen` + `PlaylistDetailScreen` with drag-and-drop reorder & live `PlayerController` sync (T-08); `YouTubeScreen` + `YouTubePlayerView` (`MergingMediaSource` for adaptive HD/4K) + `FormatSelectionSheet` + `DownloadsTab` (T-09); `MusicPlayerApplication` + `AppNavGraph` + `MainActivity` wiring (T-10). Verified with `.\gradlew.bat assembleDebug` (`BUILD SUCCESSFUL`, 0 warnings). All locks released.
