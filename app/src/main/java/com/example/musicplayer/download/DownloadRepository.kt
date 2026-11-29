@@ -41,6 +41,9 @@ private data class RetryPayload(
     val extension: String,
     val isAudioOnly: Boolean,
     val pairedAudioUrl: String?,
+    val sourceVideoUrl: String? = null,
+    val streamId: String? = null,
+    val streamKind: StreamKind? = null,
 )
 
 /**
@@ -63,7 +66,11 @@ class DownloadRepository(
     /**
      * Enqueues a background download for [option] under [title].
      */
-    fun enqueueDownload(option: YouTubeStreamOption, title: String): UUID {
+    fun enqueueDownload(
+        option: YouTubeStreamOption,
+        title: String,
+        sourceVideoUrl: String? = null,
+    ): UUID {
         val isAudioOnly = option.kind == StreamKind.AUDIO_ONLY
         val payload = RetryPayload(
             videoUrl = if (isAudioOnly) null else option.streamUrl,
@@ -73,19 +80,54 @@ class DownloadRepository(
             extension = option.extension,
             isAudioOnly = isAudioOnly,
             pairedAudioUrl = option.pairedAudioUrl,
+            sourceVideoUrl = sourceVideoUrl,
+            streamId = option.id,
+            streamKind = option.kind,
         )
         return enqueuePayload(payload)
     }
+
+    /** Returns the saved source and selected format needed to refresh a retryable download. */
+    fun getRetryRequest(workId: UUID): DownloadRetryRequest? =
+        readRetryPayload(workId)?.let { payload ->
+            DownloadRetryRequest(
+                sourceVideoUrl = payload.sourceVideoUrl,
+                streamId = payload.streamId,
+                streamKind = payload.streamKind,
+                extension = payload.extension,
+                title = payload.title,
+                label = payload.label,
+            )
+        }
 
     /**
      * Re-enqueues a failed or cancelled download by [workId] and removes the old failed entry
      * from the visible Downloads list. Returns the new request [UUID], or `null` if unavailable.
      */
-    fun retryDownload(workId: UUID): UUID? {
+    fun retryDownload(
+        workId: UUID,
+        refreshedOption: YouTubeStreamOption? = null,
+    ): UUID? {
         val payload = readRetryPayload(workId) ?: return null
+        val retryPayload = if (payload.sourceVideoUrl != null) {
+            val option = refreshedOption ?: return null
+            val request = DownloadRetryRequest(
+                sourceVideoUrl = payload.sourceVideoUrl,
+                streamId = payload.streamId,
+                streamKind = payload.streamKind,
+                extension = payload.extension,
+                title = payload.title,
+                label = payload.label,
+            )
+            if (selectRetryOption(request, listOf(option)) == null) return null
+            payload.withFreshOption(option)
+        } else {
+            payload
+        }
+        val newWorkId = enqueuePayload(retryPayload)
         removeRetryPayload(workId)
         hideWorkId(workId)
-        return enqueuePayload(payload)
+        return newWorkId
     }
 
     /**
@@ -166,6 +208,9 @@ class DownloadRepository(
             put("extension", payload.extension)
             put("isAudioOnly", payload.isAudioOnly)
             put("pairedAudioUrl", payload.pairedAudioUrl)
+            put("sourceVideoUrl", payload.sourceVideoUrl)
+            put("streamId", payload.streamId)
+            put("streamKind", payload.streamKind?.name)
         }
         prefs.edit().putString("$KEY_RETRY_PREFIX$workId", json.toString()).apply()
     }
@@ -182,8 +227,27 @@ class DownloadRepository(
                 extension = json.optString("extension", "mp4"),
                 isAudioOnly = json.optBoolean("isAudioOnly", false),
                 pairedAudioUrl = json.optString("pairedAudioUrl").ifBlank { null },
+                sourceVideoUrl = json.optString("sourceVideoUrl").ifBlank { null },
+                streamId = json.optString("streamId").ifBlank { null },
+                streamKind = json.optString("streamKind")
+                    .takeIf { it.isNotBlank() }
+                    ?.let { kind -> runCatching { StreamKind.valueOf(kind) }.getOrNull() },
             )
         }.getOrNull()
+    }
+
+    private fun RetryPayload.withFreshOption(option: YouTubeStreamOption): RetryPayload {
+        val audioOnly = option.kind == StreamKind.AUDIO_ONLY
+        return copy(
+            videoUrl = if (audioOnly) null else option.streamUrl,
+            audioUrl = if (audioOnly) option.streamUrl else null,
+            label = option.label,
+            extension = option.extension,
+            isAudioOnly = audioOnly,
+            pairedAudioUrl = option.pairedAudioUrl,
+            streamId = option.id,
+            streamKind = option.kind,
+        )
     }
 
     private fun removeRetryPayload(workId: UUID) {

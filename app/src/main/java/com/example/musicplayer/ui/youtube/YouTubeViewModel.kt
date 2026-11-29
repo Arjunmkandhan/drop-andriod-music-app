@@ -11,6 +11,7 @@ import com.example.musicplayer.data.youtube.YouTubeStreamOption
 import com.example.musicplayer.data.youtube.YouTubeVideoItem
 import com.example.musicplayer.download.DownloadItemState
 import com.example.musicplayer.download.DownloadRepository
+import com.example.musicplayer.download.selectRetryOption
 import com.example.musicplayer.player.PlayerController
 import java.io.File
 import java.util.UUID
@@ -203,8 +204,12 @@ class YouTubeViewModel(
         _uiState.update { it.copy(formatSheetBundle = null) }
     }
 
-    fun startDownload(option: YouTubeStreamOption, title: String) {
-        downloadRepository.enqueueDownload(option, title)
+    fun startDownload(
+        option: YouTubeStreamOption,
+        title: String,
+        sourceVideoUrl: String? = null,
+    ) {
+        downloadRepository.enqueueDownload(option, title, sourceVideoUrl)
         _uiState.update {
             it.copy(
                 formatSheetBundle = null,
@@ -218,15 +223,56 @@ class YouTubeViewModel(
     }
 
     fun retryDownload(workId: UUID) {
-        val retriedId = downloadRepository.retryDownload(workId)
-        _uiState.update {
-            it.copy(
-                statusMessage = if (retriedId != null) {
-                    "Retrying download..."
-                } else {
-                    "Retry details unavailable for this item"
-                },
-            )
+        viewModelScope.launch {
+            val retryRequest = downloadRepository.getRetryRequest(workId)
+            if (retryRequest == null) {
+                _uiState.update { it.copy(statusMessage = "Retry details unavailable for this item") }
+                return@launch
+            }
+
+            val sourceVideoUrl = retryRequest.sourceVideoUrl
+            if (sourceVideoUrl.isNullOrBlank()) {
+                val retriedId = downloadRepository.retryDownload(workId)
+                _uiState.update {
+                    it.copy(
+                        statusMessage = if (retriedId != null) {
+                            "Retrying download..."
+                        } else {
+                            "Retry details unavailable for this item"
+                        },
+                    )
+                }
+                return@launch
+            }
+
+            _uiState.update { it.copy(statusMessage = "Refreshing ${retryRequest.label}...") }
+            youTubeRepository.getStreamOptions(sourceVideoUrl)
+                .onSuccess { bundle ->
+                    val option = selectRetryOption(retryRequest, bundle.streams)
+                    if (option == null) {
+                        _uiState.update {
+                            it.copy(statusMessage = "${retryRequest.label} is no longer available")
+                        }
+                    } else {
+                        val retriedId = downloadRepository.retryDownload(workId, option)
+                        _uiState.update {
+                            it.copy(
+                                statusMessage = if (retriedId != null) {
+                                    "Retrying ${option.label}..."
+                                } else {
+                                    "Could not retry this download"
+                                },
+                            )
+                        }
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            statusMessage = error.message ?: "Could not refresh download formats",
+                        )
+                    }
+                }
         }
     }
 

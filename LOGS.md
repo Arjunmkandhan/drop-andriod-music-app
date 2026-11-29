@@ -106,4 +106,11 @@
 **Next agent should:** Check `git log --oneline` for rollback points and run device/emulator QA for local scan, playback, and YouTube download retry/delete flows.
 
 ---
+## [2026-11-30 01:22 IST] [COPILOT CLI] — Resilient multi-format YouTube download retry
+**Phase/Task:** T-11
+**Files changed:** `download/DownloadRepository.kt`, `download/DownloadRetrySelector.kt`, `ui/youtube/YouTubeViewModel.kt`, `ui/youtube/YouTubeScreen.kt`, `app/src/test/java/com/example/musicplayer/download/DownloadRetrySelectorTest.kt`, `TASKS.md`, `SHARED.md`, `AGENT_PROTOCOL.md`
+**Summary:** New downloads now persist their source video URL and selected stream identity. Retry refreshes the stream manifest, resolves the same muxed, audio-only, or adaptive video format (including its paired audio URL), and reports when that stream is no longer available instead of silently substituting another format. Existing retry payloads without source video metadata still use the legacy retry path.
+**Breaking changes:** None
+**Next agent should:** Perform device QA for failed/retried M4A, muxed MP4, and adaptive video downloads.
+
 <!-- APPEND NEW ENTRIES ABOVE THIS LINE. Newest entries go at the bottom. -->

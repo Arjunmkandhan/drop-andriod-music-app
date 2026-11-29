@@ -254,7 +254,9 @@ fun YouTubeScreen(
     state.formatSheetBundle?.let { bundle ->
         FormatSelectionSheet(
             bundle = bundle,
-            onSelectFormat = { option -> viewModel.startDownload(option, bundle.video.title) },
+            onSelectFormat = { option ->
+                viewModel.startDownload(option, bundle.video.title, bundle.video.url)
+            },
             onDismiss = viewModel::dismissFormatSheet,
         )
     }

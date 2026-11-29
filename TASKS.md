@@ -33,6 +33,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **T-04** | **NewPipeExtractor OkHttp Client & Repo** — Implement `OkHttpDownloader.kt` (`Downloader` subclass), `YouTubeModels.kt` (matching `SHARED.md`), and `YouTubeRepository.kt` (`searchVideos` + `getStreamOptions` pairing >=720p video-only streams with best M4A audio URL). | `data/youtube/OkHttpDownloader.kt`, `data/youtube/YouTubeModels.kt`, `data/youtube/YouTubeRepository.kt` | None | `DONE` |
 | **T-05** | **Native 4K MediaMuxer & WorkManager Downloader** — Implement `NativeMediaMuxer.kt` (`MediaExtractor` + `MediaMuxer` lossless MP4 merge), `MediaDownloadWorker.kt` (`CoroutineWorker` with `FOREGROUND_SERVICE_TYPE_DATA_SYNC` progress updates), and `DownloadRepository.kt` (saves audio to `/Music/MusicPlayer2`, videos to `/Movies/MusicPlayer2`, triggers library insert). | `download/NativeMediaMuxer.kt`, `download/MediaDownloadWorker.kt`, `download/DownloadRepository.kt` | `T-02`, `T-04` | `DONE` |
+| **T-11** | **Resilient Multi-Format Download Retry** — Persist the source video and selected format identity, refresh expiring stream URLs before retrying, and preserve audio-only, muxed, and paired adaptive video downloads. | `download/DownloadRepository.kt`, `ui/youtube/YouTubeViewModel.kt`, `ui/youtube/YouTubeScreen.kt`, focused tests | `T-04`, `T-05`, `T-09` | `DONE` |
 
 ---
 
