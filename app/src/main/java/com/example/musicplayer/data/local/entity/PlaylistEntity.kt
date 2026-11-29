@@ -1,0 +1,28 @@
+package com.example.musicplayer.data.local.entity
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/** A user-created playlist header. Tracks and their order live in [PlaylistTrackCrossRef]. */
+@Entity(
+    tableName = "playlists",
+    indices = [Index(value = ["name"], unique = true)],
+)
+data class PlaylistEntity(
+    @PrimaryKey(autoGenerate = true)
+    @ColumnInfo(name = "playlist_id")
+    val playlistId: Long = 0,
+    val name: String,
+    @ColumnInfo(name = "created_at")
+    val createdAt: Long,
+)
+
+/** Stable playlist summary used by the playlist UI. */
+data class PlaylistModel(
+    val playlistId: Long,
+    val name: String,
+    val trackCount: Int,
+    val createdAt: Long,
+)
