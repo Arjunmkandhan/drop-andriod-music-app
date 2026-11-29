@@ -56,7 +56,7 @@
     * `androidx.room` (`room-runtime`, `room-ktx`, `room-compiler`): `2.8.0`
     * `androidx.work:work-runtime-ktx`: `2.12.0`
     * `com.github.teamnewpipe:newpipeextractor`: `0.26.5` (via JitPack)
-    * `com.squareup.okhttp3:okhttp`: `5.5.1`
+    * `com.squareup.okhttp3:okhttp`: `4.12.0` *(downgraded from 5.5.1 — see SHARED.md `[2026-11-29] ANTIGRAVITY BREAKING CHANGE`; OkHttp 5.x requires compileSdk ≥ 37 which is not yet a stable SDK)*
     * `io.coil-kt.coil3` (`coil-compose`, `coil-network-okhttp`): `3.6.3`
     * `androidx.navigation:navigation-compose`: `2.9.0`
 * **ProGuard / Keep Rules:** Located at `app/src/main/keepRules/rules.keep` (must preserve `org.mozilla.javascript.**` for NewPipeExtractor).

@@ -23,6 +23,9 @@ gen/
 !.idea/codeStyles/
 !.idea/inspectionProfiles/
 !.idea/runConfigurations/
+.idea/workspace.xml
+.idea/caches/
+.idea/libraries/
 *.iml
 *.iws
 *.ipr
@@ -74,13 +77,18 @@ sample_media/
 
 # ==========================================
 # AI Agent Temporary Scratch Files
-# (Keep AGENTS.md, CONTEXT.md, ARCHITECTURE.md, SHARED.md, TASKS.md tracked)
+# (Keep AGENTS.md, AGENT_PROTOCOL.md, LOGS.md, CONTEXT.md, ARCHITECTURE.md, SHARED.md, TASKS.md tracked)
 # ==========================================
 .claude/
 .cursor/
+.codex/
+.gemini/
 .aider*
 *.bak
 *.tmp
+*.orig
+*.swp
+app/release/
 
 # ==========================================
 # OS-Specific Metadata
