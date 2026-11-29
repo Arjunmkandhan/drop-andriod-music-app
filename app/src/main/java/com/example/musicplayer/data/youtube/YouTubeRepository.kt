@@ -1,0 +1,225 @@
+package com.example.musicplayer.data.youtube
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.schabi.newpipe.extractor.Image
+import org.schabi.newpipe.extractor.MediaFormat
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.search.SearchInfo
+import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.VideoStream
+
+/**
+ * Ad-free YouTube search and stream manifest repository backed by NewPipeExtractor 0.26.5.
+ *
+ * All network extraction calls are confined to [Dispatchers.IO] and return [Result] so callers
+ * can render errors cleanly without crashing.
+ */
+class YouTubeRepository {
+
+    init {
+        ensureNewPipeInitialized()
+    }
+
+    /**
+     * Searches YouTube for [query] without API keys or quotas and returns playable video items.
+     */
+    suspend fun searchVideos(query: String): Result<List<YouTubeVideoItem>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                ensureNewPipeInitialized()
+                val trimmed = query.trim()
+                if (trimmed.isEmpty()) return@runCatching emptyList()
+
+                val youtube = ServiceList.YouTube
+                val queryHandler = youtube.searchQHFactory.fromQuery(trimmed)
+                val searchInfo = SearchInfo.getInfo(youtube, queryHandler)
+
+                searchInfo.relatedItems
+                    .filterIsInstance<StreamInfoItem>()
+                    .filter { it.duration >= 0L } // Skip live-only / non-duration cards if desired.
+                    .map { item -> item.toVideoItem() }
+            }
+        }
+
+    /**
+     * Loads popular/trending YouTube videos as an initial discovery feed when no search query
+     * has been entered yet.
+     */
+    suspend fun getTrendingVideos(): Result<List<YouTubeVideoItem>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                ensureNewPipeInitialized()
+                val youtube = ServiceList.YouTube
+                val kiosk = youtube.kioskList.defaultKioskExtractor
+                kiosk.fetchPage()
+                kiosk.initialPage.items
+                    .filterIsInstance<StreamInfoItem>()
+                    .map { item -> item.toVideoItem() }
+            }
+        }
+
+    /**
+     * Extracts muxed, adaptive video-only, and audio-only streams for [videoUrl].
+     *
+     * High-resolution adaptive video streams (>= 720p, and 480p video-only if present) are
+     * automatically paired with the highest-bitrate M4A audio URL so [NativeMediaMuxer] can
+     * produce a standalone MP4 file without re-encoding.
+     */
+    suspend fun getStreamOptions(videoUrl: String): Result<YouTubeStreamBundle> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                ensureNewPipeInitialized()
+                val info = StreamInfo.getInfo(ServiceList.YouTube, videoUrl)
+
+                val videoItem = YouTubeVideoItem(
+                    videoId = info.id.orEmpty(),
+                    url = info.url.orEmpty().ifBlank { videoUrl },
+                    title = info.name.orEmpty().ifBlank { "YouTube Video" },
+                    uploaderName = info.uploaderName.orEmpty().ifBlank { "YouTube" },
+                    durationSec = info.duration.coerceAtLeast(0L),
+                    viewCount = info.viewCount.coerceAtLeast(0L),
+                    thumbnailUrl = bestThumbnailUrl(info.thumbnails),
+                )
+
+                val audioStreams = info.audioStreams
+                    .filter { it.isUrl && it.content.isNotBlank() }
+                    .sortedByDescending { it.averageBitrate }
+
+                val bestM4aAudioUrl = audioStreams
+                    .firstOrNull { it.format == MediaFormat.M4A }
+                    ?.content
+                    ?: audioStreams.firstOrNull()?.content
+
+                val options = mutableListOf<YouTubeStreamOption>()
+
+                // 1. Muxed streams (typically <= 360p MP4 with audio already embedded).
+                info.videoStreams
+                    .filter { it.isUrl && it.content.isNotBlank() }
+                    .sortedByDescending { it.height }
+                    .forEachIndexed { index, stream ->
+                        val ext = stream.format?.suffix ?: "mp4"
+                        val res = stream.getResolution().orEmpty().ifBlank { "${stream.height}p" }
+                        options += YouTubeStreamOption(
+                            id = "muxed_${stream.itag}_$index",
+                            kind = StreamKind.MUXED_VIDEO,
+                            label = "$res ${ext.uppercase()} (Muxed)",
+                            resolution = res,
+                            bitrateKbps = (stream.bitrate / 1000).coerceAtLeast(0),
+                            extension = ext,
+                            sizeBytes = stream.itagItem?.contentLength?.coerceAtLeast(0L) ?: 0L,
+                            streamUrl = stream.content,
+                            pairedAudioUrl = null,
+                        )
+                    }
+
+                // 2. Adaptive video-only streams — pick best MP4/H.264-compatible stream per resolution.
+                val bestByResolution = info.videoOnlyStreams
+                    .filter { it.isUrl && it.content.isNotBlank() }
+                    .groupBy { it.height }
+                    .toSortedMap(compareByDescending { it })
+
+                bestByResolution.forEach { (height, candidates) ->
+                    val preferred = selectBestAdaptiveVideo(candidates) ?: return@forEach
+                    val resLabel = preferred.getResolution().orEmpty().ifBlank { "${height}p" }
+                    val friendlyTag = when {
+                        height >= 2160 -> "$resLabel (4K)"
+                        height >= 1440 -> "$resLabel (2K)"
+                        else -> resLabel
+                    }
+                    val ext = preferred.format?.suffix ?: "mp4"
+                    options += YouTubeStreamOption(
+                        id = "video_${preferred.itag}_$height",
+                        kind = StreamKind.VIDEO_ONLY,
+                        label = "$friendlyTag ${ext.uppercase()}",
+                        resolution = resLabel,
+                        bitrateKbps = (preferred.bitrate / 1000).coerceAtLeast(0),
+                        extension = ext,
+                        sizeBytes = preferred.itagItem?.contentLength?.coerceAtLeast(0L) ?: 0L,
+                        streamUrl = preferred.content,
+                        pairedAudioUrl = if (height >= 480) bestM4aAudioUrl else null,
+                    )
+                }
+
+                // 3. Audio-only streams (M4A and Opus/WebM sorted by bitrate descending).
+                audioStreams.forEachIndexed { index, stream ->
+                    options += stream.toAudioOption(index)
+                }
+
+                YouTubeStreamBundle(video = videoItem, streams = options)
+            }
+        }
+
+    private fun selectBestAdaptiveVideo(candidates: List<VideoStream>): VideoStream? {
+        // Prefer MPEG_4 / AVC1 (H.264) because Android's MediaMuxer MUXER_OUTPUT_MPEG_4 handles it reliably.
+        return candidates.sortedWith(
+            compareByDescending<VideoStream> { it.format == MediaFormat.MPEG_4 }
+                .thenByDescending { it.codec?.contains("avc", ignoreCase = true) == true }
+                .thenByDescending { it.fps }
+                .thenByDescending { it.bitrate },
+        ).firstOrNull()
+    }
+
+    private fun AudioStream.toAudioOption(index: Int): YouTubeStreamOption {
+        val ext = when (format) {
+            MediaFormat.M4A -> "m4a"
+            MediaFormat.WEBMA_OPUS, MediaFormat.OPUS -> "opus"
+            else -> format?.suffix ?: "m4a"
+        }
+        val kbps = averageBitrate.takeIf { it > 0 } ?: (bitrate / 1000).coerceAtLeast(0)
+        val formatName = if (ext == "opus") "OPUS" else ext.uppercase()
+        val label = if (kbps > 0) "$formatName $kbps kbps" else formatName
+        return YouTubeStreamOption(
+            id = "audio_${itag}_$index",
+            kind = StreamKind.AUDIO_ONLY,
+            label = label,
+            resolution = null,
+            bitrateKbps = kbps,
+            extension = ext,
+            sizeBytes = itagItem?.contentLength?.coerceAtLeast(0L) ?: 0L,
+            streamUrl = content,
+            pairedAudioUrl = null,
+        )
+    }
+
+    private fun StreamInfoItem.toVideoItem(): YouTubeVideoItem {
+        val rawUrl = url.orEmpty()
+        return YouTubeVideoItem(
+            videoId = extractVideoId(rawUrl),
+            url = rawUrl,
+            title = name.orEmpty().ifBlank { "Untitled Video" },
+            uploaderName = uploaderName.orEmpty().ifBlank { "Unknown Channel" },
+            durationSec = duration.coerceAtLeast(0L),
+            viewCount = viewCount.coerceAtLeast(0L),
+            thumbnailUrl = bestThumbnailUrl(thumbnails),
+        )
+    }
+
+    private fun bestThumbnailUrl(thumbnails: List<Image>): String =
+        thumbnails.maxByOrNull { it.width * it.height }?.url.orEmpty()
+
+    private fun extractVideoId(url: String): String {
+        val vParam = url.substringAfter("v=", "")
+        if (vParam.isNotEmpty()) return vParam.substringBefore("&")
+        return url.substringAfterLast("/").substringBefore("?").ifBlank { url.hashCode().toString() }
+    }
+
+    companion object {
+        @Volatile
+        private var initialized = false
+
+        fun ensureNewPipeInitialized() {
+            if (!initialized) {
+                synchronized(this) {
+                    if (!initialized) {
+                        NewPipe.init(OkHttpDownloader.instance)
+                        initialized = true
+                    }
+                }
+            }
+        }
+    }
+}
