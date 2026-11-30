@@ -34,10 +34,11 @@
 | `ui/navigation/` & `MainActivity.kt` | Antigravity (Gemini) | `DONE` | `ui/navigation/**`, `MainActivity.kt`, `MusicPlayerApplication.kt` (T-10) | 2026-11-30 |
 | `player/PlayerController.kt` (Queue/Pos helpers) | Antigravity (Gemini) | `DONE` | `player/PlayerController.kt` | 2026-11-30 |
 | Feature roadmap documentation (P-01) | GPT-6 | `DONE` | `TASKS.md`, `CONTEXT.md`, `ARCHITECTURE.md`, `AGENT_PROTOCOL.md`, `SHARED.md`, `LOGS.md` | 2026-11-30 |
-| T-14 Navigation + More hub | GPT-6 | `IN_PROGRESS (build pending)` | `ui/navigation/AppNavGraph.kt`, `ui/more/MoreScreen.kt` | 2026-11-30 |
-| T-15 Browse folder extraction | GPT-6 | `LOCKED` | `ui/songs/SongsScreen.kt`, `ui/songs/SongsViewModel.kt`, new `ui/browse/BrowseScreen.kt`, `ui/navigation/AppNavGraph.kt` | 2026-11-30 |
-| T-16 Videos library | GPT-6 | `LOCKED` | new `ui/videos/VideosViewModel.kt`, new `ui/videos/VideosScreen.kt`, `MainActivity.kt`, `ui/navigation/AppNavGraph.kt` | 2026-11-30 |
-| `ui/theme/`, `ui/components/`, `ui/songs/`, `ui/playlists/`, `ui/youtube/` (Spotify dark UI refresh) | GPT-6 | `RELEASED (build pending)` | Merged T-13 changes; no active file lock | 2026-11-30 |
+| T-14 Navigation + More hub | GPT-6 | `DONE` | `ui/navigation/AppNavGraph.kt`, `ui/more/MoreScreen.kt` | 2026-11-30 |
+| T-15 Browse folder extraction | GPT-6 | `DONE` | `ui/songs/SongsScreen.kt`, `ui/songs/SongsViewModel.kt`, new `ui/browse/BrowseScreen.kt`, `ui/navigation/AppNavGraph.kt` | 2026-11-30 |
+| T-16 Videos library | GPT-6 | `DONE` | new `ui/videos/VideosViewModel.kt`, new `ui/videos/VideosScreen.kt`, `MainActivity.kt`, `ui/navigation/AppNavGraph.kt` | 2026-11-30 |
+| `ui/settings/`, `ui/about/`, `ui/navigation/`, `MainActivity.kt`, `player/PlayerController.kt` (T-17 Settings/About) | GPT-6 | `LOCKED` | Settings screens and settings behavior wiring | 2026-11-30 |
+| `ui/theme/`, `ui/components/`, `ui/songs/`, `ui/playlists/`, `ui/youtube/` (Spotify dark UI refresh) | GPT-6 | `RELEASED` | T-13 changes reviewed and included in user-confirmed working build | 2026-11-30 |
 
 ---
 
@@ -122,3 +123,5 @@ data class YouTubeStreamOption(
 * **[2026-11-30 09:50] [COPILOT CLI] [T-12]** - Applied the supplied logo to launcher icons. Android 8+ uses an adaptive icon with the artwork as its background; earlier versions use the bitmap drawable fallback. Verified with `.\gradlew.bat assembleDebug` (`BUILD SUCCESSFUL`).
 
 * **[2026-11-30] [GPT-6] [T-16 / VIDEOS]** - Implemented a video-only ViewModel projection over the existing media Flow, title search, Recent/Size/Title/Duration sorting in both directions, sync through the existing repository refresh, and playback/queue/playlist actions through the existing player and DAO. Wired the Videos destination and ViewModel in MainActivity. Source review only; build verification pending.
+
+* **[2026-11-30] [GPT-6] [T-14..T-16 / VERIFIED HANDOFF]** - User confirmed the local feature branch builds and runs. Marked T-14 (six-tab navigation), T-15 (Browse folder extraction), and T-16 (Videos library) DONE. Claimed T-17 for Settings/About implementation.

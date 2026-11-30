@@ -166,3 +166,12 @@
 **Breaking changes:** AppNavGraph and MainActivity now accept/wire VideosViewModel; internal app entry-point only.
 **Validation:** Added focused unit tests for ascending/descending behavior across all four sort keys; tests have not been executed. Source-level review only. Gradle compilation and device playback tests were not run; the wrapper still points to the original machine's local Windows ZIP path. T-16 remains IN_PROGRESS pending build and device verification.
 **Next agent should:** Run `.\\gradlew.bat compileDebugKotlin` in the configured Windows environment. Verify video playback and all four sort keys in both directions, then mark T-16 DONE and proceed to T-17 only when requested.
+
+
+## [2026-11-30 IST] [GPT-6] — Settings and About implementation (T-17)
+**Phase/Task:** T-17
+**Files changed:** `ui/settings/AppSettingsRepository.kt`, `ui/settings/SettingsScreen.kt`, `ui/about/AboutScreen.kt`, `ui/navigation/AppNavGraph.kt`, `MainActivity.kt`, `player/PlayerController.kt`
+**Summary:** Added app-private SharedPreferences settings for System/Dark/Light appearance, default shuffle, default repeat mode, and startup library scanning. Wired the theme preference into the root Compose theme; playback defaults affect newly started queues without interrupting current playback; startup scanning respects its setting after permission is granted. Added About using the existing app artwork and PackageManager-derived app/package/version details, plus the supplied attribution.
+**Breaking changes:** AppNavGraph now receives AppSettingsRepository; PlayerController exposes a setter for new-queue playback defaults. No dependencies, Room schema, or media model changes.
+**Validation:** Source changes committed. Gradle build and device validation are pending the user's local build.
+**Next agent should:** Pull the latest feature branch and run `.\gradlew.bat compileDebugKotlin` followed by unit tests and `assembleDebug`; fix any compile/runtime issues before marking T-17 DONE. Then proceed to T-18 only after user confirmation.

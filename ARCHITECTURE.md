@@ -181,3 +181,11 @@ Folder browsing is now rendered by `ui/browse/BrowseScreen.kt`. It reuses `Songs
 
 ### T-16 implementation status (feature branch)
 The Videos destination uses `ui/videos/VideosViewModel.kt` and `VideosScreen.kt`. It filters the existing `MediaLibraryRepository.mediaItems` Flow to `MediaType.VIDEO`, searches by title, and sorts by Recent, Size, Title, or Duration in either direction. Sync delegates to the existing `refreshLibrary()` operation. Video playback, queue actions, and playlist insertion reuse `PlayerController` and `PlaylistDao`; no Room schema, scanner, or repository changes were needed. MainActivity owns the ViewModel and AppNavGraph renders it at Videos. Build verification remains pending.
+
+
+## App preferences (T-17)
+
+- `AppSettingsRepository` persists simple app preferences in app-private SharedPreferences; no new dependency or Room schema migration is required.
+- Appearance supports System default, Dark, and Light using the existing semantic Material 3 palettes.
+- Playback defaults (shuffle and repeat) are applied when a new queue starts; changing a default does not interrupt the active queue.
+- Library startup scanning can be enabled or disabled; manual library sync remains available from library screens.

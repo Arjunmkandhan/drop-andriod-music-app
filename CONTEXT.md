@@ -92,3 +92,8 @@ The feature branch `feat/library-navigation-refresh-settings` contains Songs, Vi
 
 ### T-16 implementation note
 Videos filters the shared Room-backed media Flow strictly on `MediaType.VIDEO`, searches title only, and sorts by Recent, Size, Title, or Duration in ascending or descending order. Sync uses the existing media repository scan/reconciliation. Playback, queue, and playlist actions reuse existing contracts. No database or scanner changes were required. Build verification is pending.
+
+
+## Settings and About (T-17)
+
+Settings are stored by `AppSettingsRepository` in app-private SharedPreferences. Implemented preferences are theme mode, default shuffle/repeat for newly started queues, and automatic library scanning on startup. About reads the installed app label, package name, version name, and version code from Android PackageManager and displays the existing `app_logo_art` artwork with the supplied attribution.
