@@ -34,7 +34,7 @@
 | `ui/navigation/` & `MainActivity.kt` | Antigravity (Gemini) | `DONE` | `ui/navigation/**`, `MainActivity.kt`, `MusicPlayerApplication.kt` (T-10) | 2026-11-30 |
 | `player/PlayerController.kt` (Queue/Pos helpers) | Antigravity (Gemini) | `DONE` | `player/PlayerController.kt` | 2026-11-30 |
 | Feature roadmap documentation (P-01) | GPT-6 | `DONE` | `TASKS.md`, `CONTEXT.md`, `ARCHITECTURE.md`, `AGENT_PROTOCOL.md`, `SHARED.md`, `LOGS.md` | 2026-11-30 |
-| T-14 Navigation + More hub | Unclaimed | `TODO` | `ui/navigation/AppNavGraph.kt`, new `ui/more/*` | 2026-11-30 |
+| T-14 Navigation + More hub | GPT-6 | `LOCKED` | `ui/navigation/AppNavGraph.kt`, new `ui/more/MoreScreen.kt` | 2026-11-30 |
 | `ui/theme/`, `ui/components/`, `ui/songs/`, `ui/playlists/`, `ui/youtube/`, `ui/navigation/` (Spotify dark UI refresh) | GPT-6 | `IN_PROGRESS` | Semantic theme tokens, player/navigation and primary screens; waiting on local build verification | 2026-11-30 |
 
 ---
