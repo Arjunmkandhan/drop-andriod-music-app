@@ -106,3 +106,27 @@ T-17 Settings/About has been confirmed working by the user. T-18 adds native Mat
 
 ## Latest roadmap status — 2026-11-30
 The six-destination navigation, Browse separation, dedicated Videos library, Settings/About, pull-to-refresh, and regression/acceptance work (T-14 through T-19) have been confirmed by the user as working. The Spotify-inspired theme refresh (T-13) is also included in the user-confirmed working build. The current roadmap is complete; define the next product priority and a new ticket before beginning further implementation.
+
+
+
+## v2.0 stabilization handoff — 2026-11-30
+
+The user approved a private-use v2.0 stabilization branch and explicitly requested:
+- Leave REL-001 / gradle-wrapper.properties unchanged.
+- No app-store/Google Play compliance work; app is for personal sideload use.
+- Pull-to-refresh = Quick Scan over common media directories.
+- Explicit refresh icon / Full Scan button = full recursive scan of accessible shared storage.
+- Keep full scan for custom and .nomedia locations.
+- User will validate and merge to main personally.
+
+Implementation branch: release/v2.0-stabilization, based on audit/android-council-release-readiness. App version is 2.0.0 / versionCode 2.
+
+Implemented: two scan modes, lazy scanner sequence and batched Room reconciliation; safe permission-aware stale deletion; temp-file download publication/cancellation/retries; mux finalization; explicit backup allowlist; Room schema export configuration; PlayerController pending-future cleanup and queue restoration; playlist reorder validation; focused tests; Android CI workflow.
+
+Remaining gates:
+1. Latest GitHub Actions run must complete successfully. Earlier attempts failed before Gradle execution at Android SDK setup; workflow has since been updated to setup-android v4.
+2. First successful KSP build generates app/schemas/1.json; commit this actual compiler-generated schema before any future schema migration.
+3. User must pull the branch, run local build and test Quick Scan, Full Scan, partial permissions, download cancellation, playback reconnection, and playlists.
+4. Do not merge or tag v2.0.0 until user confirms acceptance.
+
+REL-001 remains intentionally unchanged. Do not change it unless the user later requests it.

@@ -35,7 +35,7 @@ internal object DownloadFilePublisher {
             }
 
             val safeExtension = extension.trimStart('.')
-                .filter(Char::isLetterOrDigit)
+                .filter { it.isLetterOrDigit() }
                 .take(8)
                 .ifBlank { "mp4" }
             var destination = File(directory, baseName + "." + safeExtension)

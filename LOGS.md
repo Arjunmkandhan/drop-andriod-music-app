@@ -212,3 +212,26 @@
 **Breaking changes:** None.
 **Validation:** User-reported successful build and device acceptance. The new audio-filter regression tests were included in the tested branch according to the user's confirmation; no independent build was run by this agent.
 **Next agent should:** Wait for the next product/feature priority. The current `TASKS.md` roadmap does not define a T-20 or a subsequent phase; create and agree on a new scoped ticket before changing app behavior.
+
+
+
+## [2026-11-30 IST] [GPT-6] — v2.0 stabilization implementation
+**Branch:** release/v2.0-stabilization
+**Base:** audit/android-council-release-readiness
+**User decisions:** Personal-use sideload only; REL-001 left untouched; no Play Store compliance work; swipe refresh performs Quick Scan; explicit refresh performs Full Scan; user will merge into main after validation.
+
+**Implemented:**
+- Added QUICK/FULL scan modes. Quick scan checks common media folders and known WhatsApp/Telegram locations; full scan recursively traverses accessible shared storage.
+- Discovery uses a lazy sequence. Metadata writes are batched in groups of 100 and stale deletes in groups of 500.
+- Quick scan never deletes Room rows. Full scan only reconciles currently accessible media types and preserves existing files that were skipped/unreadable.
+- Swipe-to-refresh calls Quick Scan on Songs, Browse and Videos. Toolbar refresh/empty-state Full Scan actions call Full Scan. Startup scanning remains full when enabled.
+- Downloads write to same-directory temporary files, validate completion, sync the file, and rename to the final filename only after success. Cancellation propagates; transient network errors retry up to three times with exponential backoff. Abandoned temp files older than seven days are cleaned.
+- Muxer success now depends on successful MediaMuxer.stop(); failed output is removed.
+- Room schema export/KSP location configured; backup includes only durable app settings; playlist reorder validates full permutations.
+- PlayerController releases pending connection futures and restores queue metadata from the MediaSession timeline.
+- Added regression tests for scan scope/permission reconciliation, download publishing/cleanup, and playlist reorder validation.
+- Added Android CI using Gradle 9.5.0 installed directly (wrapper remains unchanged); set app versionName 2.0.0 and versionCode 2.
+
+**Current validation:** No local Gradle build or physical-device test has been performed by this agent. Initial GitHub Actions attempts failed during Android SDK setup before Gradle/test tasks ran; workflow was updated to setup-android v4 and a new run is pending. The first successful build must generate app/schemas/1.json; that generated file must be committed as the Room baseline.
+
+**Next:** Confirm latest CI run; fix any actual compile/test/lint issues; inspect final diff; open a PR to main for user review without merging. User then pulls/builds/tests on device and merges only after acceptance.

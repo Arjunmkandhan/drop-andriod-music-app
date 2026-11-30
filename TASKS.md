@@ -90,3 +90,18 @@
 | ID | Ticket | Target Files | Depends On | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | **T-12** | **Apply App Launcher Logo** — Replace the generated launcher icon with the supplied app logo for adaptive and legacy Android launchers. | `app/src/main/AndroidManifest.xml`, `app/src/main/res/drawable-nodpi/app_logo_art.png`, launcher icon resources | None | `DONE` |
+
+
+
+## Phase 8: v2.0 Stabilization
+
+| ID | Ticket | Target Files | Status |
+|---|---|---|---|
+| V2-01 | Quick scan on swipe; full recursive scan on explicit refresh. Lazy discovery, bounded Room batches, safe stale reconciliation. | StorageScanner.kt, LibraryScanScope.kt, MediaLibraryRepository.kt, library screens/ViewModels | IMPLEMENTED — CI/device verification pending |
+| V2-02 | Atomic download publication, interruption cleanup, transient retry/backoff, abandoned temp cleanup, mux finalization. | MediaDownloadWorker.kt, DownloadFilePublisher.kt, DownloadRepository.kt, NativeMediaMuxer.kt | IMPLEMENTED — CI/device verification pending |
+| V2-03 | Permission-aware Room reconciliation; explicit backup policy; Room schema export. | MediaLibraryRepository.kt, AppDatabase.kt, backup XML, KSP config | IMPLEMENTED — generated schema baseline pending first build |
+| V2-04 | Player controller future cleanup and queue restoration; validate playlist reorder permutations. | PlayerController.kt, PlaylistDao.kt, PlaylistViewModel.kt | IMPLEMENTED — device verification pending |
+| V2-05 | Add targeted regression tests and Android CI; set app version to 2.0.0. | app/src/test, .github/workflows/android-ci.yml, app/build.gradle.kts | IMPLEMENTED — CI pending |
+| V2-06 | Resolve user-specific release decisions. REL-001 intentionally deferred; Play policy checks out of scope for private-use distribution. | REMEDIATION_DECISIONS.md | DECIDED |
+
+**Release gate:** Do not merge into main or call v2.0.0 stable until CI passes, the generated Room v1 schema is committed, and the user confirms local build/device acceptance.

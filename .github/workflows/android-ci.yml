@@ -52,4 +52,5 @@ jobs:
           path: |
             **/build/reports/tests/**
             **/build/reports/lint-results*
+            app/schemas/**
           if-no-files-found: ignore

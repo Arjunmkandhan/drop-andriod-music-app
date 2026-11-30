@@ -135,3 +135,8 @@ data class YouTubeStreamOption(
 * **[2026-11-30] [GPT-6] [T-19 REGRESSION]** - Source review found the Songs ViewModel was exposing both audio and video media to Songs because it is shared with Browse. T-19 isolates the Songs projection to audio while retaining the complete media list for Browse; focused regression tests are being added. Build and broader device acceptance remain pending.
 
 * **[2026-11-30] [GPT-6] [T-19 VERIFIED]** - User confirmed the regression fix and overall app behavior work correctly with no issues found. T-19 is accepted; all tickets in the current navigation/video/settings/refresh roadmap are complete. No subsequent feature ticket is defined in TASKS.md.
+
+
+
+* **[2026-11-30] [GPT-6] [V2.0 DECISIONS]** - User confirmed personal-use sideload distribution, explicitly deferred REL-001, and approved two scan modes: pull-to-refresh = Quick Scan; explicit refresh = Full Scan. Full scan remains available for arbitrary and .nomedia folders; quick scan is restricted to common media locations and does not delete records outside its scope. Google Play policy work is out of scope.
+* **[2026-11-30] [GPT-6] [V2.0 IMPLEMENTATION]** - Created release/v2.0-stabilization based on the audit branch. Implemented scan modes, lazy discovery and batched Room writes/deletes, permission-aware and safe stale-row reconciliation, temp-file/rename download publication, cancellation propagation and bounded transient retries, explicit backup allowlist, Room schema export configuration, player-controller lifecycle/queue restoration, playlist reorder validation, regression tests, CI, and app version 2.0.0. CI and user device validation remain pending.
