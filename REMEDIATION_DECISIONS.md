@@ -36,7 +36,7 @@
 
 - [ ] CI succeeds on the final candidate commit.
 - [ ] Unit tests, lint, debug assembly, and release assembly pass.
-- [ ] First build generates app/schemas/1.json; commit the generated Room baseline.
+- [ ] First build generates app/schemas/<database-class>/1.json; commit the generated Room baseline.
 - [ ] User builds locally and confirms app launch.
 - [ ] User verifies Quick Scan versus Full Scan, custom folders, and .nomedia locations.
 - [ ] User verifies audio-only/video-only permission scenarios.

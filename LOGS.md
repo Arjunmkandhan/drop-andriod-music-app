@@ -232,6 +232,6 @@
 - Added regression tests for scan scope/permission reconciliation, download publishing/cleanup, and playlist reorder validation.
 - Added Android CI using Gradle 9.5.0 installed directly (wrapper remains unchanged); set app versionName 2.0.0 and versionCode 2.
 
-**Current validation:** No local Gradle build or physical-device test has been performed by this agent. Initial GitHub Actions attempts failed during Android SDK setup before Gradle/test tasks ran; workflow was updated to setup-android v4 and a new run is pending. The first successful build must generate app/schemas/1.json; that generated file must be committed as the Room baseline.
+**Current validation:** No local Gradle build or physical-device test has been performed by this agent. Initial GitHub Actions attempts failed during Android SDK setup before Gradle/test tasks ran; workflow was updated to setup-android v4 and a new run is pending. The first successful build must generate app/schemas/<database-class>/1.json; that generated file must be committed as the Room baseline.
 
 **Next:** Confirm latest CI run; fix any actual compile/test/lint issues; inspect final diff; open a PR to main for user review without merging. User then pulls/builds/tests on device and merges only after acceptance.

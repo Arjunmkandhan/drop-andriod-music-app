@@ -125,7 +125,7 @@ Implemented: two scan modes, lazy scanner sequence and batched Room reconciliati
 
 Remaining gates:
 1. Latest GitHub Actions run must complete successfully. Earlier attempts failed before Gradle execution at Android SDK setup; workflow has since been updated to setup-android v4.
-2. First successful KSP build generates app/schemas/1.json; commit this actual compiler-generated schema before any future schema migration.
+2. First successful KSP build generates app/schemas/<database-class>/1.json; commit this actual compiler-generated schema before any future schema migration.
 3. User must pull the branch, run local build and test Quick Scan, Full Scan, partial permissions, download cancellation, playback reconnection, and playlists.
 4. Do not merge or tag v2.0.0 until user confirms acceptance.
 
