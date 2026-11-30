@@ -89,7 +89,7 @@ fun YouTubeScreen(
 
     val isRefreshing = if (state.activeSegment == YouTubeSegment.BROWSE) state.isLoadingFeed else state.isRefreshingDownloads
 
-    PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = viewModel::refreshActiveContent, modifier = modifier.fillMaxSize(), enabled = !isRefreshing) {
+    PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = viewModel::refreshActiveContent, modifier = modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(

@@ -186,3 +186,11 @@
 - Empty/error states are vertically scrollable so pull-to-refresh remains available when there are no rows. Existing toolbar sync/retry controls remain intact.
 - Settings and About are intentionally excluded because they are static preference/information screens with no independent refreshable source.
 - User confirmed T-17 works on-device. T-18 source changes are committed; Gradle build and on-device gesture verification remain pending.
+
+
+## T-18 build-error fix — PullToRefreshBox API compatibility
+
+- User reported `No parameter with name 'enabled' found` at `BrowseScreen.kt` while compiling.
+- Checked the project's Compose BOM (`2025.02.00`) and removed the unsupported `enabled` named argument from every `PullToRefreshBox` call in Browse, Songs, Videos, Playlists overview/detail, and YouTube.
+- Kept each refresh callback, `isRefreshing` state, and existing disabled states on the individual sync buttons. Pull-to-refresh now relies on the Material 3 API available through the project's pinned dependencies.
+- Source reviewed for all six call sites; build/device verification remains with the user.

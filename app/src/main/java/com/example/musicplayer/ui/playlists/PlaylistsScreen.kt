@@ -81,7 +81,7 @@ fun PlaylistsScreen(
         viewModel.clearMessage()
     }
 
-    PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = viewModel::refreshPlaylists, modifier = modifier.fillMaxSize(), enabled = !isRefreshing) {
+    PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = viewModel::refreshPlaylists, modifier = modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(

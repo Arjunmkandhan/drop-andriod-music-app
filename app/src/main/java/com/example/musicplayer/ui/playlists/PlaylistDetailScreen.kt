@@ -88,7 +88,7 @@ fun PlaylistDetailScreen(
 
     val rowStepPx = with(LocalDensity.current) { 68.dp.toPx() }
 
-    PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = { viewModel.refreshPlaylist(playlistId) }, modifier = modifier.fillMaxSize(), enabled = !isRefreshing && draggingIndex == -1) {
+    PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = { viewModel.refreshPlaylist(playlistId) }, modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier

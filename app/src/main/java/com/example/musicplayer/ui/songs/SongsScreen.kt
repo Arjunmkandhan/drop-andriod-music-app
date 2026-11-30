@@ -99,7 +99,7 @@ fun SongsScreen(
         viewModel.clearStatusMessage()
     }
 
-    PullToRefreshBox(isRefreshing = state.isScanning, onRefresh = viewModel::refreshLibrary, modifier = modifier.fillMaxSize(), enabled = !state.isScanning) {
+    PullToRefreshBox(isRefreshing = state.isScanning, onRefresh = viewModel::refreshLibrary, modifier = modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             LibraryHeader(
