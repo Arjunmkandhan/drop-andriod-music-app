@@ -99,13 +99,13 @@ fun SongsScreen(
         viewModel.clearStatusMessage()
     }
 
-    PullToRefreshBox(isRefreshing = state.isScanning, onRefresh = viewModel::refreshLibrary, modifier = modifier.fillMaxSize()) {
+    PullToRefreshBox(isRefreshing = state.isScanning, onRefresh = viewModel::quickScanLibrary, modifier = modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             LibraryHeader(
                 trackCount = state.songs.size,
                 isScanning = state.isScanning,
-                onRefresh = { viewModel.refreshLibrary() },
+                onRefresh = { viewModel.fullScanLibrary() },
             )
 
             if (state.isScanning) {
@@ -167,7 +167,7 @@ fun SongsScreen(
                 onPlayNext = viewModel::playNext,
                 onAddToQueue = viewModel::addToQueue,
                 onAddToPlaylist = { track -> trackForPlaylistDialog = track },
-                onScanRequested = viewModel::refreshLibrary,
+                onScanRequested = viewModel::fullScanLibrary,
             )
         }
 
@@ -231,7 +231,7 @@ private fun LibraryHeader(
         IconButton(onClick = onRefresh, enabled = !isScanning) {
             Icon(
                 imageVector = Icons.Rounded.Refresh,
-                contentDescription = "Scan Storage",
+                contentDescription = "Full storage scan",
                 tint = MaterialTheme.colorScheme.primary,
             )
         }
@@ -513,13 +513,13 @@ private fun EmptyLibraryPlaceholder(onScanRequested: () -> Unit) {
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Tap Scan Storage to discover audio and downloaded videos across your device.",
+            text = "Run a full scan to discover media in every accessible folder on your device.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(16.dp))
         Button(onClick = onScanRequested, shape = RoundedCornerShape(14.dp)) {
-            Text("Scan Storage")
+            Text("Full Scan")
         }
     }
 }

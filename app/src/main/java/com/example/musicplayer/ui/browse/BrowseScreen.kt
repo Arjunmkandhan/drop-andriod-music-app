@@ -76,7 +76,7 @@ fun BrowseScreen(
         viewModel.clearStatusMessage()
     }
 
-    PullToRefreshBox(isRefreshing = state.isScanning, onRefresh = viewModel::refreshLibrary, modifier = modifier.fillMaxSize()) {
+    PullToRefreshBox(isRefreshing = state.isScanning, onRefresh = viewModel::quickScanLibrary, modifier = modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -108,12 +108,12 @@ fun BrowseScreen(
                 }
             }
             IconButton(
-                onClick = viewModel::refreshLibrary,
+                onClick = viewModel::fullScanLibrary,
                 enabled = !state.isScanning,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Refresh,
-                    contentDescription = "Scan Storage",
+                    contentDescription = "Full storage scan",
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }
@@ -175,7 +175,7 @@ fun BrowseScreen(
             LibraryFoldersList(
                 folders = state.folders,
                 onFolderClick = viewModel::selectFolder,
-                onScanRequested = viewModel::refreshLibrary,
+                onScanRequested = viewModel::fullScanLibrary,
             )
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -208,7 +208,7 @@ fun BrowseScreen(
                     onPlayNext = viewModel::playNext,
                     onAddToQueue = viewModel::addToQueue,
                     onAddToPlaylist = { track -> trackForPlaylistDialog = track },
-                    onScanRequested = viewModel::refreshLibrary,
+                    onScanRequested = viewModel::fullScanLibrary,
                 )
             }
         }

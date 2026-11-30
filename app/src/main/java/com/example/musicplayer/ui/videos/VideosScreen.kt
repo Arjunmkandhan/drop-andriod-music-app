@@ -70,7 +70,7 @@ fun VideosScreen(
         viewModel.clearStatusMessage()
     }
 
-    PullToRefreshBox(isRefreshing = state.isScanning, onRefresh = viewModel::refreshLibrary, modifier = modifier.fillMaxSize()) {
+    PullToRefreshBox(isRefreshing = state.isScanning, onRefresh = viewModel::quickScanLibrary, modifier = modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
@@ -103,12 +103,12 @@ fun VideosScreen(
                 }
 
                 IconButton(
-                    onClick = viewModel::refreshLibrary,
+                    onClick = viewModel::fullScanLibrary,
                     enabled = !state.isScanning,
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Sync video library",
+                        contentDescription = "Full video library scan",
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 }
@@ -192,15 +192,15 @@ fun VideosScreen(
                 ) {
                     Text("No videos found", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = "Sync your library to discover local video files.",
+                        text = "Run a full scan to discover videos in every accessible folder.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Button(
-                        onClick = viewModel::refreshLibrary,
+                        onClick = viewModel::fullScanLibrary,
                         enabled = !state.isScanning,
                     ) {
-                        Text("Sync video library")
+                        Text("Full Scan")
                     }
                 }
             } else {
@@ -212,7 +212,7 @@ fun VideosScreen(
                     onPlayNext = viewModel::playNext,
                     onAddToQueue = viewModel::addToQueue,
                     onAddToPlaylist = { video -> videoForPlaylistDialog = video },
-                    onScanRequested = viewModel::refreshLibrary,
+                    onScanRequested = viewModel::fullScanLibrary,
                 )
             }
         }
