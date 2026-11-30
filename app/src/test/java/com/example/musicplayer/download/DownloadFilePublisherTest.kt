@@ -1,6 +1,7 @@
 package com.example.musicplayer.download
 
 import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -9,7 +10,7 @@ import org.junit.Test
 class DownloadFilePublisherTest {
     @Test
     fun publishesCompletedFileAndRemovesTemporaryName() {
-        val directory = createTempDir(prefix = "download-publish-")
+        val directory = Files.createTempDirectory("download-publish-").toFile()
         try {
             val temp = DownloadFilePublisher.createTemporaryFile(directory, "work-123")
             temp.writeBytes(byteArrayOf(1, 2, 3))
@@ -27,7 +28,7 @@ class DownloadFilePublisherTest {
 
     @Test
     fun choosesAnotherNameWithoutOverwritingExistingMedia() {
-        val directory = createTempDir(prefix = "download-collision-")
+        val directory = Files.createTempDirectory("download-collision-").toFile()
         try {
             File(directory, "Track.mp4").writeBytes(byteArrayOf(9))
             val temp = DownloadFilePublisher.createTemporaryFile(directory, "work-456")
@@ -36,7 +37,7 @@ class DownloadFilePublisherTest {
             val published = DownloadFilePublisher.publish(temp, directory, "Track", "mp4")
 
             assertEquals("Track_1.mp4", published.name)
-            assertEquals(1, File(directory, "Track.mp4").readBytes().single().toInt())
+            assertEquals(9, File(directory, "Track.mp4").readBytes().single().toInt())
             assertEquals(2, published.length())
         } finally {
             directory.deleteRecursively()
@@ -45,7 +46,7 @@ class DownloadFilePublisherTest {
 
     @Test
     fun removesOnlyOldTemporaryFiles() {
-        val directory = createTempDir(prefix = "download-cleanup-")
+        val directory = Files.createTempDirectory("download-cleanup-").toFile()
         try {
             val oldTemp = File(directory, ".musicplayer-old.part").apply {
                 writeText("old")
@@ -66,7 +67,7 @@ class DownloadFilePublisherTest {
 
     @Test(expected = java.io.IOException::class)
     fun refusesToPublishAnEmptyFile() {
-        val directory = createTempDir(prefix = "download-empty-")
+        val directory = Files.createTempDirectory("download-empty-").toFile()
         try {
             val temp = DownloadFilePublisher.createTemporaryFile(directory, "work-789")
             DownloadFilePublisher.publish(temp, directory, "Empty", "mp3")

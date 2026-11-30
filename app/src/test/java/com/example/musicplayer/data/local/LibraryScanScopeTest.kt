@@ -3,6 +3,7 @@ package com.example.musicplayer.data.local
 import com.example.musicplayer.data.local.entity.MediaItemEntity
 import com.example.musicplayer.data.local.entity.MediaType
 import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,7 +11,7 @@ import org.junit.Test
 class LibraryScanScopeTest {
     @Test
     fun quickScanOnlyReturnsExistingCandidateDirectories() {
-        val root = createTempDir(prefix = "library-scan-")
+        val root = Files.createTempDirectory("library-scan-").toFile()
         try {
             File(root, "Music").mkdirs()
             File(root, "Download").mkdirs()
@@ -44,7 +45,7 @@ class LibraryScanScopeTest {
 
     @Test
     fun staleReconciliationPreservesFilesThatStillExist() {
-        val directory = createTempDir(prefix = "scan-preserve-")
+        val directory = Files.createTempDirectory("scan-preserve-").toFile()
         try {
             val existing = File(directory, "still-here.mp3")
             existing.writeBytes(byteArrayOf(1))
