@@ -5,8 +5,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.OndemandVideo
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -33,6 +38,7 @@ import androidx.navigation.navArgument
 import com.example.musicplayer.player.PlayerController
 import com.example.musicplayer.ui.components.FullPlayerSheet
 import com.example.musicplayer.ui.components.MiniPlayerBar
+import com.example.musicplayer.ui.more.MoreScreen
 import com.example.musicplayer.ui.playlists.PlaylistDetailScreen
 import com.example.musicplayer.ui.playlists.PlaylistViewModel
 import com.example.musicplayer.ui.playlists.PlaylistsScreen
@@ -47,15 +53,20 @@ private enum class TopTab(
     val icon: ImageVector,
 ) {
     SONGS("songs", "Songs", Icons.Rounded.MusicNote),
+    VIDEOS("videos", "Videos", Icons.Rounded.VideoLibrary),
+    BROWSE("browse", "Browse", Icons.Rounded.FolderOpen),
     PLAYLISTS("playlists", "Playlists", Icons.AutoMirrored.Rounded.QueueMusic),
     YOUTUBE("youtube", "YouTube", Icons.Rounded.OndemandVideo),
+    MORE("more", "More", Icons.Rounded.MoreHoriz),
 }
 
 private const val ROUTE_PLAYLIST_DETAIL = "playlist_detail/{playlistId}"
+private const val ROUTE_SETTINGS = "more/settings"
+private const val ROUTE_ABOUT = "more/about"
 
 /**
- * Root Compose navigation host featuring the 3-tab bottom bar (`Songs`, `Playlists`, `YouTube`),
- * nested playlist detail route, persistent [MiniPlayerBar], and expandable [FullPlayerSheet].
+ * Root navigation host for Songs, Videos, Browse, Playlists, YouTube, and More.
+ * The persistent mini-player and full player remain outside destination content.
  */
 @Composable
 fun AppNavGraph(
@@ -84,9 +95,10 @@ fun AppNavGraph(
                     tonalElevation = 0.dp,
                 ) {
                     TopTab.entries.forEach { tab ->
-                        val selected = currentDestination?.hierarchy?.any {
-                            it.route == tab.route ||
-                                (tab == TopTab.PLAYLISTS && it.route == ROUTE_PLAYLIST_DETAIL)
+                        val selected = currentDestination?.hierarchy?.any { destination ->
+                            destination.route == tab.route ||
+                                (tab == TopTab.PLAYLISTS && destination.route == ROUTE_PLAYLIST_DETAIL) ||
+                                (tab == TopTab.MORE && destination.route in setOf(ROUTE_SETTINGS, ROUTE_ABOUT))
                         } == true
 
                         NavigationBarItem(
@@ -101,7 +113,7 @@ fun AppNavGraph(
                                 }
                             },
                             icon = { Icon(tab.icon, contentDescription = tab.label) },
-                            label = { Text(tab.label) },
+                            label = { Text(tab.label, style = MaterialTheme.typography.labelSmall) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = MaterialTheme.colorScheme.primary,
                                 selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -124,6 +136,20 @@ fun AppNavGraph(
                 SongsScreen(
                     viewModel = songsViewModel,
                     playerController = playerController,
+                )
+            }
+
+            composable(TopTab.VIDEOS.route) {
+                DestinationPlaceholder(
+                    title = "Videos",
+                    message = "Your local video library will appear here.",
+                )
+            }
+
+            composable(TopTab.BROWSE.route) {
+                DestinationPlaceholder(
+                    title = "Browse",
+                    message = "Browse folders and files from your device here.",
                 )
             }
 
@@ -151,6 +177,29 @@ fun AppNavGraph(
             composable(TopTab.YOUTUBE.route) {
                 YouTubeScreen(viewModel = youTubeViewModel)
             }
+
+            composable(TopTab.MORE.route) {
+                MoreScreen(
+                    onSettingsClick = { navController.navigate(ROUTE_SETTINGS) },
+                    onAboutClick = { navController.navigate(ROUTE_ABOUT) },
+                )
+            }
+
+            composable(ROUTE_SETTINGS) {
+                DestinationPlaceholder(
+                    title = "Settings",
+                    message = "App preferences will be added in a later feature phase.",
+                    onBack = { navController.popBackStack() },
+                )
+            }
+
+            composable(ROUTE_ABOUT) {
+                DestinationPlaceholder(
+                    title = "About",
+                    message = "App information will be added in a later feature phase.",
+                    onBack = { navController.popBackStack() },
+                )
+            }
         }
     }
 
@@ -158,6 +207,32 @@ fun AppNavGraph(
         FullPlayerSheet(
             playerController = playerController,
             onDismiss = { showFullPlayer = false },
+        )
+    }
+}
+
+@Composable
+private fun DestinationPlaceholder(
+    title: String,
+    message: String,
+    onBack: (() -> Unit)? = null,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+    ) {
+        if (onBack != null) {
+            androidx.compose.material3.TextButton(onClick = onBack) {
+                Text("Back")
+            }
+        }
+        Text(title, style = MaterialTheme.typography.headlineMedium)
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
         )
     }
 }
