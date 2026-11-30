@@ -105,7 +105,7 @@ internal fun sortVideos(videos:List<MediaItemModel>,order:VideoSortOrder,directi
     val comparator=when(order){
         VideoSortOrder.RECENT->compareBy<MediaItemModel>{it.dateAddedSec}
         VideoSortOrder.SIZE->compareBy{it.sizeBytes}
-        VideoSortOrder.TITLE->compareBy(String.CASE_INSENSITIVE_ORDER){it.title}
+        VideoSortOrder.TITLE->compareBy<MediaItemModel, String>(String.CASE_INSENSITIVE_ORDER){it.title}
         VideoSortOrder.DURATION->compareBy<MediaItemModel>{it.durationMs}
     }
     return if(direction==VideoSortDirection.ASCENDING)videos.sortedWith(comparator) else videos.sortedWith(comparator.reversed())
