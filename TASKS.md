@@ -54,6 +54,12 @@
 | **T-09** | **Ad-Free YouTube Browser, Player & Downloads UI** — Build `YouTubeViewModel.kt`, `YouTubeScreen.kt` (segmented `Browse` / `Downloads` tabs), `YouTubePlayerView.kt` (Media3 video surface + quality selector), `FormatSelectionSheet.kt` (4K/1080p/720p/M4A/Opus), and `DownloadsTab.kt` (live progress & cancel/retry). | `ui/youtube/*` | `T-03`, `T-04`, `T-05` | `DONE` |
 | **T-10** | **Root Navigation & MainActivity Wiring** — Build `AppNavGraph.kt` (3-tab bottom `NavigationBar`: `Songs`, `Playlists`, `YouTube`), wire ViewModels and repositories in `MainActivity.kt`, and verify end-to-end flows. | `ui/navigation/AppNavGraph.kt`, `MainActivity.kt` | `T-06`, `T-07`, `T-08`, `T-09` | `DONE` |
 
+## Phase 7: UI Design Refresh
+
+| ID | Ticket | Target Files | Depends On | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **T-13** | **Spotify-Inspired Theme & UI Polish** — Replace amber/cyan palette with semantic Spotify-green dark palette, retain complete light scheme, refine player/navigation and browsing surfaces without changing playback/data behavior. | `ui/theme/*`, `ui/components/*`, `ui/navigation/*`, selected feature screens | T-06..T-10 | `DONE` |
+
 ## Phase 6: Branding
 
 | ID | Ticket | Target Files | Depends On | Status |
