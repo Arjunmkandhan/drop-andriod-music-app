@@ -38,7 +38,7 @@
 ---
 
 ## 3. UI & Navigation Layout
-* **Theme:** Dark-first VLC-inspired media UI built with Jetpack Compose and Material 3 (`Theme.MusicPlayer`).
+* **Theme:** Dark-first Spotify-inspired media UI built with Jetpack Compose and Material 3 (`Theme.MusicPlayer`). Dark palette: green `#1DB954`, bright green `#1ED760`, black `#000000`, base `#121212`, elevated `#181818`, hover `#282828`, white primary text, `#B3B3B3` secondary text, `#535353` structural gray. Green is reserved for primary playback actions and active states. A complete light palette is also defined.
 * **Bottom Navigation Bar (3 Primary Tabs):**
     1. `Songs` — All device audio + folder filter + search/sort.
     2. `Playlists` — Custom playlists + auto-playlists + drag-and-drop track ordering.
