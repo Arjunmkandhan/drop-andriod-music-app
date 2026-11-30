@@ -28,6 +28,9 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Install Android 36 SDK packages
+        run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
       # Use the declared Gradle version directly. REL-001 is intentionally left unchanged;
       # this CI path does not depend on the repository's machine-local wrapper distribution URL.
       - name: Set up Gradle 9.5.0
