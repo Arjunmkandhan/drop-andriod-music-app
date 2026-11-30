@@ -33,7 +33,7 @@
 | `ui/youtube/` & `ui/components/` | Antigravity (Gemini) | `DONE` | `ui/youtube/DownloadsTab.kt`, `YouTubeViewModel.kt`, `YouTubeScreen.kt` | 2026-11-30 |
 | `ui/navigation/` & `MainActivity.kt` | Antigravity (Gemini) | `DONE` | `ui/navigation/**`, `MainActivity.kt`, `MusicPlayerApplication.kt` (T-10) | 2026-11-30 |
 | `player/PlayerController.kt` (Queue/Pos helpers) | Antigravity (Gemini) | `DONE` | `player/PlayerController.kt` | 2026-11-30 |
-| `ui/theme/`, `ui/components/`, `ui/songs/`, `ui/playlists/`, `ui/youtube/`, `ui/navigation/` (Spotify dark UI refresh) | GPT-6 | `LOCKED` | Semantic theme tokens, player/navigation and primary screens | 2026-11-30 |
+| `ui/theme/`, `ui/components/`, `ui/songs/`, `ui/playlists/`, `ui/youtube/`, `ui/navigation/` (Spotify dark UI refresh) | GPT-6 | `DONE` | Semantic theme tokens, player/navigation and primary screens | 2026-11-30 |
 
 ---
 
