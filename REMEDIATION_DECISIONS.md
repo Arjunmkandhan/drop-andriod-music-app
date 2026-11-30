@@ -11,7 +11,7 @@
 
 1. Swipe-to-refresh performs QUICK scan over common media directories.
 2. The explicit refresh icon / Full Scan action performs FULL recursive scan of accessible shared storage.
-3. Existing startup scan remains full when Scan on Startup is enabled.
+3. When Scan on Startup is enabled, the first successful startup scan is FULL; subsequent automatic startup scans are QUICK. An explicit Full Scan always remains available.
 4. Quick scan never deletes Room rows because folders outside its limited scope were not inspected.
 5. Full scan reconciles only media types currently accessible and only removes rows when the file is safely confirmed missing. Existing files in skipped/unreadable directories are preserved.
 6. MANAGE_EXTERNAL_STORAGE remains because the app is private-use and the user wants complete filesystem discovery, including .nomedia folders.
@@ -25,7 +25,7 @@
 | OSWEB-001 — Android 15/16 transfer limits | Mitigated; device verification pending | WorkManager retained. Cancellation propagates; transient network errors use bounded retries and exponential backoff. API 35/36 long-transfer testing remains required. |
 | SEC-002 — all-files access / Play policy | Not applicable to intended distribution | Private sideload only. Permission and complete scan behavior retained; no Play declaration work planned. |
 | ARCH-001 — player controller lifecycle | Implemented; device verification pending | Pending MediaController futures are released on owner close. Queue metadata is carried in MediaItem extras and restored from the service timeline after Activity reconnect. |
-| DATA-002 — Room schema discipline | Partially implemented | Room schema export and KSP schema output path configured. The initial generated v1 JSON must be produced by the first successful build and committed before any future schema migration. No schema version change in this release. |
+| DATA-002 — Room schema discipline | Implemented | Room schema export and KSP output are configured; the compiler-generated v1 snapshot is committed at app/schemas/com.example.musicplayer.data.local.AppDatabase/1.json. No schema version change is made in this release. |
 | SEC-003 — backup scope | Implemented | Only durable non-sensitive settings are backed up. Room library paths, playlists, and transient signed retry payloads are excluded. |
 | PERF-001 — full scan resource cost | Mitigated by scan modes and batching | Quick scan is limited to common locations. Full scan remains on demand. Discovery is lazy; Room writes batch 100 rows and stale deletes batch 500 paths. Full scan remains inherently more expensive. |
 | QA-001 — regression coverage/CI | Partially implemented; CI pending | Added tests for scan scope/reconciliation, download publication/cleanup, and playlist order validation. Android CI covers unit tests, lint, debug and release assembly. A successful run is still required. |

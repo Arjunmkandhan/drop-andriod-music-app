@@ -130,3 +130,10 @@ Remaining gates:
 4. Do not merge or tag v2.0.0 until user confirms acceptance.
 
 REL-001 remains intentionally unchanged. Do not change it unless the user later requests it.
+
+
+## v2.0 stabilization update — 2026-11-30
+- Startup scan behavior: first successful full scan only, then quick automatic startup scans. Manual Full Scan remains recursive.
+- Room v1 generated schema snapshot is committed at app/schemas/com.example.musicplayer.data.local.AppDatabase/1.json.
+- REL-001 remains intentionally untouched; Play Store distribution is out of scope.
+- CI complete-gate status is still pending. User local build/device acceptance is also pending; do not merge/tag until both are satisfied.

@@ -235,3 +235,8 @@
 **Current validation:** No local Gradle build or physical-device test has been performed by this agent. Initial GitHub Actions attempts failed during Android SDK setup before Gradle/test tasks ran; workflow was updated to setup-android v4 and a new run is pending. The first successful build must generate app/schemas/<database-class>/1.json; that generated file must be committed as the Room baseline.
 
 **Next:** Confirm latest CI run; fix any actual compile/test/lint issues; inspect final diff; open a PR to main for user review without merging. User then pulls/builds/tests on device and merges only after acceptance.
+
+## [2026-11-30 IST] [GPT-6] — v2.0 scan startup and schema baseline
+- Automatic startup scanning performs FULL once until a successful full scan is recorded, then QUICK on subsequent launches. Explicit Full Scan always remains full. The state is stored in a separate SharedPreferences file excluded from backup.
+- The compiler-generated Room v1 schema snapshot was retrieved from the CI artifact and committed at app/schemas/com.example.musicplayer.data.local.AppDatabase/1.json.
+- The first test run found one incorrect expected byte value in the filename-collision test; the assertion was corrected. A fresh CI run is pending. Earlier runs confirmed main/debug/release Kotlin compilation and KSP schema generation, but did not yet pass the complete test/lint/assembly gate.

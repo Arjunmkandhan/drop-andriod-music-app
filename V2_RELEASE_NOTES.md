@@ -8,14 +8,14 @@ Private-use v2.0.0 candidate for local build/device validation before the user m
 - Tap the refresh icon or Full Scan action to recursively scan all accessible shared storage, including custom and .nomedia folders.
 - Quick scan never deletes database entries outside its partial scope.
 - Full scan only removes missing entries for media types the current permission state allowed it to scan. Existing files in skipped/unreadable directories are retained.
-- Startup scan behavior remains unchanged: when enabled, it performs a full scan.
+- When Scan on Startup is enabled, the first successful startup scan is full; subsequent automatic startup scans are quick. Explicit Full Scan always performs a full scan.
 
 ## Reliability and data
 
 - Downloads are staged in hidden temporary files and become visible under final filenames only after successful transfer/mux.
 - Interrupted/cancelled transfers do not publish partial media. Transient network failures receive bounded automatic retries.
 - Old abandoned temporary download files are cleaned after seven days.
-- Room schema export is enabled; the initial schema snapshot is generated on the first successful build.
+- Room schema export is enabled and the generated v1 schema baseline is committed under app/schemas/com.example.musicplayer.data.local.AppDatabase/1.json.
 - Backup includes only durable app settings. Device-specific media paths, playlist database state, and transient signed retry URLs are excluded.
 - Playlist reorder validates the complete track permutation before changing positions.
 - PlayerController releases pending MediaController connections and reconstructs the queue from the service timeline after reconnecting.
