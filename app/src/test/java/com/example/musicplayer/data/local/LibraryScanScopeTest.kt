@@ -33,13 +33,13 @@ class LibraryScanScopeTest {
     @Test
     fun quickScanNeverDeletesRowsOutsideItsPartialScope() {
         val rows = listOf(audio("/Music/a.mp3"), audio("/Custom/b.mp3"))
-        assertEquals(emptyList<String>(), selectStaleMediaPaths(rows, setOf("/Music/a.mp3"), access(true, true), LibraryScanMode.QUICK))
+        assertEquals(emptyList<String>(), selectStaleMediaPaths(rows, access(true, true), LibraryScanMode.QUICK))
     }
 
     @Test
     fun fullScanOnlyDeletesRowsForAccessibleMediaTypes() {
         val rows = listOf(audio("/Music/a.mp3"), video("/Movies/b.mp4"))
-        assertEquals(listOf("/Music/a.mp3"), selectStaleMediaPaths(rows, emptySet(), access(true, false), LibraryScanMode.FULL))
+        assertEquals(listOf("/Music/a.mp3"), selectStaleMediaPaths(rows, access(true, false), LibraryScanMode.FULL))
     }
 
     @Test
@@ -59,7 +59,7 @@ class LibraryScanScopeTest {
         val rows = listOf(audio("/Music/a.mp3"), video("/Movies/b.mp4"))
         assertEquals(
             listOf("/Movies/b.mp4", "/Music/a.mp3"),
-            selectStaleMediaPaths(rows, emptySet(), access(true, true), LibraryScanMode.FULL).sorted(),
+            selectStaleMediaPaths(rows, access(true, true), LibraryScanMode.FULL).sorted(),
         )
     }
 

@@ -53,7 +53,6 @@ class StorageScanner(private val context: Context) {
                     .onEnter { !shouldSkipDirectory(it) }
                     .onFail { _, _ -> }
             }
-            .distinctBy { it.absolutePath }
             .filter { it.isFile && it.canRead() }
             .mapNotNull { file ->
                 val type = mediaTypeFor(file) ?: return@mapNotNull null

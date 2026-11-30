@@ -40,9 +40,11 @@ class MediaLibraryRepository(
                 val access = storageScanner.storageAccess()
                 if (!access.canScan) return@withContext ScanSummary(false, 0, 0, 0, mode)
 
-                val existing = mediaDao.getAll().associateBy(MediaItemEntity::filePath)
-                // Track only previously indexed paths, not every discovered path.
-                val seenExistingPaths = HashSet<String>(existing.size)
+                // Remove each encountered path from this map. Remaining entries are the only
+                // candidates for stale reconciliation, avoiding a second set of all scanned paths.
+                val remainingExisting = mediaDao.getAll()
+                    .associateBy(MediaItemEntity::filePath)
+                    .toMutableMap()
                 val pending = ArrayList<MediaItemEntity>(DATABASE_BATCH_SIZE)
                 var discoveredCount = 0
                 var updatedCount = 0
@@ -50,8 +52,7 @@ class MediaLibraryRepository(
                 for (candidate in storageScanner.discoverFiles(mode, access)) {
                     discoveredCount++
                     val path = candidate.file.absolutePath
-                    val previous = existing[path]
-                    if (previous != null) seenExistingPaths += path
+                    val previous = remainingExisting.remove(path)
                     val changed = previous == null ||
                         previous.sizeBytes != candidate.sizeBytes ||
                         previous.dateAddedSec != candidate.dateAddedSec ||
@@ -68,7 +69,7 @@ class MediaLibraryRepository(
                 if (pending.isNotEmpty()) mediaDao.upsertAll(pending)
 
                 // Quick scans never delete rows. Full scans only reconcile types actually accessible.
-                val stale = selectStaleMediaPaths(existing.values.toList(), seenExistingPaths, access, mode)
+                val stale = selectStaleMediaPaths(remainingExisting.values.toList(), access, mode)
                 stale.chunked(DELETE_BATCH_SIZE).forEach { batch -> mediaDao.deleteByPaths(batch) }
 
                 ScanSummary(true, discoveredCount, updatedCount, stale.size, mode)
@@ -105,15 +106,13 @@ class MediaLibraryRepository(
 
 /** Select stale rows only for a complete scan of media types the user can currently access. */
 internal fun selectStaleMediaPaths(
-    existingItems: List<MediaItemEntity>,
-    seenExistingPaths: Set<String>,
+    remainingExistingItems: List<MediaItemEntity>,
     access: StorageScanner.StorageAccess,
     mode: LibraryScanMode,
 ): List<String> {
     if (mode == LibraryScanMode.QUICK) return emptyList()
-    return existingItems.asSequence()
+    return remainingExistingItems.asSequence()
         .filter { it.mediaType in access.accessibleTypes }
-        .filter { it.filePath !in seenExistingPaths }
         .filter { isSafelyMissingMediaPath(it.filePath) }
         .map(MediaItemEntity::filePath)
         .toList()
