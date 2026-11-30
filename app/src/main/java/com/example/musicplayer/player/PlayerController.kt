@@ -76,7 +76,7 @@ class PlayerController(context: Context) : AutoCloseable {
         controller?.apply {
             shuffleModeEnabled = defaultShuffleEnabled
             repeatMode = defaultRepeatMode
-            setMediaItems(items.map(MediaItemModel::toPlayableMediaItem), safeIndex, 0L)
+            setMediaItems(items.map { it.toPlayableMediaItem() }, safeIndex, 0L)
             prepare()
             play()
             publishState()
