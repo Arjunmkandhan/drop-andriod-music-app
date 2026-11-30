@@ -38,6 +38,7 @@ import androidx.navigation.navArgument
 import com.example.musicplayer.player.PlayerController
 import com.example.musicplayer.ui.components.FullPlayerSheet
 import com.example.musicplayer.ui.components.MiniPlayerBar
+import com.example.musicplayer.ui.browse.BrowseScreen
 import com.example.musicplayer.ui.more.MoreScreen
 import com.example.musicplayer.ui.playlists.PlaylistDetailScreen
 import com.example.musicplayer.ui.playlists.PlaylistViewModel
@@ -147,9 +148,9 @@ fun AppNavGraph(
             }
 
             composable(TopTab.BROWSE.route) {
-                DestinationPlaceholder(
-                    title = "Browse",
-                    message = "Browse folders and files from your device here.",
+                BrowseScreen(
+                    viewModel = songsViewModel,
+                    playerController = playerController,
                 )
             }
 

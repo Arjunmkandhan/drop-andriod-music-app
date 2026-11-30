@@ -72,8 +72,8 @@ import com.example.musicplayer.ui.components.formatDurationMs
 import java.io.File
 
 /**
- * Local Media Library screen supporting VLC-style full-storage browsing (`All Tracks` and
- * `Folders` drill-down), live search, multi-criteria sorting, and context playback/playlist menus.
+ * Audio library screen with live search, multi-criteria sorting, and track actions.
+ * Folder discovery and drill-down live in the dedicated Browse destination.
  */
 @Composable
 fun SongsScreen(
@@ -136,25 +136,6 @@ fun SongsScreen(
                     .padding(horizontal = 16.dp, vertical = 6.dp),
             )
 
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                SongsTab.entries.forEachIndexed { index, tab ->
-                    SegmentedButton(
-                        selected = state.activeTab == tab,
-                        onClick = { viewModel.onTabChange(tab) },
-                        shape = SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            count = SongsTab.entries.size,
-                        ),
-                    ) {
-                        Text(tab.label, fontWeight = FontWeight.Medium)
-                    }
-                }
-            }
-
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -172,65 +153,16 @@ fun SongsScreen(
                 }
             }
 
-            when (state.activeTab) {
-                SongsTab.ALL_SONGS -> {
-                    TracksList(
-                        tracks = state.songs,
-                        currentTrackId = currentPlaying?.id,
-                        isPlaying = isPlaying,
-                        onPlay = { track -> viewModel.playSong(track, state.songs) },
-                        onPlayNext = viewModel::playNext,
-                        onAddToQueue = viewModel::addToQueue,
-                        onAddToPlaylist = { track -> trackForPlaylistDialog = track },
-                        onScanRequested = viewModel::refreshLibrary,
-                    )
-                }
-
-                SongsTab.FOLDERS -> {
-                    val selectedFolder = state.selectedFolderPath
-                    if (selectedFolder == null) {
-                        FoldersList(
-                            folders = state.folders,
-                            onFolderClick = viewModel::selectFolder,
-                            onScanRequested = viewModel::refreshLibrary,
-                        )
-                    } else {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { viewModel.clearSelectedFolder() }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "Back to folders",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                                Text(
-                                    text = File(selectedFolder).name.ifBlank { selectedFolder },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            TracksList(
-                                tracks = state.folderSongs,
-                                currentTrackId = currentPlaying?.id,
-                                isPlaying = isPlaying,
-                                onPlay = { track -> viewModel.playSong(track, state.folderSongs) },
-                                onPlayNext = viewModel::playNext,
-                                onAddToQueue = viewModel::addToQueue,
-                                onAddToPlaylist = { track -> trackForPlaylistDialog = track },
-                                onScanRequested = viewModel::refreshLibrary,
-                            )
-                        }
-                    }
-                }
-            }
+            LibraryTracksList(
+                tracks = state.songs,
+                currentTrackId = currentPlaying?.id,
+                isPlaying = isPlaying,
+                onPlay = { track -> viewModel.playSong(track, state.songs) },
+                onPlayNext = viewModel::playNext,
+                onAddToQueue = viewModel::addToQueue,
+                onAddToPlaylist = { track -> trackForPlaylistDialog = track },
+                onScanRequested = viewModel::refreshLibrary,
+            )
         }
 
         SnackbarHost(
@@ -272,7 +204,7 @@ private fun LibraryHeader(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = "Library",
+                text = "Songs",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -300,7 +232,7 @@ private fun LibraryHeader(
 }
 
 @Composable
-private fun TracksList(
+fun LibraryTracksList(
     tracks: List<MediaItemModel>,
     currentTrackId: Long?,
     isPlaying: Boolean,
@@ -478,7 +410,7 @@ private fun SongRow(
 }
 
 @Composable
-private fun FoldersList(
+fun LibraryFoldersList(
     folders: List<FolderSummary>,
     onFolderClick: (String) -> Unit,
     onScanRequested: () -> Unit,
@@ -585,7 +517,7 @@ private fun EmptyLibraryPlaceholder(onScanRequested: () -> Unit) {
 }
 
 @Composable
-private fun AddToPlaylistDialog(
+fun AddToPlaylistDialog(
     trackTitle: String,
     playlists: List<PlaylistModel>,
     onSelectPlaylist: (PlaylistModel) -> Unit,
