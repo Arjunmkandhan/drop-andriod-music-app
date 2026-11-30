@@ -198,3 +198,7 @@ The Videos destination uses `ui/videos/VideosViewModel.kt` and `VideosScreen.kt`
 - Playlists overview and detail re-read the relevant Room Flow once on demand; their existing observed Flows remain responsible for live UI updates.
 - YouTube Browse repeats the current search or reloads trending through `YouTubeRepository`. Downloads queries WorkManager's tagged work snapshot while the screen continues observing the WorkManager Flow.
 - Settings and About are static screens and intentionally have no pull-to-refresh gesture.
+
+
+## Roadmap closeout — 2026-11-30
+T-13 and T-14 through T-19 are complete in the user's confirmed working build. The Songs ViewModel now exposes an audio-only Songs projection while preserving the full media stream for Browse. Focused tests cover mixed audio/video input and video-only libraries. No further feature ticket is currently specified; the next change should begin with an agreed scope and acceptance criteria.

@@ -102,3 +102,7 @@ Settings are stored by `AppSettingsRepository` in app-private SharedPreferences.
 ## Latest feature handoff — T-18
 
 T-17 Settings/About has been confirmed working by the user. T-18 adds native Material 3 pull-to-refresh to Songs, Videos, Browse, Playlists overview/detail, and YouTube Browse/Downloads. Existing sync/scanner behavior is preserved, and the shared media repository rejects overlapping scans. Static Settings/About screens intentionally remain non-refreshable. Source changes are committed; Gradle build and on-device gesture verification are pending. Next ticket is T-19 regression/acceptance verification after the user confirms T-18 builds and works.
+
+
+## Latest roadmap status — 2026-11-30
+The six-destination navigation, Browse separation, dedicated Videos library, Settings/About, pull-to-refresh, and regression/acceptance work (T-14 through T-19) have been confirmed by the user as working. The Spotify-inspired theme refresh (T-13) is also included in the user-confirmed working build. The current roadmap is complete; define the next product priority and a new ticket before beginning further implementation.

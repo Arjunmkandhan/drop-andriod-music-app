@@ -22,7 +22,7 @@
 | **T-16** | **Dedicated Videos library** — Show only `MediaType.VIDEO`; add title search and sort by Recent, Size, Title, Duration with ascending/descending direction. Keep file playback and metadata sourced from the existing repository; add a sync action using the existing library refresh operation. | new `ui/videos/*`, `MainActivity.kt` | T-14 | `DONE` |
 | **T-17** | **Settings and About screens** — Add basic music-app preferences (playback, appearance, library behavior) using persisted settings only where the behavior is implemented. About displays the existing app logo, verified app/package/version details, and the supplied attribution “Built by Arjunmkandhan”; do not invent legal/company/support details. | new `ui/settings/*`, new `ui/about/*`, `ui/navigation/AppNavGraph.kt`, `MainActivity.kt`, `player/PlayerController.kt` | T-14 | `DONE (user confirmed build and device behavior)` |
 | **T-18** | **Pull-to-refresh across app sections** — Add native swipe-down refresh to Songs, Videos, Browse, Playlists (overview and detail), and YouTube Browse/Downloads. Refresh must call the owning source's real refresh/reload action; static informational screens must not fake a refresh. Prevent duplicate scans and show refresh progress. | affected `ui/*`, existing ViewModels/repositories as needed | T-15, T-16, T-17 | `DONE (user confirmed build and device behavior)` |
-| **T-19** | **Regression and acceptance verification** — Verify navigation state/back behavior, audio/video filtering, search/sort direction, folder browsing, sync, refresh, playlists, playback, YouTube downloads, and settings persistence. Add focused tests where feasible and record build/device test evidence. | relevant unit/Compose tests and docs | T-14..T-18 | `IN_PROGRESS` |
+| **T-19** | **Regression and acceptance verification** — Verify navigation state/back behavior, audio/video filtering, search/sort direction, folder browsing, sync, refresh, playlists, playback, YouTube downloads, and settings persistence. Add focused tests where feasible and record build/device test evidence. | relevant unit/Compose tests and docs | T-14..T-18 | `DONE (user confirmed build and device acceptance)` |
 
 ### Feature acceptance criteria
 - Bottom navigation order is exactly: Songs, Videos, Browse, Playlists, YouTube, More.
@@ -83,7 +83,7 @@
 
 | ID | Ticket | Target Files | Depends On | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **T-13** | **Spotify-Inspired Theme & UI Polish** — Replace amber/cyan palette with semantic Spotify-green dark palette, retain complete light scheme, refine player/navigation and browsing surfaces without changing playback/data behavior. | `ui/theme/*`, `ui/components/*`, `ui/navigation/*`, selected feature screens | T-06..T-10 | `IN_PROGRESS` (implementation complete; build verification pending) |
+| **T-13** | **Spotify-Inspired Theme & UI Polish** — Replace amber/cyan palette with semantic Spotify-green dark palette, retain complete light scheme, refine player/navigation and browsing surfaces without changing playback/data behavior. | `ui/theme/*`, `ui/components/*`, `ui/navigation/*`, selected feature screens | T-06..T-10 | `DONE (included in user-confirmed working build)` |
 
 ## Phase 6: Branding
 
