@@ -272,7 +272,7 @@ private fun YouTubeVideoCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onWatch),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surface,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -280,7 +280,7 @@ private fun YouTubeVideoCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+                    .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 AsyncImage(

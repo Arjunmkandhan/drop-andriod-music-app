@@ -78,7 +78,9 @@ fun AppNavGraph(
                     onExpand = { showFullPlayer = true },
                 )
                 NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = com.example.musicplayer.ui.theme.SpotifyBlack,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    tonalElevation = 0.dp,
                 ) {
                     TopTab.entries.forEach { tab ->
                         val selected = currentDestination?.hierarchy?.any {

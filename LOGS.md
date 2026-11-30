@@ -120,4 +120,13 @@
 **Breaking changes:** None
 **Next agent should:** Verify the launcher icon visually on an Android device/emulator if available.
 
+
+## [2026-11-30 10:38 IST] [GPT-6] — Spotify-inspired dark UI refresh
+**Phase/Task:** T-13 (UI / Brand refresh)
+**Files changed:** `app/src/main/java/com/example/musicplayer/ui/theme/Color.kt`, `ui/theme/Theme.kt`, `ui/components/MiniPlayerBar.kt`, `ui/components/FullPlayerSheet.kt`, `ui/navigation/AppNavGraph.kt`, `ui/youtube/YouTubeScreen.kt`
+**Summary:** Replaced the Obsidian + Amber/Cyan palette with semantic Spotify-inspired brand tokens: green `#1DB954`, bright green `#1ED760`, black `#000000`, base `#121212`, elevated `#181818`, hover `#282828`, white and gray typography. Added a complete light ColorScheme while keeping the current app launch dark-first, refined the docked mini-player and black navigation bar, and adjusted the expanded player and YouTube result surfaces. Existing player, library, playlist, and download behavior is unchanged.
+**Breaking changes:** None. No dependencies or domain contracts changed.
+**Validation:** Source-level review completed. Build/test execution is still pending because the repository wrapper currently points to a machine-specific local Windows ZIP path; a clean build cannot be confirmed through the GitHub connector.
+**Next agent should:** Run `.\\gradlew.bat testDebugUnitTest assembleDebug` in the configured Android Studio environment, then perform device QA in dark mode and light-theme previews before merging.
+
 <!-- APPEND NEW ENTRIES ABOVE THIS LINE. Newest entries go at the bottom. -->
