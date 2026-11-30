@@ -131,7 +131,11 @@ class PlaylistViewModel(
      */
     fun reorderTracks(playlistId: Long, fromIndex: Int, toIndex: Int, orderedMediaIds: List<Long>) {
         viewModelScope.launch {
-            playlistDao.reorderTracks(playlistId, orderedMediaIds)
+            val saved = playlistDao.reorderTracks(playlistId, orderedMediaIds)
+            if (!saved) {
+                _message.value = "Playlist changed before the new order could be saved. Please try again."
+                return@launch
+            }
             val activeIds = playerController.activeQueue.value.map { it.id }
             if (activeIds.toSet() == orderedMediaIds.toSet() &&
                 fromIndex in activeIds.indices &&

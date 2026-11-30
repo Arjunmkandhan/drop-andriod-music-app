@@ -2,6 +2,7 @@ package com.example.musicplayer.player
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.Bundle
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -9,52 +10,59 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.example.musicplayer.data.local.entity.MediaItemModel
+import com.example.musicplayer.data.local.entity.MediaType
+import java.io.File
+import java.util.concurrent.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * Lifecycle-owned facade for [PlaybackService]. Screen ViewModels consume its immutable flows;
- * all playback commands are harmless no-ops until Media3 has connected to the session.
- */
+/** Lifecycle-owned facade for PlaybackService, with safe pending-connection cleanup and queue restore. */
 class PlayerController(context: Context) : AutoCloseable {
     private val appContext = context.applicationContext
     private var controller: MediaController? = null
+    private var controllerFuture: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
+    private var closed = false
     private var queuedModels: List<MediaItemModel> = emptyList()
-    private var defaultShuffleEnabled: Boolean = false
-    private var defaultRepeatMode: Int = Player.REPEAT_MODE_OFF
+    private var defaultShuffleEnabled = false
+    private var defaultRepeatMode = Player.REPEAT_MODE_OFF
 
     private val _currentMediaItem = MutableStateFlow<MediaItemModel?>(null)
     val currentMediaItem: StateFlow<MediaItemModel?> = _currentMediaItem.asStateFlow()
-
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
-
     private val _currentPositionMs = MutableStateFlow(0L)
     val currentPositionMs: StateFlow<Long> = _currentPositionMs.asStateFlow()
-
     private val _durationMs = MutableStateFlow(0L)
     val durationMs: StateFlow<Long> = _durationMs.asStateFlow()
-
     private val _shuffleEnabled = MutableStateFlow(false)
     val shuffleEnabled: StateFlow<Boolean> = _shuffleEnabled.asStateFlow()
-
     private val _repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF)
     val repeatMode: StateFlow<Int> = _repeatMode.asStateFlow()
-
     private val _activeQueue = MutableStateFlow<List<MediaItemModel>>(emptyList())
     val activeQueue: StateFlow<List<MediaItemModel>> = _activeQueue.asStateFlow()
 
     init {
         val token = SessionToken(appContext, ComponentName(appContext, PlaybackService::class.java))
         val future = MediaController.Builder(appContext, token).buildAsync()
+        controllerFuture = future
         future.addListener(
             {
-                runCatching { future.get() }.onSuccess { connectedController ->
-                    controller = connectedController
-                    connectedController.addListener(listener)
-                    publishState()
+                val connected = try {
+                    future.get()
+                } catch (_: CancellationException) {
+                    return@addListener
+                } catch (_: Exception) {
+                    return@addListener
                 }
+                if (closed) {
+                    connected.release()
+                    return@addListener
+                }
+                controller = connected
+                connected.addListener(listener)
+                syncQueueFromController(connected)
+                publishState()
             },
             ContextCompat.getMainExecutor(appContext),
         )
@@ -68,14 +76,13 @@ class PlayerController(context: Context) : AutoCloseable {
         controller?.apply {
             shuffleModeEnabled = defaultShuffleEnabled
             repeatMode = defaultRepeatMode
-            setMediaItems(items.map { item -> item.toPlayableMediaItem() }, safeIndex, 0L)
+            setMediaItems(items.map(MediaItemModel::toPlayableMediaItem), safeIndex, 0L)
             prepare()
             play()
             publishState()
         }
     }
 
-    /** Inserts [item] right after the currently playing track (or starts playback if idle). */
     fun playNext(item: MediaItemModel) {
         val player = controller
         if (player == null || queuedModels.isEmpty()) {
@@ -83,14 +90,12 @@ class PlayerController(context: Context) : AutoCloseable {
             return
         }
         val insertIndex = (player.currentMediaItemIndex + 1).coerceIn(0, queuedModels.size)
-        val updated = queuedModels.toMutableList().apply { add(insertIndex, item) }
-        queuedModels = updated
-        _activeQueue.value = updated
+        queuedModels = queuedModels.toMutableList().apply { add(insertIndex, item) }
+        _activeQueue.value = queuedModels
         player.addMediaItem(insertIndex, item.toPlayableMediaItem())
         publishState()
     }
 
-    /** Appends [item] to the end of the active queue (or starts playback if idle). */
     fun addToQueue(item: MediaItemModel) {
         val player = controller
         if (player == null || queuedModels.isEmpty()) {
@@ -103,7 +108,6 @@ class PlayerController(context: Context) : AutoCloseable {
         publishState()
     }
 
-    /** Jumps directly to [index] inside the active queue. */
     fun seekToQueueItem(index: Int) {
         if (index !in queuedModels.indices) return
         controller?.apply {
@@ -114,40 +118,18 @@ class PlayerController(context: Context) : AutoCloseable {
         }
     }
 
-    /** Polls the current playback position on demand while UI scrubbars are visible. */
     fun refreshPosition() {
         val player = controller ?: return
         _currentPositionMs.value = player.currentPosition.coerceAtLeast(0L)
-        val knownDuration = player.duration.takeIf { it > 0L }
-        if (knownDuration != null) {
-            _durationMs.value = knownDuration
-        }
+        _durationMs.value = player.duration.takeIf { it > 0L } ?: 0L
     }
 
-    fun play() {
-        controller?.play().also { publishState() }
-    }
+    fun play() { controller?.play().also { publishState() } }
+    fun pause() { controller?.pause().also { publishState() } }
+    fun seekTo(positionMs: Long) { controller?.seekTo(positionMs.coerceAtLeast(0L)); publishState() }
+    fun skipToNext() { controller?.seekToNextMediaItem(); publishState() }
+    fun skipToPrevious() { controller?.seekToPreviousMediaItem(); publishState() }
 
-    fun pause() {
-        controller?.pause().also { publishState() }
-    }
-
-    fun seekTo(positionMs: Long) {
-        controller?.seekTo(positionMs.coerceAtLeast(0L))
-        publishState()
-    }
-
-    fun skipToNext() {
-        controller?.seekToNextMediaItem()
-        publishState()
-    }
-
-    fun skipToPrevious() {
-        controller?.seekToPreviousMediaItem()
-        publishState()
-    }
-
-    /** Updates defaults used by the next queue; current playback is left untouched. */
     fun setPlaybackDefaults(shuffleEnabled: Boolean, repeatMode: Int) {
         defaultShuffleEnabled = shuffleEnabled
         defaultRepeatMode = when (repeatMode) {
@@ -161,7 +143,6 @@ class PlayerController(context: Context) : AutoCloseable {
         publishState()
     }
 
-    /** Advances repeat mode in the expected off → all → one cycle. */
     fun cycleRepeatMode() {
         val nextMode = when (controller?.repeatMode ?: _repeatMode.value) {
             Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
@@ -172,16 +153,12 @@ class PlayerController(context: Context) : AutoCloseable {
         _repeatMode.value = nextMode
     }
 
-    /** Keeps Media3's timeline and the UI model queue in the same drag-and-drop order. */
     fun moveMediaItem(fromIndex: Int, toIndex: Int) {
-        if (fromIndex !in queuedModels.indices || toIndex !in queuedModels.indices || fromIndex == toIndex) {
-            return
-        }
-        val reordered = queuedModels.toMutableList().also { queue ->
+        if (fromIndex !in queuedModels.indices || toIndex !in queuedModels.indices || fromIndex == toIndex) return
+        queuedModels = queuedModels.toMutableList().also { queue ->
             queue.add(toIndex, queue.removeAt(fromIndex))
         }
-        queuedModels = reordered
-        _activeQueue.value = reordered
+        _activeQueue.value = queuedModels
         controller?.moveMediaItem(fromIndex, toIndex)
     }
 
@@ -189,8 +166,19 @@ class PlayerController(context: Context) : AutoCloseable {
         override fun onEvents(player: Player, events: Player.Events) = publishState()
     }
 
+    private fun syncQueueFromController(player: MediaController) {
+        val restored = (0 until player.mediaItemCount).mapNotNull { index ->
+            player.getMediaItemAt(index).toMediaItemModel(
+                if (index == player.currentMediaItemIndex) player.duration.coerceAtLeast(0L) else 0L,
+            )
+        }
+        queuedModels = restored
+        _activeQueue.value = restored
+    }
+
     private fun publishState() {
         val player = controller ?: return
+        syncQueueFromController(player)
         _isPlaying.value = player.isPlaying
         _currentPositionMs.value = player.currentPosition.coerceAtLeast(0L)
         _durationMs.value = player.duration.takeIf { it > 0L } ?: 0L
@@ -200,20 +188,78 @@ class PlayerController(context: Context) : AutoCloseable {
     }
 
     override fun close() {
-        controller?.removeListener(listener)
-        controller?.release()
-        controller = null
+        if (closed) return
+        closed = true
+        val connected = controller
+        if (connected != null) {
+            connected.removeListener(listener)
+            connected.release()
+            controller = null
+        } else {
+            controllerFuture?.let(MediaController::releaseFuture)
+        }
+        controllerFuture = null
     }
 
-    private fun MediaItemModel.toPlayableMediaItem(): MediaItem = MediaItem.Builder()
-        .setMediaId(id.toString())
-        .setUri(filePath)
-        .setMediaMetadata(
-            MediaMetadata.Builder()
-                .setTitle(title)
-                .setArtist(artist)
-                .setAlbumTitle(album)
-                .build(),
+    private fun MediaItemModel.toPlayableMediaItem(): MediaItem {
+        val extras = Bundle().apply {
+            putString(EXTRA_FOLDER_PATH, folderPath)
+            putLong(EXTRA_DURATION_MS, durationMs)
+            putLong(EXTRA_SIZE_BYTES, sizeBytes)
+            putLong(EXTRA_DATE_ADDED_SEC, dateAddedSec)
+            putString(EXTRA_MEDIA_TYPE, mediaType.name)
+            putBoolean(EXTRA_IS_YOUTUBE_DOWNLOAD, isYouTubeDownload)
+        }
+        return MediaItem.Builder()
+            .setMediaId(id.toString())
+            .setUri(filePath)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(title)
+                    .setArtist(artist)
+                    .setAlbumTitle(album)
+                    .setExtras(extras)
+                    .build(),
+            )
+            .build()
+    }
+
+    private fun MediaItem.toMediaItemModel(currentDurationMs: Long): MediaItemModel? {
+        val id = mediaId.toLongOrNull() ?: return null
+        val uri = localConfiguration?.uri ?: return null
+        val path = uri.path ?: return null
+        val file = File(path)
+        val extras = mediaMetadata.extras
+        val type = extras?.getString(EXTRA_MEDIA_TYPE)?.let {
+            runCatching { MediaType.valueOf(it) }.getOrNull()
+        } ?: when (file.extension.lowercase()) {
+            in AUDIO_EXTENSIONS -> MediaType.AUDIO
+            in VIDEO_EXTENSIONS -> MediaType.VIDEO
+            else -> return null
+        }
+        return MediaItemModel(
+            id = id,
+            filePath = path,
+            folderPath = extras?.getString(EXTRA_FOLDER_PATH) ?: file.parent.orEmpty(),
+            title = mediaMetadata.title?.toString()?.takeIf(String::isNotBlank) ?: file.nameWithoutExtension,
+            artist = mediaMetadata.artist?.toString().orEmpty(),
+            album = mediaMetadata.albumTitle?.toString().orEmpty(),
+            durationMs = extras?.getLong(EXTRA_DURATION_MS, currentDurationMs) ?: currentDurationMs,
+            sizeBytes = extras?.getLong(EXTRA_SIZE_BYTES, 0L) ?: 0L,
+            dateAddedSec = extras?.getLong(EXTRA_DATE_ADDED_SEC, 0L) ?: 0L,
+            mediaType = type,
+            isYouTubeDownload = extras?.getBoolean(EXTRA_IS_YOUTUBE_DOWNLOAD, false) ?: false,
         )
-        .build()
+    }
+
+    private companion object {
+        const val EXTRA_FOLDER_PATH = "music_player_folder_path"
+        const val EXTRA_DURATION_MS = "music_player_duration_ms"
+        const val EXTRA_SIZE_BYTES = "music_player_size_bytes"
+        const val EXTRA_DATE_ADDED_SEC = "music_player_date_added_sec"
+        const val EXTRA_MEDIA_TYPE = "music_player_media_type"
+        const val EXTRA_IS_YOUTUBE_DOWNLOAD = "music_player_is_youtube_download"
+        val AUDIO_EXTENSIONS = setOf("mp3", "flac", "m4a", "wav", "ogg", "opus", "aac", "wma")
+        val VIDEO_EXTENSIONS = setOf("mp4", "mkv", "webm", "avi", "mov", "3gp", "m4v")
+    }
 }
