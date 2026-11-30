@@ -148,3 +148,12 @@
 **Breaking changes:** None. No dependencies, database schema, media contracts, playback logic, or download behavior changed.
 **Validation:** Reviewed the changed Compose source and navigation routes. Gradle compilation and device testing were not run; the repository's Gradle wrapper has a machine-specific distribution path. T-14 remains IN_PROGRESS until compilation is verified in the configured Android Studio environment.
 **Next agent should:** Run `.gradlew.bat compileDebugKotlin` in the configured Windows environment; fix any compile issues before releasing the T-14 lock. After verification, continue with T-15 only when explicitly requested.
+
+
+## [2026-11-30 IST] [GPT-6] — Moved folder browsing into Browse (T-15)
+**Phase/Task:** T-15
+**Files changed:** `app/src/main/java/com/example/musicplayer/ui/songs/SongsScreen.kt`, `app/src/main/java/com/example/musicplayer/ui/browse/BrowseScreen.kt`, `app/src/main/java/com/example/musicplayer/ui/navigation/AppNavGraph.kt`, `TASKS.md`, `SHARED.md`
+**Summary:** Removed the Folders segmented tab and folder drill-down from Songs. Added a dedicated Browse screen using the same `SongsViewModel` state and existing media repository Flow; retained folder grouping, search, sort, storage scan action, folder back navigation, track listing, play/play-next/queue, and add-to-playlist actions. Exposed the existing track/folder list and playlist dialog composables for reuse instead of duplicating row behavior. Wired Browse route to the new screen. No Room, scanner, repository, playback, or download code changed.
+**Breaking changes:** None. No dependencies or data contracts changed.
+**Validation:** Source review completed; changed Kotlin files have balanced braces and expected composable declarations/routes. Gradle compilation and device tests were not run because the checked-in Gradle wrapper points to `C:\Users\arjun\Downloads\gradle-9.5.0-bin.zip`, which is specific to the original development machine. T-15 remains IN_PROGRESS until a local build is run.
+**Next agent should:** Run `.gradlew.bat compileDebugKotlin` in the configured Windows environment. If successful, mark T-14 and T-15 DONE and release their locks; then continue with T-16 when requested.

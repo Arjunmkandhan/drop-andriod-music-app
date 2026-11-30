@@ -173,3 +173,7 @@ Refresh belongs to the screen's state owner, not a global UI callback. Local med
 - Tab switching uses save/restore state and does not reset a screen's search or scroll state unexpectedly.
 - More is a navigation hub; Settings and About are child destinations reachable from it and have a clear back path.
 - Avoid changing data contracts, playback queue semantics, download payloads, or Room schema for navigation-only work.
+
+
+### T-15 implementation status (feature branch)
+Folder browsing is now rendered by `ui/browse/BrowseScreen.kt`. It reuses `SongsViewModel` and the existing shared library state rather than introducing a second repository or scanner. The reusable folder list, track list, and playlist dialog remain in `ui/songs/SongsScreen.kt` and are exposed for Browse to reuse. Songs no longer renders the Folders segmented control. This source change is committed on `feat/library-navigation-refresh-settings`; build verification remains pending.
