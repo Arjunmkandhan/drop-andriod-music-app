@@ -38,6 +38,35 @@
 ---
 
 ## 3. UI & Navigation Layout
+
+### Current shipped navigation (baseline)
+The current `main` baseline has three bottom destinations: Songs (All Songs + Folders), Playlists, and YouTube. The persistent Mini-Player sits above the bottom navigation. The next feature branch is planned to evolve this without changing the underlying playback, Room, scanner, playlist, or YouTube contracts.
+
+### Target navigation (planned; not yet implemented)
+* **Bottom destinations, in this exact order:** Songs, Videos, Browse, Playlists, YouTube, More.
+* **Songs:** Audio items only; retain current search, sort, playback/context actions, and library sync.
+* **Videos:** Video items only; search; sort by Recent, Size, Title, Duration; each sort supports ascending and descending; library sync.
+* **Browse:** Move the existing Songs > Folders experience here. Preserve folder grouping, folder drill-down, and playback actions.
+* **Playlists:** Preserve current playlist list, detail, editing, and drag-reorder behavior.
+* **YouTube:** Preserve current Browse/Downloads experience and downloader behavior.
+* **More:** A hub linking to Settings and About.
+* **Settings:** Basic music-app preferences. Persist only settings that have an implemented effect; do not expose nonfunctional controls.
+* **About:** Existing launcher logo, verified app name/package/version, and “Built by Arjunmkandhan”. Do not invent publisher, legal, website, or support details.
+* **Persistent overlay:** Keep Mini-Player above the bottom NavigationBar and preserve FullPlayerSheet behavior.
+
+### Refresh interaction contract
+* Add native pull-to-refresh to scrollable content screens where a meaningful reload exists.
+* Songs, Videos, and Browse trigger the existing library scan/reconciliation operation; guard against duplicate concurrent scans.
+* Playlists reload from the observed Room Flow (normally already live); refresh may re-read/re-emit only if an explicit repository operation is required.
+* YouTube Browse reloads its feed/search state; Downloads re-reads WorkManager state if required.
+* Settings and About are static/preferences surfaces and must not display a fake refresh affordance.
+* Show refresh progress and retain existing content while refreshing; surface permission/network failures through existing UI feedback patterns.
+
+### Implementation constraints
+* Keep the current `MediaItemModel`, Room schema, `MediaLibraryRepository.refreshLibrary()`, `PlayerController`, playlist, and YouTube contracts unless source inspection proves a change necessary.
+* Reuse the existing media repository Flow and scanner. Do not introduce a second media index or duplicate filesystem scan implementation.
+* Implement in the ticket order in `TASKS.md`; each ticket must end in a coherent, buildable state and its own Conventional Commit.
+
 * **Theme:** Dark-first Spotify-inspired media UI built with Jetpack Compose and Material 3 (`Theme.MusicPlayer`). Dark palette: green `#1DB954`, bright green `#1ED760`, black `#000000`, base `#121212`, elevated `#181818`, hover `#282828`, white primary text, `#B3B3B3` secondary text, `#535353` structural gray. Green is reserved for primary playback actions and active states. A complete light palette is also defined.
 * **Bottom Navigation Bar (3 Primary Tabs):**
     1. `Songs` — All device audio + folder filter + search/sort.

@@ -33,6 +33,8 @@
 | `ui/youtube/` & `ui/components/` | Antigravity (Gemini) | `DONE` | `ui/youtube/DownloadsTab.kt`, `YouTubeViewModel.kt`, `YouTubeScreen.kt` | 2026-11-30 |
 | `ui/navigation/` & `MainActivity.kt` | Antigravity (Gemini) | `DONE` | `ui/navigation/**`, `MainActivity.kt`, `MusicPlayerApplication.kt` (T-10) | 2026-11-30 |
 | `player/PlayerController.kt` (Queue/Pos helpers) | Antigravity (Gemini) | `DONE` | `player/PlayerController.kt` | 2026-11-30 |
+| Feature roadmap documentation (P-01) | GPT-6 | `DONE` | `TASKS.md`, `CONTEXT.md`, `ARCHITECTURE.md`, `AGENT_PROTOCOL.md`, `SHARED.md`, `LOGS.md` | 2026-11-30 |
+| T-14 Navigation + More hub | Unclaimed | `TODO` | `ui/navigation/AppNavGraph.kt`, new `ui/more/*` | 2026-11-30 |
 | `ui/theme/`, `ui/components/`, `ui/songs/`, `ui/playlists/`, `ui/youtube/`, `ui/navigation/` (Spotify dark UI refresh) | GPT-6 | `IN_PROGRESS` | Semantic theme tokens, player/navigation and primary screens; waiting on local build verification | 2026-11-30 |
 
 ---
@@ -101,6 +103,8 @@ data class YouTubeStreamOption(
 ## 4. Agent Communication & Handoff Log
 
 *(Append new entries at the bottom using format: `[YYYY-MM-DD HH:MM] [AGENT_NAME] [MODULE] - Message`)*
+
+* **[2026-11-30] [GPT-6] [P-01 / FEATURE PLAN]** - Inspected the current app baseline and the shared `agent-skills` repository. Added the six-destination navigation target, screen responsibilities, refresh ownership, acceptance criteria, and T-14..T-19 phase tickets. Documented concise shared-agent rules. No app source code changed; next task is T-14 (six-destination navigation and More hub).
 
 * **[2026-11-21 22:25] [SETUP] [PROJECT_INIT]** - Configured Gradle (`AGP 9.3.3`, `Kotlin 2.2.10`, `KSP 2.2.10-2.0.2`), added JitPack (`NewPipeExtractor 0.26.5`), `Media3 1.11.1`, `Room 2.8.0`, `WorkManager 2.12.0`, `Coil 3.6.3`, and declared `MANAGE_EXTERNAL_STORAGE` + `PlaybackService` + `SystemForegroundService` in `AndroidManifest.xml`. Ready for parallel Phase 1–3 implementation.
 * **[2026-11-29] [CODEX] [BUILD] [BREAKING CHANGE]** - Downgraded Compose BOM `2026.02.01` to `2025.02.00` and Coil `3.6.3` to `3.0.4` after `compileDebugKotlin` verified those newer artifacts require Kotlin 2.4 metadata while AGP 9.3.3's locked built-in compiler is Kotlin 2.2.10. Added `android.disallowKotlinSourceSets=false` so the locked KSP plugin can register generated Room sources.

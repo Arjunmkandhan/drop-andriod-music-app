@@ -10,6 +10,31 @@
 
 ---
 
+## Phase 8: Library Navigation, Video Library & App Settings (new feature roadmap)
+
+> **Scope guard:** Preserve existing playback, playlist, scanner, YouTube, and download behavior. Reuse the current Room media library and scanner unless a verified gap requires a narrowly scoped change. Each ticket is a separate buildable commit; do not start blocked tickets until their dependencies are DONE.
+
+| ID | Ticket | Target Files | Depends On | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **P-01** | **Feature specification & agent handoff plan** — Record the target navigation, screen responsibilities, refresh contract, phase sequence, acceptance criteria, and shared-agent rules in the project docs. No app source changes. | `TASKS.md`, `CONTEXT.md`, `ARCHITECTURE.md`, `AGENT_PROTOCOL.md`, `SHARED.md`, `LOGS.md` | None | `DONE` |
+| **T-14** | **Six-destination navigation + More hub** — Change bottom destinations to Songs, Videos, Browse, Playlists, YouTube, More. Add More landing screen with routes to Settings and About; preserve playlist detail navigation and mini-player. Use temporary, clearly labeled destination shells only where the owning ticket is not yet implemented. | `ui/navigation/AppNavGraph.kt`, new `ui/more/*` | P-01 | `TODO` |
+| **T-15** | **Move folder browsing to Browse** — Extract the existing folder list and folder drill-down behavior from Songs into a dedicated Browse screen. Keep folder grouping, track listing, and playback actions unchanged; remove the Folders tab from Songs. | `ui/songs/*`, new `ui/browse/*`, `ui/navigation/AppNavGraph.kt` | T-14 | `BLOCKED` |
+| **T-16** | **Dedicated Videos library** — Show only `MediaType.VIDEO`; add title search and sort by Recent, Size, Title, Duration with ascending/descending direction. Keep file playback and metadata sourced from the existing repository; add a sync action using the existing library refresh operation. | new `ui/videos/*`, `data/local/*` only if required, `MainActivity.kt` | T-14 | `BLOCKED` |
+| **T-17** | **Settings and About screens** — Add basic music-app preferences (playback, appearance, library behavior) using persisted settings only where the behavior is implemented. About displays the existing app logo, verified app/package/version details, and the supplied attribution “Built by Arjunmkandhan”; do not invent legal/company/support details. | new `ui/settings/*`, new `ui/about/*`, `ui/navigation/AppNavGraph.kt` | T-14 | `BLOCKED` |
+| **T-18** | **Pull-to-refresh across app sections** — Add native swipe-down refresh to Songs, Videos, Browse, Playlists, YouTube Browse/Downloads, Settings, and About where refresh is meaningful. Refresh must call the owning source's real refresh/reload action; static informational screens must not fake a refresh. Prevent duplicate scans and show refresh progress. | affected `ui/*`, existing ViewModels/repositories as needed | T-15, T-16, T-17 | `BLOCKED` |
+| **T-19** | **Regression and acceptance verification** — Verify navigation state/back behavior, audio/video filtering, search/sort direction, folder browsing, sync, refresh, playlists, playback, YouTube downloads, and settings persistence. Add focused tests where feasible and record build/device test evidence. | relevant unit/Compose tests and docs | T-14..T-18 | `BLOCKED` |
+
+### Feature acceptance criteria
+- Bottom navigation order is exactly: Songs, Videos, Browse, Playlists, YouTube, More.
+- Songs lists audio only and retains its current search, sorting, playback, and sync behavior.
+- Videos lists video only and supports search plus Recent/Size/Title/Duration sorting in both directions.
+- Browse contains the current folder browser with equivalent folder drill-down and playback behavior.
+- More opens a hub for Settings and About; About uses verified project metadata and the existing launcher artwork.
+- Pull-to-refresh is wired to real refresh/reload operations, with duplicate work guarded and progress visible.
+- Existing playlist, player, YouTube browse/download, permission, and scanner behavior remains intact.
+
+---
+
 ## Phase 1: Local Storage & Room Persistence (`data/local/`)
 
 | ID | Ticket | Target Files | Depends On | Status |

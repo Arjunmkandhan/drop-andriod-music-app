@@ -130,3 +130,12 @@
 **Next agent should:** Run `.\\gradlew.bat testDebugUnitTest assembleDebug` in the configured Android Studio environment, then perform device QA in dark mode and light-theme previews before merging.
 
 <!-- APPEND NEW ENTRIES ABOVE THIS LINE. Newest entries go at the bottom. -->
+
+
+## [2026-11-30 11:xx IST] [GPT-6] — Planned library navigation, videos, settings, and refresh
+**Phase/Task:** P-01 (Feature specification)
+**Files changed:** `TASKS.md`, `CONTEXT.md`, `ARCHITECTURE.md`, `AGENT_PROTOCOL.md`, `SHARED.md`
+**Summary:** Inspected the current navigation, Songs screen/ViewModel, media repository/scanner, playlist and YouTube screen boundaries, plus the Android Compose, UI design, planning, Git, and context-budget skills in the shared skills repository. Defined the target six-tab layout, moved folder browsing responsibility to Browse, specified video search/sort/sync, More > Settings/About, refresh ownership, acceptance criteria, and independently buildable tickets T-14..T-19. Added a concise shared-agent handoff rule so future agents can resume from repository docs without repeating broad discovery.
+**Breaking changes:** None. Planning/documentation only; no application source or dependency changes.
+**Validation:** Reviewed repository tree and relevant source/documentation. No build run because no app code changed.
+**Next agent should:** Start T-14 on branch `feat/library-navigation-refresh-settings`; implement only the six-destination navigation shell and More hub, preserving mini-player and playlist detail navigation. Do not begin T-15 or later until requested.
