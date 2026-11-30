@@ -139,3 +139,12 @@
 **Breaking changes:** None. Planning/documentation only; no application source or dependency changes.
 **Validation:** Reviewed repository tree and relevant source/documentation. No build run because no app code changed.
 **Next agent should:** Start T-14 on branch `feat/library-navigation-refresh-settings`; implement only the six-destination navigation shell and More hub, preserving mini-player and playlist detail navigation. Do not begin T-15 or later until requested.
+
+
+## [2026-11-30 IST] [GPT-6] — Added six-tab navigation and More hub (T-14)
+**Phase/Task:** T-14
+**Files changed:** `app/src/main/java/com/example/musicplayer/ui/navigation/AppNavGraph.kt`, `app/src/main/java/com/example/musicplayer/ui/more/MoreScreen.kt`, `TASKS.md`, `SHARED.md`
+**Summary:** Replaced the three-item bottom navigation with Songs, Videos, Browse, Playlists, YouTube, and More in the requested order. Added a More hub linking to navigable Settings and About placeholder destinations, plus clearly labeled Videos and Browse placeholders for the next tickets. Preserved the existing Songs, Playlists, playlist detail, YouTube, mini-player, and full-player wiring.
+**Breaking changes:** None. No dependencies, database schema, media contracts, playback logic, or download behavior changed.
+**Validation:** Reviewed the changed Compose source and navigation routes. Gradle compilation and device testing were not run; the repository's Gradle wrapper has a machine-specific distribution path. T-14 remains IN_PROGRESS until compilation is verified in the configured Android Studio environment.
+**Next agent should:** Run `.gradlew.bat compileDebugKotlin` in the configured Windows environment; fix any compile issues before releasing the T-14 lock. After verification, continue with T-15 only when explicitly requested.
