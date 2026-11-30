@@ -58,7 +58,7 @@
 
 | ID | Ticket | Target Files | Depends On | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **T-13** | **Spotify-Inspired Theme & UI Polish** — Replace amber/cyan palette with semantic Spotify-green dark palette, retain complete light scheme, refine player/navigation and browsing surfaces without changing playback/data behavior. | `ui/theme/*`, `ui/components/*`, `ui/navigation/*`, selected feature screens | T-06..T-10 | `DONE` |
+| **T-13** | **Spotify-Inspired Theme & UI Polish** — Replace amber/cyan palette with semantic Spotify-green dark palette, retain complete light scheme, refine player/navigation and browsing surfaces without changing playback/data behavior. | `ui/theme/*`, `ui/components/*`, `ui/navigation/*`, selected feature screens | T-06..T-10 | `IN_PROGRESS` (implementation complete; build verification pending) |
 
 ## Phase 6: Branding
 
