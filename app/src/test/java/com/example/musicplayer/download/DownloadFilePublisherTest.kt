@@ -43,6 +43,27 @@ class DownloadFilePublisherTest {
         }
     }
 
+    @Test
+    fun removesOnlyOldTemporaryFiles() {
+        val directory = createTempDir(prefix = "download-cleanup-")
+        try {
+            val oldTemp = File(directory, ".musicplayer-old.part").apply {
+                writeText("old")
+                setLastModified(1L)
+            }
+            val recentTemp = File(directory, ".musicplayer-recent.part").apply { writeText("recent") }
+            val finalMedia = File(directory, "Track.mp3").apply { writeText("keep") }
+
+            DownloadFilePublisher.cleanupAbandonedTemporaryFiles(directory, nowMillis = 10L * 24 * 60 * 60 * 1000)
+
+            assertFalse(oldTemp.exists())
+            assertTrue(recentTemp.exists())
+            assertTrue(finalMedia.exists())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test(expected = java.io.IOException::class)
     fun refusesToPublishAnEmptyFile() {
         val directory = createTempDir(prefix = "download-empty-")

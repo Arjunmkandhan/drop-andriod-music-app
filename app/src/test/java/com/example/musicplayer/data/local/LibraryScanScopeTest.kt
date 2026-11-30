@@ -43,6 +43,18 @@ class LibraryScanScopeTest {
     }
 
     @Test
+    fun staleReconciliationPreservesFilesThatStillExist() {
+        val directory = createTempDir(prefix = "scan-preserve-")
+        try {
+            val existing = File(directory, "still-here.mp3")
+            existing.writeBytes(byteArrayOf(1))
+            assertEquals(false, isSafelyMissingMediaPath(existing.absolutePath))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun fullScanDeletesStaleRowsForAllAccessibleTypes() {
         val rows = listOf(audio("/Music/a.mp3"), video("/Movies/b.mp4"))
         assertEquals(

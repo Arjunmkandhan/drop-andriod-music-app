@@ -142,6 +142,7 @@ class MediaDownloadWorker(
         if (!directory.exists() && !directory.mkdirs()) {
             throw IOException("Could not create media download directory")
         }
+        DownloadFilePublisher.cleanupAbandonedTemporaryFiles(directory)
         return directory
     }
 

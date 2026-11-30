@@ -9,6 +9,7 @@ import android.os.Environment
 import com.example.musicplayer.data.local.entity.MediaItemEntity
 import com.example.musicplayer.data.local.entity.MediaType
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 
 enum class LibraryScanMode { QUICK, FULL }
@@ -43,7 +44,7 @@ class StorageScanner(private val context: Context) {
     fun discoverFiles(mode: LibraryScanMode, access: StorageAccess): Sequence<DiscoveredFile> {
         if (!access.canScan) return emptySequence()
         val root = Environment.getExternalStorageDirectory()
-        if (!root.exists() || !root.canRead()) return emptySequence()
+        if (!root.exists() || !root.canRead()) throw IOException("Shared storage is not currently accessible")
         val roots = if (mode == LibraryScanMode.QUICK) quickScanDirectories(root) else listOf(root)
 
         return roots.asSequence()

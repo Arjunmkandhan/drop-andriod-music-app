@@ -2,6 +2,7 @@ package com.example.musicplayer.download
 
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 /**
  * Publishes completed downloads by renaming a same-directory temporary file.
@@ -15,6 +16,13 @@ internal object DownloadFilePublisher {
             throw IOException("Could not create download directory")
         }
         return File.createTempFile(".musicplayer-" + workId.take(12) + "-", ".part", directory)
+    }
+
+    fun cleanupAbandonedTemporaryFiles(directory: File, nowMillis: Long = System.currentTimeMillis()) {
+        val cutoff = nowMillis - TimeUnit.DAYS.toMillis(7)
+        directory.listFiles()
+            ?.filter { it.name.startsWith(".musicplayer-") && it.extension == "part" && it.lastModified() < cutoff }
+            ?.forEach { it.delete() }
     }
 
     fun publish(tempFile: File, directory: File, baseName: String, extension: String): File =

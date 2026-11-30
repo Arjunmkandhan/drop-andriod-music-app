@@ -114,6 +114,17 @@ internal fun selectStaleMediaPaths(
     return existingItems.asSequence()
         .filter { it.mediaType in access.accessibleTypes }
         .filter { it.filePath !in seenExistingPaths }
+        .filter { isSafelyMissingMediaPath(it.filePath) }
         .map(MediaItemEntity::filePath)
         .toList()
+}
+
+
+/** Preserve indexed files that still exist but were not enumerated in a full scan. */
+internal fun isSafelyMissingMediaPath(path: String): Boolean {
+    val file = File(path)
+    if (file.exists()) return false
+    var ancestor = file.parentFile
+    while (ancestor != null && !ancestor.exists()) ancestor = ancestor.parentFile
+    return ancestor?.canRead() == true
 }
