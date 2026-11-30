@@ -36,6 +36,7 @@ object NativeMediaMuxer {
             val audioExtractor = MediaExtractor()
             var muxer: MediaMuxer? = null
             var muxerStarted = false
+            var completed = false
 
             try {
                 outputFile.parentFile?.mkdirs()
@@ -73,6 +74,9 @@ object NativeMediaMuxer {
 
                 copyTrackSamples(videoExtractor, muxer, muxedVideoTrack, buffer, bufferInfo)
                 copyTrackSamples(audioExtractor, muxer, muxedAudioTrack, buffer, bufferInfo)
+                muxer.stop()
+                muxerStarted = false
+                completed = true
                 true
             } catch (_: Exception) {
                 runCatching { outputFile.delete() }
@@ -84,6 +88,7 @@ object NativeMediaMuxer {
                 runCatching { muxer?.release() }
                 runCatching { videoExtractor.release() }
                 runCatching { audioExtractor.release() }
+                if (!completed) runCatching { outputFile.delete() }
             }
         }
 
