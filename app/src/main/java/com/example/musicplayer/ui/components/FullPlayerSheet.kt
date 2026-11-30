@@ -110,7 +110,7 @@ fun FullPlayerSheet(
                     Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Collapse player")
                 }
                 Text(
-                    text = "NOW PLAYING",
+                    text = "Now playing",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.SemiBold,
@@ -297,7 +297,7 @@ fun FullPlayerSheet(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Text(
-                    text = "Up Next Queue",
+                    text = "Up next",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
