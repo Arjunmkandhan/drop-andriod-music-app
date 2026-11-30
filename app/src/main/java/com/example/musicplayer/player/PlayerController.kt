@@ -21,6 +21,8 @@ class PlayerController(context: Context) : AutoCloseable {
     private val appContext = context.applicationContext
     private var controller: MediaController? = null
     private var queuedModels: List<MediaItemModel> = emptyList()
+    private var defaultShuffleEnabled: Boolean = false
+    private var defaultRepeatMode: Int = Player.REPEAT_MODE_OFF
 
     private val _currentMediaItem = MutableStateFlow<MediaItemModel?>(null)
     val currentMediaItem: StateFlow<MediaItemModel?> = _currentMediaItem.asStateFlow()
@@ -64,6 +66,8 @@ class PlayerController(context: Context) : AutoCloseable {
         queuedModels = items
         _activeQueue.value = items
         controller?.apply {
+            shuffleModeEnabled = defaultShuffleEnabled
+            repeatMode = defaultRepeatMode
             setMediaItems(items.map { item -> item.toPlayableMediaItem() }, safeIndex, 0L)
             prepare()
             play()
@@ -141,6 +145,15 @@ class PlayerController(context: Context) : AutoCloseable {
     fun skipToPrevious() {
         controller?.seekToPreviousMediaItem()
         publishState()
+    }
+
+    /** Updates defaults used by the next queue; current playback is left untouched. */
+    fun setPlaybackDefaults(shuffleEnabled: Boolean, repeatMode: Int) {
+        defaultShuffleEnabled = shuffleEnabled
+        defaultRepeatMode = when (repeatMode) {
+            Player.REPEAT_MODE_ALL, Player.REPEAT_MODE_ONE -> repeatMode
+            else -> Player.REPEAT_MODE_OFF
+        }
     }
 
     fun setShuffleEnabled(enabled: Boolean) {

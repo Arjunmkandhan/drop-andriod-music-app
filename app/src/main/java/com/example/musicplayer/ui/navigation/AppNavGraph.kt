@@ -1,5 +1,9 @@
 package com.example.musicplayer.ui.navigation
 
+import com.example.musicplayer.ui.about.AboutScreen
+import com.example.musicplayer.ui.settings.AppSettingsRepository
+import com.example.musicplayer.ui.settings.SettingsScreen
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -78,6 +82,7 @@ fun AppNavGraph(
     playlistViewModel: PlaylistViewModel,
     youTubeViewModel: YouTubeViewModel,
     playerController: PlayerController,
+    settingsRepository: AppSettingsRepository,
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -187,19 +192,14 @@ fun AppNavGraph(
             }
 
             composable(ROUTE_SETTINGS) {
-                DestinationPlaceholder(
-                    title = "Settings",
-                    message = "App preferences will be added in a later feature phase.",
+                SettingsScreen(
+                    settingsRepository = settingsRepository,
                     onBack = { navController.popBackStack() },
                 )
             }
 
             composable(ROUTE_ABOUT) {
-                DestinationPlaceholder(
-                    title = "About",
-                    message = "App information will be added in a later feature phase.",
-                    onBack = { navController.popBackStack() },
-                )
+                AboutScreen(onBack = { navController.popBackStack() })
             }
         }
     }
