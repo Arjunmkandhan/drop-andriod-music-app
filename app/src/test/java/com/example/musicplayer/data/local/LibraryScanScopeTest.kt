@@ -26,6 +26,12 @@ class LibraryScanScopeTest {
     }
 
     @Test
+    fun startupUsesFullScanUntilFirstFullScanCompletes() {
+        assertEquals(LibraryScanMode.FULL, startupScanMode(hasCompletedFullScan = false))
+        assertEquals(LibraryScanMode.QUICK, startupScanMode(hasCompletedFullScan = true))
+    }
+
+    @Test
     fun quickScanIncludesCommonAudioAndVideoLocations() {
         assertTrue(QUICK_SCAN_RELATIVE_PATHS.containsAll(listOf("Music", "Download", "Movies", "DCIM")))
         assertTrue(QUICK_SCAN_RELATIVE_PATHS.any { it.endsWith("WhatsApp Audio") })

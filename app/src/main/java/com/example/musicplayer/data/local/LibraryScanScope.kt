@@ -18,3 +18,7 @@ internal fun quickScanDirectories(root: File): List<File> =
     QUICK_SCAN_RELATIVE_PATHS.map { File(root, it) }
         .filter(File::isDirectory)
         .distinctBy { it.absolutePath }
+
+/** Startup is complete-discovery once, then a bounded scan on later launches. */
+internal fun startupScanMode(hasCompletedFullScan: Boolean): LibraryScanMode =
+    if (hasCompletedFullScan) LibraryScanMode.QUICK else LibraryScanMode.FULL

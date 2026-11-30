@@ -114,7 +114,7 @@ class MainActivity : ComponentActivity() {
 
                 PermissionGate(
                     onPermissionGranted = {
-                        if (settingsRepository.scanOnStartup.value) songsViewModel.fullScanLibrary()
+                        if (settingsRepository.scanOnStartup.value) songsViewModel.startupScanLibrary()
                     },
                 ) {
                     AppNavGraph(

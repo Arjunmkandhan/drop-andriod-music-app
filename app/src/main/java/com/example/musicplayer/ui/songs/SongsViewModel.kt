@@ -90,6 +90,7 @@ class SongsViewModel(
 
     fun quickScanLibrary() = scanLibrary(LibraryScanMode.QUICK)
     fun fullScanLibrary() = scanLibrary(LibraryScanMode.FULL)
+    fun startupScanLibrary() = scanLibrary(mediaRepository.getStartupScanMode())
 
     private fun scanLibrary(mode: LibraryScanMode) {
         if (isScanning.value) return

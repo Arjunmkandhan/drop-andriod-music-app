@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 class MediaLibraryRepository(
     private val mediaDao: MediaDao,
     private val storageScanner: StorageScanner,
+    private val scanStateRepository: LibraryScanStateRepository? = null,
 ) {
     data class ScanSummary(
         val accessGranted: Boolean,
@@ -28,6 +29,11 @@ class MediaLibraryRepository(
     )
 
     private val refreshMutex = Mutex()
+
+    /** First enabled startup scan is full; subsequent automatic startup scans are quick. */
+    fun getStartupScanMode(): LibraryScanMode =
+        startupScanMode(scanStateRepository?.hasCompletedFullScan() == true)
+
     val mediaItems: Flow<List<MediaItemModel>> = mediaDao.observeAll().map { rows -> rows.map(MediaItemEntity::toModel) }
     val folders: Flow<List<String>> = mediaDao.observeFolders()
     fun mediaInFolder(path: String): Flow<List<MediaItemModel>> = mediaDao.observeByFolder(path).map { it.map(MediaItemEntity::toModel) }
@@ -72,6 +78,10 @@ class MediaLibraryRepository(
                 val stale = selectStaleMediaPaths(remainingExisting.values.toList(), access, mode)
                 stale.chunked(DELETE_BATCH_SIZE).forEach { batch -> mediaDao.deleteByPaths(batch) }
 
+                // Persist only after a full scan has completed successfully. The state lives in a
+                // separate preferences file and is intentionally excluded from device backup.
+                if (mode == LibraryScanMode.FULL) scanStateRepository?.markFullScanCompleted()
+
                 ScanSummary(true, discoveredCount, updatedCount, stale.size, mode)
             }
         } finally {
@@ -97,7 +107,11 @@ class MediaLibraryRepository(
         private const val DELETE_BATCH_SIZE = 500
         fun create(context: Context): MediaLibraryRepository {
             val database = AppDatabase.getInstance(context)
-            return MediaLibraryRepository(database.mediaDao(), StorageScanner(context.applicationContext))
+            return MediaLibraryRepository(
+                database.mediaDao(),
+                StorageScanner(context.applicationContext),
+                LibraryScanStateRepository(context.applicationContext),
+            )
         }
         private val AUDIO_EXTENSIONS = setOf("mp3", "flac", "m4a", "wav", "ogg", "opus", "aac", "wma")
         private val VIDEO_EXTENSIONS = setOf("mp4", "mkv", "webm", "avi", "mov", "3gp", "m4v")
