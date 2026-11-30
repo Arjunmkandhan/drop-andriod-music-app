@@ -22,6 +22,7 @@ import java.util.concurrent.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 
@@ -167,6 +168,9 @@ class MediaDownloadWorker(
         val response = try {
             OkHttpDownloader.sharedClient.newCall(request).execute()
         } catch (error: IOException) {
+            if (isStopped || !currentCoroutineContext().isActive) {
+                throw CancellationException("Download cancelled")
+            }
             throw TransientDownloadException("Network request failed", error)
         }
 
@@ -194,6 +198,9 @@ class MediaDownloadWorker(
                             val read = try {
                                 input.read(buffer)
                             } catch (error: IOException) {
+                                if (isStopped || !currentCoroutineContext().isActive) {
+                                    throw CancellationException("Download cancelled")
+                                }
                                 throw TransientDownloadException("Network stream was interrupted", error)
                             }
                             if (read == -1) break
