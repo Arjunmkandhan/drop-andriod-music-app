@@ -106,7 +106,7 @@ class StorageScanner(private val context: Context) {
     }
 
     private fun shouldSkipDirectory(directory: File): Boolean {
-        val path = directory.absolutePath.replace('\\\\', '/').lowercase(Locale.ROOT)
+        val path = directory.absolutePath.replace('\\', '/').lowercase(Locale.ROOT)
         return path.endsWith("/android/data") || path.endsWith("/android/obb") || path.endsWith("/.thumbnails")
     }
 
