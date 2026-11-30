@@ -194,3 +194,12 @@
 - Checked the project's Compose BOM (`2025.02.00`) and removed the unsupported `enabled` named argument from every `PullToRefreshBox` call in Browse, Songs, Videos, Playlists overview/detail, and YouTube.
 - Kept each refresh callback, `isRefreshing` state, and existing disabled states on the individual sync buttons. Pull-to-refresh now relies on the Material 3 API available through the project's pinned dependencies.
 - Source reviewed for all six call sites; build/device verification remains with the user.
+
+
+## [2026-11-30 IST] [GPT-6] — Began regression and acceptance verification (T-19)
+**Phase/Task:** T-19
+**Files changed:** `ui/songs/SongsViewModel.kt`, `app/src/test/java/com/example/musicplayer/ui/songs/SongsMediaFilterTest.kt`, `TASKS.md`, `SHARED.md`
+**Summary:** Source review found that Songs and Browse share `SongsViewModel`, but the Songs projection was not filtering by `MediaType.AUDIO`. Added an audio-only projection for Songs while keeping folder summaries and folder drill-down backed by the full media list, so Browse can continue showing the complete library. Added focused unit tests for mixed audio/video input and video-only libraries. T-18 was marked accepted after the user confirmed its build and device behavior.
+**Breaking changes:** None. No dependencies, Room schema, repository, or playback contracts changed.
+**Validation:** Source-level review only; unit tests and Gradle build have not yet been run in the user's Android environment. Navigation, refresh, playlists, playback, YouTube downloads, and settings still require the remaining acceptance pass.
+**Next agent should:** Pull the latest branch, run `.\\gradlew.bat testDebugUnitTest compileDebugKotlin assembleDebug`, then verify Songs contains audio only while Browse still shows folder contents including videos. Continue the T-19 device checklist before marking it DONE.

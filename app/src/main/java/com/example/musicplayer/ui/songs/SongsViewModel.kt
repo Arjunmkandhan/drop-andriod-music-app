@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.musicplayer.data.local.MediaLibraryRepository
 import com.example.musicplayer.data.local.dao.PlaylistDao
 import com.example.musicplayer.data.local.entity.MediaItemModel
+import com.example.musicplayer.data.local.entity.MediaType
 import com.example.musicplayer.data.local.entity.PlaylistModel
 import com.example.musicplayer.player.PlayerController
 import java.io.File
@@ -124,7 +125,7 @@ class SongsViewModel(
         }.orEmpty()
 
         SongsUiState(
-            songs = sorted,
+            songs = sortItems(filterAudioItems(filtered), params.sort),
             folders = folderSummaries,
             folderSongs = activeFolderSongs,
             selectedFolderPath = params.folderPath,
@@ -229,3 +230,8 @@ class SongsViewModel(
         }
     }
 }
+
+
+/** Keeps the Songs destination audio-only while Browse retains the complete media projection. */
+internal fun filterAudioItems(items: List<MediaItemModel>): List<MediaItemModel> =
+    items.filter { it.mediaType == MediaType.AUDIO }

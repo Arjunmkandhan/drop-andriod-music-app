@@ -38,7 +38,8 @@
 | T-15 Browse folder extraction | GPT-6 | `DONE` | `ui/songs/SongsScreen.kt`, `ui/songs/SongsViewModel.kt`, new `ui/browse/BrowseScreen.kt`, `ui/navigation/AppNavGraph.kt` | 2026-11-30 |
 | T-16 Videos library | GPT-6 | `DONE` | new `ui/videos/VideosViewModel.kt`, new `ui/videos/VideosScreen.kt`, `MainActivity.kt`, `ui/navigation/AppNavGraph.kt` | 2026-11-30 |
 | `ui/settings/`, `ui/about/`, `ui/navigation/`, `MainActivity.kt`, `player/PlayerController.kt` (T-17 Settings/About) | GPT-6 | `DONE` | Settings screens and settings behavior wiring | 2026-11-30 |
-| `ui/songs/`, `ui/videos/`, `ui/browse/`, `ui/playlists/`, `ui/youtube/`, `data/local/`, `download/` (T-18 Pull-to-refresh) | GPT-6 | `LOCKED` | Native refresh gestures, refresh actions, duplicate-scan guard | 2026-11-30 |
+| `ui/songs/`, `ui/videos/`, `ui/browse/`, `ui/playlists/`, `ui/youtube/`, `data/local/`, `download/` (T-18 Pull-to-refresh) | GPT-6 | `DONE` | Native refresh gestures, refresh actions, duplicate-scan guard; user verified build and device behavior | 2026-11-30 |
+| `ui/songs/`, focused unit tests, and regression docs (T-19 acceptance verification) | GPT-6 | `LOCKED` | Audio-only Songs projection, regression tests, acceptance evidence | 2026-11-30 |
 | `ui/theme/`, `ui/components/`, `ui/songs/`, `ui/playlists/`, `ui/youtube/` (Spotify dark UI refresh) | GPT-6 | `RELEASED` | T-13 changes reviewed and included in user-confirmed working build | 2026-11-30 |
 
 ---
@@ -129,3 +130,6 @@ data class YouTubeStreamOption(
 
 * **[2026-11-30] [GPT-6] [T-17 / SETTINGS + ABOUT]** - User confirmed Settings and About build and work on-device; T-17 validation is complete.
 * **[2026-11-30] [GPT-6] [T-18 / PULL-TO-REFRESH]** - Added Material 3 pull-to-refresh to Songs, Videos, Browse, Playlists overview/detail, and YouTube Browse/Downloads. Existing scanner, playlist Room streams, and WorkManager flows remain the owning data sources. The repository rejects overlapping full-library scans. Static Settings/About screens are intentionally excluded. Build and on-device gesture validation are pending.
+
+* **[2026-11-30] [GPT-6] [T-18 VERIFIED]** - User confirmed the latest pull-to-refresh changes compile and work on-device. T-18 is accepted; T-19 regression/acceptance verification is now active.
+* **[2026-11-30] [GPT-6] [T-19 REGRESSION]** - Source review found the Songs ViewModel was exposing both audio and video media to Songs because it is shared with Browse. T-19 isolates the Songs projection to audio while retaining the complete media list for Browse; focused regression tests are being added. Build and broader device acceptance remain pending.
