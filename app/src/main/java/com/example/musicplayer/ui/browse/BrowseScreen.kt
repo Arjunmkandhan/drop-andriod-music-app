@@ -2,6 +2,7 @@ package com.example.musicplayer.ui.browse
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -44,7 +45,6 @@ import androidx.compose.ui.unit.dp
 import com.example.musicplayer.data.local.entity.MediaItemModel
 import com.example.musicplayer.player.PlayerController
 import com.example.musicplayer.ui.songs.AddToPlaylistDialog
-import com.example.musicplayer.ui.songs.FolderSummary
 import com.example.musicplayer.ui.songs.LibraryFoldersList
 import com.example.musicplayer.ui.songs.LibraryTracksList
 import com.example.musicplayer.ui.songs.SortOrder
@@ -73,7 +73,8 @@ fun BrowseScreen(
         viewModel.clearStatusMessage()
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -207,12 +208,15 @@ fun BrowseScreen(
                 )
             }
         }
-    }
+        }
 
-    SnackbarHost(
-        hostState = snackbarHostState,
-        modifier = Modifier.padding(bottom = 12.dp),
-    )
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 12.dp),
+        )
+    }
 
     trackForPlaylistDialog?.let { selectedTrack ->
         AddToPlaylistDialog(
