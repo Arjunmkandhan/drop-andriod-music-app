@@ -51,7 +51,7 @@ fun VideosScreen(viewModel:VideosViewModel,playerController:PlayerController,mod
             OutlinedTextField(
                 value=state.searchQuery,onValueChange=viewModel::onSearchQueryChange,
                 placeholder={Text("Search videos by title...")},leadingIcon={Icon(Icons.Rounded.Search,null)},
-                trailingIcon={if(state.searchQuery.isNotEmpty())IconButton(onClick={ { viewModel.onSearchQueryChange("") } }){Icon(Icons.Rounded.Clear,"Clear search")}},
+                trailingIcon={if(state.searchQuery.isNotEmpty())IconButton(onClick={ viewModel.onSearchQueryChange("") }){Icon(Icons.Rounded.Clear,"Clear search")}},
                 singleLine=true,shape=RoundedCornerShape(16.dp),
                 colors=OutlinedTextFieldDefaults.colors(
                     focusedContainerColor=MaterialTheme.colorScheme.surface,unfocusedContainerColor=MaterialTheme.colorScheme.surface,
