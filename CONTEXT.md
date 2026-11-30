@@ -39,10 +39,10 @@
 
 ## 3. UI & Navigation Layout
 
-### Current shipped navigation (baseline)
-The current `main` baseline has three bottom destinations: Songs (All Songs + Folders), Playlists, and YouTube. The persistent Mini-Player sits above the bottom navigation. The next feature branch is planned to evolve this without changing the underlying playback, Room, scanner, playlist, or YouTube contracts.
+### Current feature-branch navigation
+The feature branch `feat/library-navigation-refresh-settings` contains Songs, Videos, Browse, Playlists, YouTube, and More. Songs and Browse have been separated; Videos now has a dedicated video-only library. Settings and About remain placeholders pending T-17. The persistent Mini-Player sits above the bottom navigation.
 
-### Target navigation (planned; not yet implemented)
+### Target navigation (implementation sequence tracked in TASKS.md)
 * **Bottom destinations, in this exact order:** Songs, Videos, Browse, Playlists, YouTube, More.
 * **Songs:** Audio items only; retain current search, sort, playback/context actions, and library sync.
 * **Videos:** Video items only; search; sort by Recent, Size, Title, Duration; each sort supports ascending and descending; library sync.
@@ -89,3 +89,6 @@ The current `main` baseline has three bottom destinations: Songs (All Songs + Fo
     * `io.coil-kt.coil3` (`coil-compose`, `coil-network-okhttp`): `3.6.3`
     * `androidx.navigation:navigation-compose`: `2.9.0`
 * **ProGuard / Keep Rules:** Located at `app/src/main/keepRules/rules.keep` (must preserve `org.mozilla.javascript.**` for NewPipeExtractor).
+
+### T-16 implementation note
+Videos filters the shared Room-backed media Flow strictly on `MediaType.VIDEO`, searches title only, and sorts by Recent, Size, Title, or Duration in ascending or descending order. Sync uses the existing media repository scan/reconciliation. Playback, queue, and playlist actions reuse existing contracts. No database or scanner changes were required. Build verification is pending.

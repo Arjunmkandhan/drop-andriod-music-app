@@ -21,6 +21,7 @@ import com.example.musicplayer.ui.components.PermissionGate
 import com.example.musicplayer.ui.navigation.AppNavGraph
 import com.example.musicplayer.ui.playlists.PlaylistViewModel
 import com.example.musicplayer.ui.songs.SongsViewModel
+import com.example.musicplayer.ui.videos.VideosViewModel
 import com.example.musicplayer.ui.theme.MusicPlayerTheme
 import com.example.musicplayer.ui.youtube.YouTubeViewModel
 
@@ -67,6 +68,13 @@ class MainActivity : ComponentActivity() {
                         playerController = playerController,
                     ),
                 )
+                val videosViewModel: VideosViewModel = viewModel(
+                    factory = VideosViewModel.factory(
+                        mediaRepository = mediaRepository,
+                        playlistDao = database.playlistDao(),
+                        playerController = playerController,
+                    ),
+                )
                 val playlistViewModel: PlaylistViewModel = viewModel(
                     factory = PlaylistViewModel.factory(
                         playlistDao = database.playlistDao(),
@@ -87,6 +95,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     AppNavGraph(
                         songsViewModel = songsViewModel,
+                        videosViewModel = videosViewModel,
                         playlistViewModel = playlistViewModel,
                         youTubeViewModel = youTubeViewModel,
                         playerController = playerController,

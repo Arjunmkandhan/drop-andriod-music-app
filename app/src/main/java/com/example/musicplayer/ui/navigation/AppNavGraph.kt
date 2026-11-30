@@ -47,6 +47,8 @@ import com.example.musicplayer.ui.songs.SongsScreen
 import com.example.musicplayer.ui.songs.SongsViewModel
 import com.example.musicplayer.ui.youtube.YouTubeScreen
 import com.example.musicplayer.ui.youtube.YouTubeViewModel
+import com.example.musicplayer.ui.videos.VideosScreen
+import com.example.musicplayer.ui.videos.VideosViewModel
 
 private enum class TopTab(
     val route: String,
@@ -72,6 +74,7 @@ private const val ROUTE_ABOUT = "more/about"
 @Composable
 fun AppNavGraph(
     songsViewModel: SongsViewModel,
+    videosViewModel: VideosViewModel,
     playlistViewModel: PlaylistViewModel,
     youTubeViewModel: YouTubeViewModel,
     playerController: PlayerController,
@@ -141,10 +144,7 @@ fun AppNavGraph(
             }
 
             composable(TopTab.VIDEOS.route) {
-                DestinationPlaceholder(
-                    title = "Videos",
-                    message = "Your local video library will appear here.",
-                )
+                VideosScreen(viewModel = videosViewModel, playerController = playerController)
             }
 
             composable(TopTab.BROWSE.route) {

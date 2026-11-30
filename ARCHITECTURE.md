@@ -177,3 +177,7 @@ Refresh belongs to the screen's state owner, not a global UI callback. Local med
 
 ### T-15 implementation status (feature branch)
 Folder browsing is now rendered by `ui/browse/BrowseScreen.kt`. It reuses `SongsViewModel` and the existing shared library state rather than introducing a second repository or scanner. The reusable folder list, track list, and playlist dialog remain in `ui/songs/SongsScreen.kt` and are exposed for Browse to reuse. Songs no longer renders the Folders segmented control. This source change is committed on `feat/library-navigation-refresh-settings`; build verification remains pending.
+
+
+### T-16 implementation status (feature branch)
+The Videos destination uses `ui/videos/VideosViewModel.kt` and `VideosScreen.kt`. It filters the existing `MediaLibraryRepository.mediaItems` Flow to `MediaType.VIDEO`, searches by title, and sorts by Recent, Size, Title, or Duration in either direction. Sync delegates to the existing `refreshLibrary()` operation. Video playback, queue actions, and playlist insertion reuse `PlayerController` and `PlaylistDao`; no Room schema, scanner, or repository changes were needed. MainActivity owns the ViewModel and AppNavGraph renders it at Videos. Build verification remains pending.

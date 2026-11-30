@@ -36,6 +36,7 @@
 | Feature roadmap documentation (P-01) | GPT-6 | `DONE` | `TASKS.md`, `CONTEXT.md`, `ARCHITECTURE.md`, `AGENT_PROTOCOL.md`, `SHARED.md`, `LOGS.md` | 2026-11-30 |
 | T-14 Navigation + More hub | GPT-6 | `IN_PROGRESS (build pending)` | `ui/navigation/AppNavGraph.kt`, `ui/more/MoreScreen.kt` | 2026-11-30 |
 | T-15 Browse folder extraction | GPT-6 | `LOCKED` | `ui/songs/SongsScreen.kt`, `ui/songs/SongsViewModel.kt`, new `ui/browse/BrowseScreen.kt`, `ui/navigation/AppNavGraph.kt` | 2026-11-30 |
+| T-16 Videos library | GPT-6 | `LOCKED` | new `ui/videos/VideosViewModel.kt`, new `ui/videos/VideosScreen.kt`, `MainActivity.kt`, `ui/navigation/AppNavGraph.kt` | 2026-11-30 |
 | `ui/theme/`, `ui/components/`, `ui/songs/`, `ui/playlists/`, `ui/youtube/` (Spotify dark UI refresh) | GPT-6 | `RELEASED (build pending)` | Merged T-13 changes; no active file lock | 2026-11-30 |
 
 ---
@@ -119,3 +120,5 @@ data class YouTubeStreamOption(
 * **[2026-11-30 00:34] [ANTIGRAVITY] [GIT & DOWNLOADS]** - Established clean Conventional Commits timeline (`v0.1.0-stable` baseline tag) and added Git rules to `AGENT_PROTOCOL.md` & `AGENTS.md`. Implemented persistent per-item **Retry** (for failed/cancelled jobs) and **Delete** (cancels active work, cleans retry payload, hides entry persistently across restarts) in `DownloadRepository`, `YouTubeViewModel`, `DownloadsTab`, and `YouTubeScreen`. Verified via `.\gradlew.bat assembleDebug` (`BUILD SUCCESSFUL`). All locks released.
 * **[2026-11-30 01:22] [COPILOT CLI] [T-11]** - Completed resilient multi-format retries: new jobs persist the source video URL and selected stream identity; retries refresh stream URLs and associated adaptive audio, then requeue the exact selected format or report it unavailable. Legacy retry payloads remain supported. Verified with `.\gradlew.bat testDebugUnitTest assembleDebug` (`BUILD SUCCESSFUL`).
 * **[2026-11-30 09:50] [COPILOT CLI] [T-12]** - Applied the supplied logo to launcher icons. Android 8+ uses an adaptive icon with the artwork as its background; earlier versions use the bitmap drawable fallback. Verified with `.\gradlew.bat assembleDebug` (`BUILD SUCCESSFUL`).
+
+* **[2026-11-30] [GPT-6] [T-16 / VIDEOS]** - Implemented a video-only ViewModel projection over the existing media Flow, title search, Recent/Size/Title/Duration sorting in both directions, sync through the existing repository refresh, and playback/queue/playlist actions through the existing player and DAO. Wired the Videos destination and ViewModel in MainActivity. Source review only; build verification pending.

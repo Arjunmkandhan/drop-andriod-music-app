@@ -157,3 +157,12 @@
 **Breaking changes:** None. No dependencies or data contracts changed.
 **Validation:** Source review completed; changed Kotlin files have balanced braces and expected composable declarations/routes. Gradle compilation and device tests were not run because the checked-in Gradle wrapper points to `C:\Users\arjun\Downloads\gradle-9.5.0-bin.zip`, which is specific to the original development machine. T-15 remains IN_PROGRESS until a local build is run.
 **Next agent should:** Run `.gradlew.bat compileDebugKotlin` in the configured Windows environment. If successful, mark T-14 and T-15 DONE and release their locks; then continue with T-16 when requested.
+
+
+## [2026-11-30 IST] [GPT-6] — Added dedicated Videos library (T-16)
+**Phase/Task:** T-16
+**Files changed:** `app/src/main/java/com/example/musicplayer/ui/videos/VideosViewModel.kt`, `app/src/main/java/com/example/musicplayer/ui/videos/VideosScreen.kt`, `app/src/main/java/com/example/musicplayer/MainActivity.kt`, `app/src/main/java/com/example/musicplayer/ui/navigation/AppNavGraph.kt`, `TASKS.md`, `SHARED.md`, `ARCHITECTURE.md`, `CONTEXT.md`
+**Summary:** Replaced the Videos placeholder with a dedicated library filtering the shared media Flow to video entries only, title search, and Recent/Size/Title/Duration sorting in both directions. Added sync through the existing scanner/repository refresh and playback, play-next, queue, and add-to-playlist actions through existing contracts. No schema, scanner, repository, or dependency changes.
+**Breaking changes:** AppNavGraph and MainActivity now accept/wire VideosViewModel; internal app entry-point only.
+**Validation:** Source-level review only. Gradle compilation and device playback tests were not run; the wrapper still points to the original machine's local Windows ZIP path. T-16 remains IN_PROGRESS pending build and device verification.
+**Next agent should:** Run `.\\gradlew.bat compileDebugKotlin` in the configured Windows environment. Verify video playback and all four sort keys in both directions, then mark T-16 DONE and proceed to T-17 only when requested.
