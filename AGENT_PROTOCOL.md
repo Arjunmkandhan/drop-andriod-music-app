@@ -159,7 +159,7 @@ The app uses a **dark-first VLC-inspired** Material 3 theme:
 - Theme entry point: `ui/theme/MusicPlayerTheme` (see `ui/theme/Theme.kt`)
 - Color palette: dark background, accent orange/amber for playback controls
 - All screens are Compose-only — no XML layouts
-- Navigation: 3-tab `NavigationBar` (Songs | Playlists | YouTube) + persistent MiniPlayer above it
+- Navigation target: 6-tab `NavigationBar` (Songs | Videos | Browse | Playlists | YouTube | More); T-14 is implemented on the feature branch but awaits local build verification. MiniPlayer remains above it
 - Component library lives in `ui/components/` — reuse before creating new composables
 
 
