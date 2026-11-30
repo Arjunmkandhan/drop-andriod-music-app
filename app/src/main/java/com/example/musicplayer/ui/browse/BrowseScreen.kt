@@ -1,5 +1,7 @@
 package com.example.musicplayer.ui.browse
 
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +57,7 @@ import java.io.File
  * Device folder browser moved from Songs. It reuses the same media state, sorting,
  * search, scan action, folder grouping, and track actions as the former Folders tab.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BrowseScreen(
     viewModel: SongsViewModel,
@@ -73,7 +76,8 @@ fun BrowseScreen(
         viewModel.clearStatusMessage()
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    PullToRefreshBox(isRefreshing = state.isScanning, onRefresh = viewModel::refreshLibrary, modifier = modifier.fillMaxSize(), enabled = !state.isScanning) {
+        Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -216,6 +220,7 @@ fun BrowseScreen(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 12.dp),
         )
+        }
     }
 
     trackForPlaylistDialog?.let { selectedTrack ->

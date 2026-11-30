@@ -175,3 +175,14 @@
 **Breaking changes:** AppNavGraph now receives AppSettingsRepository; PlayerController exposes a setter for new-queue playback defaults. No dependencies, Room schema, or media model changes.
 **Validation:** Source changes committed. Gradle build and device validation are pending the user's local build.
 **Next agent should:** Pull the latest feature branch and run `.\gradlew.bat compileDebugKotlin` followed by unit tests and `assembleDebug`; fix any compile/runtime issues before marking T-17 DONE. Then proceed to T-18 only after user confirmation.
+
+
+## T-18 — Pull-to-refresh
+
+- Added Material 3 pull-to-refresh gestures to Songs, Videos, Browse, Playlists overview/detail, and YouTube Browse/Downloads.
+- Songs/Browse/Videos continue using the existing media scanner and Room reconciliation; `MediaLibraryRepository` now uses a non-blocking mutex guard so a second request cannot queue another full-storage scan.
+- Playlist overview/detail refresh performs a fresh one-shot Room read while the existing Room Flows remain the live source of truth.
+- YouTube Browse repeats the current search or reloads trending; Downloads queries the current WorkManager tagged-work snapshot while retaining its live WorkManager Flow.
+- Empty/error states are vertically scrollable so pull-to-refresh remains available when there are no rows. Existing toolbar sync/retry controls remain intact.
+- Settings and About are intentionally excluded because they are static preference/information screens with no independent refreshable source.
+- User confirmed T-17 works on-device. T-18 source changes are committed; Gradle build and on-device gesture verification remain pending.

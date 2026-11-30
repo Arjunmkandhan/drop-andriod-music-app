@@ -128,10 +128,10 @@ class VideosViewModel(
             isScanning.value = true
             try {
                 val summary = mediaRepository.refreshLibrary()
-                statusMessage.value = if (!summary.accessGranted) {
-                    "Storage permission is required to scan."
-                } else {
-                    "Scanned ${summary.discoveredCount} media files"
+                statusMessage.value = when {
+                    summary.alreadyRunning -> "A library scan is already in progress."
+                    !summary.accessGranted -> "Storage permission is required to scan."
+                    else -> "Scanned ${summary.discoveredCount} media files"
                 }
             } catch (error: Exception) {
                 statusMessage.value = error.message?.let { "Library scan failed: $it" }

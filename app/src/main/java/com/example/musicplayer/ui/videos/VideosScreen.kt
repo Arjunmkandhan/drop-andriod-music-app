@@ -1,5 +1,9 @@
 package com.example.musicplayer.ui.videos
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +51,7 @@ import com.example.musicplayer.player.PlayerController
 import com.example.musicplayer.ui.songs.AddToPlaylistDialog
 import com.example.musicplayer.ui.songs.LibraryTracksList
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VideosScreen(
     viewModel: VideosViewModel,
@@ -65,7 +70,8 @@ fun VideosScreen(
         viewModel.clearStatusMessage()
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    PullToRefreshBox(isRefreshing = state.isScanning, onRefresh = viewModel::refreshLibrary, modifier = modifier.fillMaxSize(), enabled = !state.isScanning) {
+        Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier
@@ -180,7 +186,7 @@ fun VideosScreen(
 
             if (state.videos.isEmpty()) {
                 Column(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -217,6 +223,7 @@ fun VideosScreen(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 12.dp),
         )
+        }
     }
 
     videoForPlaylistDialog?.let { video ->

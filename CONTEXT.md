@@ -97,3 +97,8 @@ Videos filters the shared Room-backed media Flow strictly on `MediaType.VIDEO`, 
 ## Settings and About (T-17)
 
 Settings are stored by `AppSettingsRepository` in app-private SharedPreferences. Implemented preferences are theme mode, default shuffle/repeat for newly started queues, and automatic library scanning on startup. About reads the installed app label, package name, version name, and version code from Android PackageManager and displays the existing `app_logo_art` artwork with the supplied attribution.
+
+
+## Latest feature handoff — T-18
+
+T-17 Settings/About has been confirmed working by the user. T-18 adds native Material 3 pull-to-refresh to Songs, Videos, Browse, Playlists overview/detail, and YouTube Browse/Downloads. Existing sync/scanner behavior is preserved, and the shared media repository rejects overlapping scans. Static Settings/About screens intentionally remain non-refreshable. Source changes are committed; Gradle build and on-device gesture verification are pending. Next ticket is T-19 regression/acceptance verification after the user confirms T-18 builds and works.

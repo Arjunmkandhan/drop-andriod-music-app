@@ -189,3 +189,12 @@ The Videos destination uses `ui/videos/VideosViewModel.kt` and `VideosScreen.kt`
 - Appearance supports System default, Dark, and Light using the existing semantic Material 3 palettes.
 - Playback defaults (shuffle and repeat) are applied when a new queue starts; changing a default does not interrupt the active queue.
 - Library startup scanning can be enabled or disabled; manual library sync remains available from library screens.
+
+
+## Pull-to-refresh ownership (T-18)
+
+- Songs and Browse call `SongsViewModel.refreshLibrary()`; Videos calls `VideosViewModel.refreshLibrary()`. All three use `MediaLibraryRepository.refreshLibrary()` and the existing scanner/Room diff reconciliation.
+- `MediaLibraryRepository` uses a non-blocking `Mutex.tryLock()` guard. A refresh request received while a scan is already running returns an `alreadyRunning` result rather than queuing a duplicate full-storage scan.
+- Playlists overview and detail re-read the relevant Room Flow once on demand; their existing observed Flows remain responsible for live UI updates.
+- YouTube Browse repeats the current search or reloads trending through `YouTubeRepository`. Downloads queries WorkManager's tagged work snapshot while the screen continues observing the WorkManager Flow.
+- Settings and About are static screens and intentionally have no pull-to-refresh gesture.

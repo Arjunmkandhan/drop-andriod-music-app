@@ -1,5 +1,9 @@
 package com.example.musicplayer.ui.playlists
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -57,6 +61,7 @@ import com.example.musicplayer.ui.components.formatDurationMs
  * Dragged changes commit atomically to Room via [PlaylistViewModel.reorderTracks] and sync live
  * with the active Media3 queue.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaylistDetailScreen(
     playlistId: Long,
@@ -68,6 +73,7 @@ fun PlaylistDetailScreen(
         .collectAsState(initial = emptyList())
     val summary by remember(playlistId) { viewModel.observePlaylistSummary(playlistId) }
         .collectAsState(initial = null)
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
 
     var localTracks by remember { mutableStateOf(dbTracks) }
     var draggingIndex by remember { mutableIntStateOf(-1) }
@@ -82,7 +88,8 @@ fun PlaylistDetailScreen(
 
     val rowStepPx = with(LocalDensity.current) { 68.dp.toPx() }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = { viewModel.refreshPlaylist(playlistId) }, modifier = modifier.fillMaxSize(), enabled = !isRefreshing && draggingIndex == -1) {
+        Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -138,7 +145,7 @@ fun PlaylistDetailScreen(
 
         if (localTracks.isEmpty()) {
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -216,6 +223,7 @@ fun PlaylistDetailScreen(
                     )
                 }
             }
+        }
         }
     }
 }

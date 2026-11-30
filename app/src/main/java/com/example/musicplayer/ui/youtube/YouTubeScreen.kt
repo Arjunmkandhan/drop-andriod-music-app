@@ -1,5 +1,9 @@
 package com.example.musicplayer.ui.youtube
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,6 +66,7 @@ import com.example.musicplayer.ui.components.formatDurationMs
  * In-app ad-free YouTube Hub featuring a segmented `Browse` / `Downloads` switcher,
  * embedded [YouTubePlayerView], and multi-format download sheet.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun YouTubeScreen(
     viewModel: YouTubeViewModel,
@@ -82,7 +87,10 @@ fun YouTubeScreen(
         downloads.count { !it.workState.isFinished }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    val isRefreshing = if (state.activeSegment == YouTubeSegment.BROWSE) state.isLoadingFeed else state.isRefreshingDownloads
+
+    PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = viewModel::refreshActiveContent, modifier = modifier.fillMaxSize(), enabled = !isRefreshing) {
+        Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier
@@ -193,6 +201,7 @@ fun YouTubeScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
                                 .padding(32.dp),
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -249,6 +258,7 @@ fun YouTubeScreen(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 12.dp),
         )
+        }
     }
 
     state.formatSheetBundle?.let { bundle ->

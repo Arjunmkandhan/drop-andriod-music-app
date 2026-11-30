@@ -11,6 +11,7 @@ import com.example.musicplayer.data.youtube.StreamKind
 import com.example.musicplayer.data.youtube.YouTubeStreamOption
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapNotNull
@@ -142,6 +143,10 @@ class DownloadRepository(
     /** Observes a single download request by its [workId]. */
     fun observeDownload(workId: UUID): Flow<WorkInfo> =
         workManager.getWorkInfoByIdFlow(workId).mapNotNull { it }
+
+    /** Reads the latest persisted WorkManager snapshot; the UI also observes the live Flow. */
+    suspend fun refreshDownloads(): Int =
+        workManager.getWorkInfosByTagFlow(MediaDownloadWorker.WORK_TAG).first().size
 
     /** Observes all visible queued, active, completed, and failed downloads ordered newest-first. */
     fun observeAllDownloads(): Flow<List<DownloadItemState>> = combine(

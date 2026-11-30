@@ -37,7 +37,8 @@
 | T-14 Navigation + More hub | GPT-6 | `DONE` | `ui/navigation/AppNavGraph.kt`, `ui/more/MoreScreen.kt` | 2026-11-30 |
 | T-15 Browse folder extraction | GPT-6 | `DONE` | `ui/songs/SongsScreen.kt`, `ui/songs/SongsViewModel.kt`, new `ui/browse/BrowseScreen.kt`, `ui/navigation/AppNavGraph.kt` | 2026-11-30 |
 | T-16 Videos library | GPT-6 | `DONE` | new `ui/videos/VideosViewModel.kt`, new `ui/videos/VideosScreen.kt`, `MainActivity.kt`, `ui/navigation/AppNavGraph.kt` | 2026-11-30 |
-| `ui/settings/`, `ui/about/`, `ui/navigation/`, `MainActivity.kt`, `player/PlayerController.kt` (T-17 Settings/About) | GPT-6 | `LOCKED` | Settings screens and settings behavior wiring | 2026-11-30 |
+| `ui/settings/`, `ui/about/`, `ui/navigation/`, `MainActivity.kt`, `player/PlayerController.kt` (T-17 Settings/About) | GPT-6 | `DONE` | Settings screens and settings behavior wiring | 2026-11-30 |
+| `ui/songs/`, `ui/videos/`, `ui/browse/`, `ui/playlists/`, `ui/youtube/`, `data/local/`, `download/` (T-18 Pull-to-refresh) | GPT-6 | `LOCKED` | Native refresh gestures, refresh actions, duplicate-scan guard | 2026-11-30 |
 | `ui/theme/`, `ui/components/`, `ui/songs/`, `ui/playlists/`, `ui/youtube/` (Spotify dark UI refresh) | GPT-6 | `RELEASED` | T-13 changes reviewed and included in user-confirmed working build | 2026-11-30 |
 
 ---
@@ -125,3 +126,6 @@ data class YouTubeStreamOption(
 * **[2026-11-30] [GPT-6] [T-16 / VIDEOS]** - Implemented a video-only ViewModel projection over the existing media Flow, title search, Recent/Size/Title/Duration sorting in both directions, sync through the existing repository refresh, and playback/queue/playlist actions through the existing player and DAO. Wired the Videos destination and ViewModel in MainActivity. Source review only; build verification pending.
 
 * **[2026-11-30] [GPT-6] [T-14..T-16 / VERIFIED HANDOFF]** - User confirmed the local feature branch builds and runs. Marked T-14 (six-tab navigation), T-15 (Browse folder extraction), and T-16 (Videos library) DONE. Claimed T-17 for Settings/About implementation.
+
+* **[2026-11-30] [GPT-6] [T-17 / SETTINGS + ABOUT]** - User confirmed Settings and About build and work on-device; T-17 validation is complete.
+* **[2026-11-30] [GPT-6] [T-18 / PULL-TO-REFRESH]** - Added Material 3 pull-to-refresh to Songs, Videos, Browse, Playlists overview/detail, and YouTube Browse/Downloads. Existing scanner, playlist Room streams, and WorkManager flows remain the owning data sources. The repository rejects overlapping full-library scans. Static Settings/About screens are intentionally excluded. Build and on-device gesture validation are pending.

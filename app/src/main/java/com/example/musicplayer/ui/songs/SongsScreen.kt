@@ -1,5 +1,9 @@
 package com.example.musicplayer.ui.songs
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -75,6 +79,7 @@ import java.io.File
  * Audio library screen with live search, multi-criteria sorting, and track actions.
  * Folder discovery and drill-down live in the dedicated Browse destination.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongsScreen(
     viewModel: SongsViewModel,
@@ -94,7 +99,8 @@ fun SongsScreen(
         viewModel.clearStatusMessage()
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    PullToRefreshBox(isRefreshing = state.isScanning, onRefresh = viewModel::refreshLibrary, modifier = modifier.fillMaxSize(), enabled = !state.isScanning) {
+        Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             LibraryHeader(
                 trackCount = state.songs.size,
@@ -171,6 +177,7 @@ fun SongsScreen(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 12.dp),
         )
+        }
     }
 
     trackForPlaylistDialog?.let { selectedTrack ->
@@ -487,6 +494,7 @@ private fun EmptyLibraryPlaceholder(onScanRequested: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(32.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,

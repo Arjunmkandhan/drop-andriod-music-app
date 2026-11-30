@@ -1,5 +1,6 @@
 package com.example.musicplayer.data.local
 
+import kotlinx.coroutines.sync.Mutex
 import android.content.Context
 import com.example.musicplayer.data.local.dao.MediaDao
 import com.example.musicplayer.data.local.entity.MediaItemEntity
@@ -26,7 +27,10 @@ class MediaLibraryRepository(
         val discoveredCount: Int,
         val updatedCount: Int,
         val removedCount: Int,
+        val alreadyRunning: Boolean = false,
     )
+
+    private val refreshMutex = Mutex()
 
     val mediaItems: Flow<List<MediaItemModel>> = mediaDao.observeAll().map { items ->
         items.map(MediaItemEntity::toModel)
@@ -41,7 +45,12 @@ class MediaLibraryRepository(
         mediaDao.search(query.trim()).map { items -> items.map(MediaItemEntity::toModel) }
 
     /** Scans storage on IO and writes the resulting incremental diff to Room. */
-    suspend fun refreshLibrary(): ScanSummary = withContext(Dispatchers.IO) {
+    suspend fun refreshLibrary(): ScanSummary {
+        if (!refreshMutex.tryLock()) {
+            return ScanSummary(true, 0, 0, 0, alreadyRunning = true)
+        }
+        return try {
+            withContext(Dispatchers.IO) {
         val access = storageScanner.storageAccess()
         if (!access.canScan) {
             return@withContext ScanSummary(
@@ -77,6 +86,10 @@ class MediaLibraryRepository(
             updatedCount = updatedItems.size,
             removedCount = stalePaths.size,
         )
+            }
+        } finally {
+            refreshMutex.unlock()
+        }
     }
 
     /** Adds an app-created download immediately, without waiting for the next full scan. */
