@@ -51,7 +51,7 @@ fun VideosScreen(viewModel:VideosViewModel,playerController:PlayerController,mod
             OutlinedTextField(
                 value=state.searchQuery,onValueChange=viewModel::onSearchQueryChange,
                 placeholder={Text("Search videos by title...")},leadingIcon={Icon(Icons.Rounded.Search,null)},
-                trailingIcon={if(state.searchQuery.isNotEmpty())IconButton(onClick={viewModel::onSearchQueryChange.bindEmptyQuery()}){Icon(Icons.Rounded.Clear,"Clear search")}},
+                trailingIcon={if(state.searchQuery.isNotEmpty())IconButton(onClick={ { viewModel.onSearchQueryChange("") } }){Icon(Icons.Rounded.Clear,"Clear search")}},
                 singleLine=true,shape=RoundedCornerShape(16.dp),
                 colors=OutlinedTextFieldDefaults.colors(
                     focusedContainerColor=MaterialTheme.colorScheme.surface,unfocusedContainerColor=MaterialTheme.colorScheme.surface,
@@ -73,12 +73,30 @@ fun VideosScreen(viewModel:VideosViewModel,playerController:PlayerController,mod
                         contentDescription="Sort ${state.sortDirection.toggled().label.lowercase()}",tint=MaterialTheme.colorScheme.primary)
                 }
             }
-            LibraryTracksList(
-                tracks=state.videos,currentTrackId=currentPlaying?.id,isPlaying=isPlaying,
-                onPlay={viewModel.playVideo(it,state.videos)},onPlayNext=viewModel::playNext,
-                onAddToQueue=viewModel::addToQueue,onAddToPlaylist={videoForPlaylistDialog=it},
-                onScanRequested=viewModel::refreshLibrary
-            )
+            if (state.videos.isEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text("No videos found", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Sync your library to discover local video files.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Button(onClick = viewModel::refreshLibrary, enabled = !state.isScanning) {
+                        Text("Sync video library")
+                    }
+                }
+            } else {
+                LibraryTracksList(
+                    tracks=state.videos,currentTrackId=currentPlaying?.id,isPlaying=isPlaying,
+                    onPlay={viewModel.playVideo(it,state.videos)},onPlayNext=viewModel::playNext,
+                    onAddToQueue=viewModel::addToQueue,onAddToPlaylist={videoForPlaylistDialog=it},
+                    onScanRequested=viewModel::refreshLibrary
+                )
+            }
         }
         SnackbarHost(snackbarHostState,Modifier.align(Alignment.BottomCenter).padding(bottom=12.dp))
     }
