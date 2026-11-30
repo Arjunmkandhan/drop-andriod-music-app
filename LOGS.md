@@ -113,4 +113,11 @@
 **Breaking changes:** None
 **Next agent should:** Perform device QA for failed/retried M4A, muxed MP4, and adaptive video downloads.
 
+## [2026-11-30 09:50 IST] [COPILOT CLI] — Applied supplied app launcher logo
+**Phase/Task:** T-12
+**Files changed:** `app/src/main/AndroidManifest.xml`, `app/src/main/res/drawable-nodpi/app_logo_art.png`, `app/src/main/res/drawable/app_logo_transparent_foreground.xml`, `app/src/main/res/mipmap-anydpi-v26/app_logo.xml`, `app/src/main/res/mipmap-nodpi/app_logo.xml`, `TASKS.md`, `SHARED.md`, `AGENT_PROTOCOL.md`
+**Summary:** Replaced the manifest's generated launcher icon references with the supplied `app-logo.png` artwork. Added an Android 8+ adaptive icon and a bitmap resource fallback for older Android versions; both regular and round launcher icon references use the new logo.
+**Breaking changes:** None
+**Next agent should:** Verify the launcher icon visually on an Android device/emulator if available.
+
 <!-- APPEND NEW ENTRIES ABOVE THIS LINE. Newest entries go at the bottom. -->

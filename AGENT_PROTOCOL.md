@@ -129,6 +129,7 @@ If you are running low on tokens during a session:
 - `ui/components/MediaArtwork.kt` → `LocalMediaArtwork` (LRU-cached embedded art), `EqualizerIndicator`, `formatDurationMs`, `formatBytes`
 - `ui/youtube/YouTubePlayerView.kt` → dedicated lifecycle-aware `ExoPlayer` using `MergingMediaSource` for adaptive HD/4K streams
 - `download/DownloadRepository.kt` → attaches `title:` / `label:` WorkManager tags and persists retry payloads + dismissed IDs in `download_state_prefs` `SharedPreferences`; retry refreshes selected YouTube stream URLs so multi-format downloads remain retryable after URL expiry
+- `app/src/main/res/drawable-nodpi/app_logo_art.png` → supplied launcher logo; used by adaptive Android 8+ and legacy bitmap icons
 
 ---
 
