@@ -3,6 +3,7 @@ package com.example.musicplayer.ui.components
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
+import android.os.Build
 import android.util.LruCache
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -66,12 +67,7 @@ private object LocalArtworkCache {
                 val bitmap: Bitmap? = retriever.embeddedPicture?.let { bytes ->
                     decodeDownsampled(bytes, TARGET_SIZE_PX)
                 } ?: if (mediaType == MediaType.VIDEO) {
-                    retriever.getScaledFrameAtTime(
-                        1_000_000L,
-                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                        TARGET_SIZE_PX,
-                        TARGET_SIZE_PX,
-                    )
+                    extractVideoThumbnail(retriever)
                 } else {
                     null
                 }
@@ -82,6 +78,38 @@ private object LocalArtworkCache {
                 runCatching { retriever.release() }
             }
         }
+    }
+
+    private fun extractVideoThumbnail(retriever: MediaMetadataRetriever): Bitmap? {
+        val frame = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            retriever.getScaledFrameAtTime(
+                1_000_000L,
+                MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                TARGET_SIZE_PX,
+                TARGET_SIZE_PX,
+            )
+        } else {
+            retriever.getFrameAtTime(
+                1_000_000L,
+                MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+            )
+        } ?: return null
+
+        val scale = minOf(
+            TARGET_SIZE_PX.toFloat() / frame.width,
+            TARGET_SIZE_PX.toFloat() / frame.height,
+            1f,
+        )
+        if (scale >= 1f) return frame
+
+        val scaled = Bitmap.createScaledBitmap(
+            frame,
+            (frame.width * scale).toInt().coerceAtLeast(1),
+            (frame.height * scale).toInt().coerceAtLeast(1),
+            true,
+        )
+        if (scaled !== frame) frame.recycle()
+        return scaled
     }
 
     private fun decodeDownsampled(bytes: ByteArray, targetSize: Int): Bitmap? {

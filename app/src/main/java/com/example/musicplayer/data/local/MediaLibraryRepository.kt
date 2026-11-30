@@ -4,108 +4,140 @@ import android.content.Context
 import com.example.musicplayer.data.local.dao.MediaDao
 import com.example.musicplayer.data.local.entity.MediaItemEntity
 import com.example.musicplayer.data.local.entity.MediaItemModel
+import com.example.musicplayer.data.local.entity.MediaType
 import com.example.musicplayer.data.local.entity.toModel
 import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
 
-/**
- * Single source of truth for the local media library.
- *
- * Filesystem discovery is reconciled with Room incrementally: metadata extraction only runs for
- * files whose size or modification time has changed, keeping later rescans fast.
- */
+/** Incremental Room reconciliation with partial-scan safety and bounded write batches. */
 class MediaLibraryRepository(
     private val mediaDao: MediaDao,
     private val storageScanner: StorageScanner,
+    private val scanStateRepository: LibraryScanStateRepository? = null,
 ) {
     data class ScanSummary(
         val accessGranted: Boolean,
         val discoveredCount: Int,
         val updatedCount: Int,
         val removedCount: Int,
+        val mode: LibraryScanMode,
+        val alreadyRunning: Boolean = false,
     )
 
-    val mediaItems: Flow<List<MediaItemModel>> = mediaDao.observeAll().map { items ->
-        items.map(MediaItemEntity::toModel)
-    }
+    private val refreshMutex = Mutex()
 
+    /** First enabled startup scan is full; subsequent automatic startup scans are quick. */
+    fun getStartupScanMode(): LibraryScanMode =
+        startupScanMode(scanStateRepository?.hasCompletedFullScan() == true)
+
+    val mediaItems: Flow<List<MediaItemModel>> = mediaDao.observeAll().map { rows -> rows.map(MediaItemEntity::toModel) }
     val folders: Flow<List<String>> = mediaDao.observeFolders()
+    fun mediaInFolder(path: String): Flow<List<MediaItemModel>> = mediaDao.observeByFolder(path).map { it.map(MediaItemEntity::toModel) }
+    fun search(query: String): Flow<List<MediaItemModel>> = mediaDao.search(query.trim()).map { it.map(MediaItemEntity::toModel) }
 
-    fun mediaInFolder(folderPath: String): Flow<List<MediaItemModel>> =
-        mediaDao.observeByFolder(folderPath).map { items -> items.map(MediaItemEntity::toModel) }
+    suspend fun refreshLibrary(mode: LibraryScanMode = LibraryScanMode.FULL): ScanSummary {
+        if (!refreshMutex.tryLock()) return ScanSummary(true, 0, 0, 0, mode, alreadyRunning = true)
+        return try {
+            withContext(Dispatchers.IO) {
+                val access = storageScanner.storageAccess()
+                if (!access.canScan) return@withContext ScanSummary(false, 0, 0, 0, mode)
 
-    fun search(query: String): Flow<List<MediaItemModel>> =
-        mediaDao.search(query.trim()).map { items -> items.map(MediaItemEntity::toModel) }
+                // Remove each encountered path from this map. Remaining entries are the only
+                // candidates for stale reconciliation, avoiding a second set of all scanned paths.
+                val remainingExisting = mediaDao.getAll()
+                    .associateBy(MediaItemEntity::filePath)
+                    .toMutableMap()
+                val pending = ArrayList<MediaItemEntity>(DATABASE_BATCH_SIZE)
+                var discoveredCount = 0
+                var updatedCount = 0
 
-    /** Scans storage on IO and writes the resulting incremental diff to Room. */
-    suspend fun refreshLibrary(): ScanSummary = withContext(Dispatchers.IO) {
-        val access = storageScanner.storageAccess()
-        if (!access.canScan) {
-            return@withContext ScanSummary(
-                accessGranted = false,
-                discoveredCount = 0,
-                updatedCount = 0,
-                removedCount = 0,
-            )
+                for (candidate in storageScanner.discoverFiles(mode, access)) {
+                    discoveredCount++
+                    val path = candidate.file.absolutePath
+                    val previous = remainingExisting.remove(path)
+                    val changed = previous == null ||
+                        previous.sizeBytes != candidate.sizeBytes ||
+                        previous.dateAddedSec != candidate.dateAddedSec ||
+                        previous.mediaType != candidate.mediaType
+                    if (changed) {
+                        pending += storageScanner.readMetadata(candidate, previous?.id ?: 0)
+                        updatedCount++
+                    }
+                    if (pending.size >= DATABASE_BATCH_SIZE) {
+                        mediaDao.upsertAll(pending.toList())
+                        pending.clear()
+                    }
+                }
+                if (pending.isNotEmpty()) mediaDao.upsertAll(pending)
+
+                // Quick scans never delete rows. Full scans only reconcile types actually accessible.
+                val stale = selectStaleMediaPaths(remainingExisting.values.toList(), access, mode)
+                stale.chunked(DELETE_BATCH_SIZE).forEach { batch -> mediaDao.deleteByPaths(batch) }
+
+                // Persist only after a full scan has completed successfully. The state lives in a
+                // separate preferences file and is intentionally excluded from device backup.
+                if (mode == LibraryScanMode.FULL) scanStateRepository?.markFullScanCompleted()
+
+                ScanSummary(true, discoveredCount, updatedCount, stale.size, mode)
+            }
+        } finally {
+            refreshMutex.unlock()
         }
-
-        val discovered = storageScanner.discoverFiles()
-        val existingByPath = mediaDao.getAll().associateBy(MediaItemEntity::filePath)
-        val discoveredPaths = discovered.mapTo(mutableSetOf()) { it.file.absolutePath }
-        val changed = discovered.filter { candidate ->
-            val current = existingByPath[candidate.file.absolutePath]
-            current == null ||
-                current.sizeBytes != candidate.sizeBytes ||
-                current.dateAddedSec != candidate.dateAddedSec ||
-                current.mediaType != candidate.mediaType
-        }
-
-        val updatedItems = changed.map { candidate ->
-            storageScanner.readMetadata(candidate, existingByPath[candidate.file.absolutePath]?.id ?: 0)
-        }
-        if (updatedItems.isNotEmpty()) mediaDao.upsertAll(updatedItems)
-
-        val stalePaths = existingByPath.keys - discoveredPaths
-        if (stalePaths.isNotEmpty()) mediaDao.deleteByPaths(stalePaths.toList())
-
-        ScanSummary(
-            accessGranted = true,
-            discoveredCount = discovered.size,
-            updatedCount = updatedItems.size,
-            removedCount = stalePaths.size,
-        )
     }
 
-    /** Adds an app-created download immediately, without waiting for the next full scan. */
     suspend fun insertDownloadedMedia(file: File): MediaItemModel? = withContext(Dispatchers.IO) {
         if (!file.isFile || !file.canRead()) return@withContext null
         val type = when (file.extension.lowercase()) {
-            in AUDIO_EXTENSIONS -> com.example.musicplayer.data.local.entity.MediaType.AUDIO
-            in VIDEO_EXTENSIONS -> com.example.musicplayer.data.local.entity.MediaType.VIDEO
+            in AUDIO_EXTENSIONS -> MediaType.AUDIO
+            in VIDEO_EXTENSIONS -> MediaType.VIDEO
             else -> return@withContext null
         }
-        val candidate = StorageScanner.DiscoveredFile(
-            file = file,
-            mediaType = type,
-            sizeBytes = file.length(),
-            dateAddedSec = file.lastModified() / 1_000L,
-        )
+        val candidate = StorageScanner.DiscoveredFile(file, type, file.length(), file.lastModified() / 1_000L)
         val entity = storageScanner.readMetadata(candidate, mediaDao.findByPath(file.absolutePath)?.id ?: 0)
         val id = mediaDao.upsert(entity)
         entity.copy(id = if (entity.id == 0L) id else entity.id).toModel()
     }
 
     companion object {
-        /** Factory used by activities, workers, and later dependency injection wiring. */
+        private const val DATABASE_BATCH_SIZE = 100
+        private const val DELETE_BATCH_SIZE = 500
         fun create(context: Context): MediaLibraryRepository {
             val database = AppDatabase.getInstance(context)
-            return MediaLibraryRepository(database.mediaDao(), StorageScanner(context.applicationContext))
+            return MediaLibraryRepository(
+                database.mediaDao(),
+                StorageScanner(context.applicationContext),
+                LibraryScanStateRepository(context.applicationContext),
+            )
         }
-
         private val AUDIO_EXTENSIONS = setOf("mp3", "flac", "m4a", "wav", "ogg", "opus", "aac", "wma")
         private val VIDEO_EXTENSIONS = setOf("mp4", "mkv", "webm", "avi", "mov", "3gp", "m4v")
     }
+}
+
+/** Select stale rows only for a complete scan of media types the user can currently access. */
+internal fun selectStaleMediaPaths(
+    remainingExistingItems: List<MediaItemEntity>,
+    access: StorageScanner.StorageAccess,
+    mode: LibraryScanMode,
+): List<String> {
+    if (mode == LibraryScanMode.QUICK) return emptyList()
+    return remainingExistingItems.asSequence()
+        .filter { it.mediaType in access.accessibleTypes }
+        .filter { isSafelyMissingMediaPath(it.filePath) }
+        .map(MediaItemEntity::filePath)
+        .toList()
+}
+
+
+/** Preserve indexed files that still exist but were not enumerated in a full scan. */
+internal fun isSafelyMissingMediaPath(path: String): Boolean {
+    val file = File(path)
+    if (file.exists()) return false
+    var ancestor = file.parentFile
+    while (ancestor != null && !ancestor.exists()) ancestor = ancestor.parentFile
+    return ancestor?.canRead() == true
 }

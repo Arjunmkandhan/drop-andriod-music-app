@@ -10,6 +10,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.musicplayer.data.local.AppDatabase
@@ -21,7 +24,10 @@ import com.example.musicplayer.ui.components.PermissionGate
 import com.example.musicplayer.ui.navigation.AppNavGraph
 import com.example.musicplayer.ui.playlists.PlaylistViewModel
 import com.example.musicplayer.ui.songs.SongsViewModel
+import com.example.musicplayer.ui.videos.VideosViewModel
 import com.example.musicplayer.ui.theme.MusicPlayerTheme
+import com.example.musicplayer.ui.settings.AppSettingsRepository
+import com.example.musicplayer.ui.settings.AppThemeMode
 import com.example.musicplayer.ui.youtube.YouTubeViewModel
 
 /**
@@ -41,9 +47,26 @@ class MainActivity : ComponentActivity() {
         val youTubeRepository = YouTubeRepository()
         val downloadRepository = DownloadRepository.create(appContext)
         playerController = PlayerController(appContext)
+        val settingsRepository = AppSettingsRepository(appContext)
 
         setContent {
-            MusicPlayerTheme(darkTheme = true, dynamicColor = false) {
+            val themeMode by settingsRepository.themeMode.collectAsState()
+            val defaultShuffle by settingsRepository.defaultShuffle.collectAsState()
+            val defaultRepeatMode by settingsRepository.defaultRepeatMode.collectAsState()
+            val darkTheme = when (themeMode) {
+                AppThemeMode.SYSTEM -> isSystemInDarkTheme()
+                AppThemeMode.DARK -> true
+                AppThemeMode.LIGHT -> false
+            }
+
+            LaunchedEffect(defaultShuffle, defaultRepeatMode) {
+                playerController.setPlaybackDefaults(
+                    shuffleEnabled = defaultShuffle,
+                    repeatMode = defaultRepeatMode.media3Mode,
+                )
+            }
+
+            MusicPlayerTheme(darkTheme = darkTheme, dynamicColor = false) {
                 val notificationLauncher = rememberLauncherForActivityResult(
                     contract = ActivityResultContracts.RequestPermission(),
                 ) { /* Notification permission is optional; media and downloads degrade gracefully. */ }
@@ -67,6 +90,13 @@ class MainActivity : ComponentActivity() {
                         playerController = playerController,
                     ),
                 )
+                val videosViewModel: VideosViewModel = viewModel(
+                    factory = VideosViewModel.factory(
+                        mediaRepository = mediaRepository,
+                        playlistDao = database.playlistDao(),
+                        playerController = playerController,
+                    ),
+                )
                 val playlistViewModel: PlaylistViewModel = viewModel(
                     factory = PlaylistViewModel.factory(
                         playlistDao = database.playlistDao(),
@@ -83,13 +113,17 @@ class MainActivity : ComponentActivity() {
                 )
 
                 PermissionGate(
-                    onPermissionGranted = { songsViewModel.refreshLibrary() },
+                    onPermissionGranted = {
+                        if (settingsRepository.scanOnStartup.value) songsViewModel.startupScanLibrary()
+                    },
                 ) {
                     AppNavGraph(
                         songsViewModel = songsViewModel,
+                        videosViewModel = videosViewModel,
                         playlistViewModel = playlistViewModel,
                         youTubeViewModel = youTubeViewModel,
                         playerController = playerController,
+                        settingsRepository = settingsRepository,
                     )
                 }
             }

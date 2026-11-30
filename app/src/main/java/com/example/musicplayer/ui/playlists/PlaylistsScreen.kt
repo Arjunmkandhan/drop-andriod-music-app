@@ -1,5 +1,9 @@
 package com.example.musicplayer.ui.playlists
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +60,7 @@ import com.example.musicplayer.data.local.entity.PlaylistModel
 /**
  * Custom Playlists overview grid with create, rename, delete, and drill-down navigation.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaylistsScreen(
     viewModel: PlaylistViewModel,
@@ -64,6 +69,7 @@ fun PlaylistsScreen(
 ) {
     val playlists by viewModel.playlists.collectAsState()
     val message by viewModel.message.collectAsState()
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -75,7 +81,8 @@ fun PlaylistsScreen(
         viewModel.clearMessage()
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = viewModel::refreshPlaylists, modifier = modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier
@@ -102,6 +109,7 @@ fun PlaylistsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
                         .padding(32.dp),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -172,6 +180,7 @@ fun PlaylistsScreen(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 12.dp),
         )
+        }
     }
 
     if (showCreateDialog) {

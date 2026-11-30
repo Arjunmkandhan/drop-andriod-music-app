@@ -159,5 +159,20 @@ The app uses a **dark-first VLC-inspired** Material 3 theme:
 - Theme entry point: `ui/theme/MusicPlayerTheme` (see `ui/theme/Theme.kt`)
 - Color palette: dark background, accent orange/amber for playback controls
 - All screens are Compose-only — no XML layouts
-- Navigation: 3-tab `NavigationBar` (Songs | Playlists | YouTube) + persistent MiniPlayer above it
+- Navigation target: 6-tab `NavigationBar` (Songs | Videos | Browse | Playlists | YouTube | More); T-14 is implemented on the feature branch but awaits local build verification. MiniPlayer remains above it
 - Component library lives in `ui/components/` — reuse before creating new composables
+
+
+---
+
+## 9. Shared-Project Agent Coordination (Required)
+
+This repository is worked on by multiple independent AI agents. Keep handoffs concise and actionable:
+- Read the startup docs and current `TASKS.md` ticket before exploring unrelated source.
+- Work only on the ticket claimed in `SHARED.md`; respect file locks and frozen contracts.
+- Use a dedicated feature/fix branch. Make one small, coherent Conventional Commit per completed phase or ticket; do not bundle unrelated work.
+- Keep each intermediate commit runnable/buildable where practical. Never mark a ticket DONE without the stated verification; record unavailable build/device checks honestly.
+- After each ticket, update `TASKS.md`, release/update the lock in `SHARED.md`, and append a short entry to `LOGS.md` with changed paths, behavior, validation, and the exact next ticket.
+- Save durable decisions in the relevant Markdown file, not only in chat. Prefer a short source-of-truth note over duplicated long explanations.
+- Do not guess at app identity, legal/company details, behavior, or test results. Verify from repository evidence or leave the detail unspecified.
+- Before starting a later ticket, reread only the latest log entry, task row, relevant lock/contract, and the files named by the handoff.

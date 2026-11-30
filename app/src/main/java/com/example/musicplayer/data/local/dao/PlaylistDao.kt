@@ -49,6 +49,9 @@ interface PlaylistDao {
     @Query("DELETE FROM playlist_tracks WHERE playlist_id = :playlistId AND media_id = :mediaId")
     suspend fun removeTrack(playlistId: Long, mediaId: Long)
 
+    @Query("SELECT media_id FROM playlist_tracks WHERE playlist_id = :playlistId ORDER BY position ASC")
+    suspend fun getTrackIds(playlistId: Long): List<Long>
+
     @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM playlist_tracks WHERE playlist_id = :playlistId")
     suspend fun nextTrackPosition(playlistId: Long): Int
 
@@ -70,9 +73,12 @@ interface PlaylistDao {
 
     /** Persists the displayed order atomically after a drag-and-drop operation. */
     @Transaction
-    suspend fun reorderTracks(playlistId: Long, orderedMediaIds: List<Long>) {
+    suspend fun reorderTracks(playlistId: Long, orderedMediaIds: List<Long>): Boolean {
+        val currentIds = getTrackIds(playlistId)
+        if (!isValidPlaylistOrder(currentIds, orderedMediaIds)) return false
         orderedMediaIds.forEachIndexed { index, mediaId ->
             updateTrackPosition(playlistId, mediaId, index)
         }
+        return true
     }
 }

@@ -146,3 +146,82 @@ com.example.musicplayer/
 | **Phase 3: YouTube & Muxer** | `data/youtube/`, `download/` | `OkHttpDownloader`, `YouTubeRepository`, `NativeMediaMuxer`, `MediaDownloadWorker` | Searches YouTube without API keys, extracts 4K/1080p/M4A streams, downloads with progress, muxes 4K MP4 cleanly. |
 | **Phase 4: Local & Playlist UI** | `ui/songs/`, `ui/playlists/`, `ui/components/` | `SongsScreen` (All + Folders), `PlaylistsScreen`, `PlaylistDetailScreen` (drag-reorder), `MiniPlayerBar`, `FullPlayerSheet` | Users can browse folders, create playlists, drag-reorder songs, and control playback from mini/full player. |
 | **Phase 5: YouTube & App Wiring** | `ui/youtube/`, `ui/navigation/`, `MainActivity.kt` | `YouTubeScreen` (Browse + Downloads), `FormatSelectionSheet`, `AppNavGraph` | End-to-end flow: search YouTube -> watch ad-free -> download 4K/M4A -> play offline or add to playlist. |
+
+---
+
+## Planned Feature Architecture — Library Navigation Refresh (2026-11-30)
+
+This section describes the approved target, not code that already exists. Track implementation state in `TASKS.md`.
+
+| Destination | Responsibility | Existing source / boundary |
+|---|---|---|
+| Songs | Audio-only library, search, sort, sync, playback | `MediaLibraryRepository.mediaItems`; filter `MediaType.AUDIO` |
+| Videos | Video-only library, search, multi-key/direction sort, sync, video playback | Same media Flow; filter `MediaType.VIDEO` |
+| Browse | Existing folder list and folder drill-down moved out of Songs | Existing `folderPath` metadata and scanner output |
+| Playlists | Existing playlist management and detail routes | Existing `PlaylistViewModel` / Room DAO; preserve contracts |
+| YouTube | Existing feed, playback, downloads | Existing YouTube ViewModel/repository and WorkManager |
+| More | Entry point for Settings and About | Navigation-only hub |
+| Settings | User preferences with actual behavior | Add a small preferences boundary only for settings implemented in this feature |
+| About | App identity and verified metadata | Android package metadata + existing launcher artwork |
+
+### Refresh ownership
+Refresh belongs to the screen's state owner, not a global UI callback. Local media screens call the existing `MediaLibraryRepository.refreshLibrary()` through their ViewModel and share a duplicate-scan guard. YouTube screens reload through `YouTubeViewModel` actions and WorkManager observation. Room-backed playlists remain flow-driven. Static Settings/About screens do not pretend to refresh.
+
+### Navigation invariants
+- Keep playlist detail as a nested route and keep it selected under Playlists.
+- Keep MiniPlayerBar and FullPlayerSheet outside individual destination content so they survive tab changes.
+- Tab switching uses save/restore state and does not reset a screen's search or scroll state unexpectedly.
+- More is a navigation hub; Settings and About are child destinations reachable from it and have a clear back path.
+- Avoid changing data contracts, playback queue semantics, download payloads, or Room schema for navigation-only work.
+
+
+### T-15 implementation status (feature branch)
+Folder browsing is now rendered by `ui/browse/BrowseScreen.kt`. It reuses `SongsViewModel` and the existing shared library state rather than introducing a second repository or scanner. The reusable folder list, track list, and playlist dialog remain in `ui/songs/SongsScreen.kt` and are exposed for Browse to reuse. Songs no longer renders the Folders segmented control. This source change is committed on `feat/library-navigation-refresh-settings`; build verification remains pending.
+
+
+### T-16 implementation status (feature branch)
+The Videos destination uses `ui/videos/VideosViewModel.kt` and `VideosScreen.kt`. It filters the existing `MediaLibraryRepository.mediaItems` Flow to `MediaType.VIDEO`, searches by title, and sorts by Recent, Size, Title, or Duration in either direction. Sync delegates to the existing `refreshLibrary()` operation. Video playback, queue actions, and playlist insertion reuse `PlayerController` and `PlaylistDao`; no Room schema, scanner, or repository changes were needed. MainActivity owns the ViewModel and AppNavGraph renders it at Videos. Build verification remains pending.
+
+
+## App preferences (T-17)
+
+- `AppSettingsRepository` persists simple app preferences in app-private SharedPreferences; no new dependency or Room schema migration is required.
+- Appearance supports System default, Dark, and Light using the existing semantic Material 3 palettes.
+- Playback defaults (shuffle and repeat) are applied when a new queue starts; changing a default does not interrupt the active queue.
+- Library startup scanning can be enabled or disabled; manual library sync remains available from library screens.
+
+
+## Pull-to-refresh ownership (T-18)
+
+- Songs and Browse call `SongsViewModel.refreshLibrary()`; Videos calls `VideosViewModel.refreshLibrary()`. All three use `MediaLibraryRepository.refreshLibrary()` and the existing scanner/Room diff reconciliation.
+- `MediaLibraryRepository` uses a non-blocking `Mutex.tryLock()` guard. A refresh request received while a scan is already running returns an `alreadyRunning` result rather than queuing a duplicate full-storage scan.
+- Playlists overview and detail re-read the relevant Room Flow once on demand; their existing observed Flows remain responsible for live UI updates.
+- YouTube Browse repeats the current search or reloads trending through `YouTubeRepository`. Downloads queries WorkManager's tagged work snapshot while the screen continues observing the WorkManager Flow.
+- Settings and About are static screens and intentionally have no pull-to-refresh gesture.
+
+
+## Roadmap closeout — 2026-11-30
+T-13 and T-14 through T-19 are complete in the user's confirmed working build. The Songs ViewModel now exposes an audio-only Songs projection while preserving the full media stream for Browse. Focused tests cover mixed audio/video input and video-only libraries. No further feature ticket is currently specified; the next change should begin with an agreed scope and acceptance criteria.
+
+
+
+## v2.0 library scan strategy — 2026-11-30
+
+The local library exposes two scan scopes:
+- QUICK: bounded traversal of common media directories, used by pull-to-refresh. It never deletes Room rows because files outside those directories were not inspected.
+- FULL: recursive traversal of all accessible shared storage, used by the explicit Full Scan action. It reconciles only currently accessible media types and only removes safely confirmed missing paths.
+
+The scanner produces a lazy sequence rather than materializing every discovered file. Room updates are upserted in batches of 100; stale path deletion is chunked in batches of 500. Full scan remains the only way to discover media in arbitrary custom folders or unlisted hidden directories. When Scan on Startup is enabled, the first successful startup scan is full and later automatic startups are quick; explicit Full Scan remains recursive.
+
+## v2.0 reliability boundaries — 2026-11-30
+
+- Download output is staged in a hidden same-directory .part file and renamed to its final media name only after successful transfer or mux. Work cancellation is propagated; transient network errors use bounded WorkManager retries.
+- Room schema export is enabled and schema output is configured at app/schemas. The compiler-generated v1 schema baseline is committed at app/schemas/com.example.musicplayer.data.local.AppDatabase/1.json.
+- Backup is allowlisted to drop_app_settings.xml; library paths, playlists, and transient signed retry URLs are excluded.
+- PlayerController releases pending MediaController futures and reconstructs the active queue from metadata preserved in the MediaSession timeline.
+- Playlist DAO rejects reorder inputs that are not complete, unique permutations of the playlist's current track IDs.
+
+
+## Startup scan completion state — 2026-11-30
+
+LibraryScanStateRepository stores whether a full scan has completed in a separate app-private SharedPreferences file. Startup uses FULL until that flag is successfully recorded, then QUICK on later launches. The state file is excluded from backup so a restored installation performs its own initial full scan. Explicit Full Scan is never downgraded.

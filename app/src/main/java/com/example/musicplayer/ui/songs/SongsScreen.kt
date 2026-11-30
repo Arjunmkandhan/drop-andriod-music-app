@@ -1,5 +1,9 @@
 package com.example.musicplayer.ui.songs
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -72,9 +76,10 @@ import com.example.musicplayer.ui.components.formatDurationMs
 import java.io.File
 
 /**
- * Local Media Library screen supporting VLC-style full-storage browsing (`All Tracks` and
- * `Folders` drill-down), live search, multi-criteria sorting, and context playback/playlist menus.
+ * Audio library screen with live search, multi-criteria sorting, and track actions.
+ * Folder discovery and drill-down live in the dedicated Browse destination.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongsScreen(
     viewModel: SongsViewModel,
@@ -94,12 +99,13 @@ fun SongsScreen(
         viewModel.clearStatusMessage()
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    PullToRefreshBox(isRefreshing = state.isScanning, onRefresh = viewModel::quickScanLibrary, modifier = modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             LibraryHeader(
                 trackCount = state.songs.size,
                 isScanning = state.isScanning,
-                onRefresh = { viewModel.refreshLibrary() },
+                onRefresh = { viewModel.fullScanLibrary() },
             )
 
             if (state.isScanning) {
@@ -136,25 +142,6 @@ fun SongsScreen(
                     .padding(horizontal = 16.dp, vertical = 6.dp),
             )
 
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                SongsTab.entries.forEachIndexed { index, tab ->
-                    SegmentedButton(
-                        selected = state.activeTab == tab,
-                        onClick = { viewModel.onTabChange(tab) },
-                        shape = SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            count = SongsTab.entries.size,
-                        ),
-                    ) {
-                        Text(tab.label, fontWeight = FontWeight.Medium)
-                    }
-                }
-            }
-
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -172,65 +159,16 @@ fun SongsScreen(
                 }
             }
 
-            when (state.activeTab) {
-                SongsTab.ALL_SONGS -> {
-                    TracksList(
-                        tracks = state.songs,
-                        currentTrackId = currentPlaying?.id,
-                        isPlaying = isPlaying,
-                        onPlay = { track -> viewModel.playSong(track, state.songs) },
-                        onPlayNext = viewModel::playNext,
-                        onAddToQueue = viewModel::addToQueue,
-                        onAddToPlaylist = { track -> trackForPlaylistDialog = track },
-                        onScanRequested = viewModel::refreshLibrary,
-                    )
-                }
-
-                SongsTab.FOLDERS -> {
-                    val selectedFolder = state.selectedFolderPath
-                    if (selectedFolder == null) {
-                        FoldersList(
-                            folders = state.folders,
-                            onFolderClick = viewModel::selectFolder,
-                            onScanRequested = viewModel::refreshLibrary,
-                        )
-                    } else {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { viewModel.clearSelectedFolder() }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "Back to folders",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
-                                Text(
-                                    text = File(selectedFolder).name.ifBlank { selectedFolder },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            TracksList(
-                                tracks = state.folderSongs,
-                                currentTrackId = currentPlaying?.id,
-                                isPlaying = isPlaying,
-                                onPlay = { track -> viewModel.playSong(track, state.folderSongs) },
-                                onPlayNext = viewModel::playNext,
-                                onAddToQueue = viewModel::addToQueue,
-                                onAddToPlaylist = { track -> trackForPlaylistDialog = track },
-                                onScanRequested = viewModel::refreshLibrary,
-                            )
-                        }
-                    }
-                }
-            }
+            LibraryTracksList(
+                tracks = state.songs,
+                currentTrackId = currentPlaying?.id,
+                isPlaying = isPlaying,
+                onPlay = { track -> viewModel.playSong(track, state.songs) },
+                onPlayNext = viewModel::playNext,
+                onAddToQueue = viewModel::addToQueue,
+                onAddToPlaylist = { track -> trackForPlaylistDialog = track },
+                onScanRequested = viewModel::fullScanLibrary,
+            )
         }
 
         SnackbarHost(
@@ -239,6 +177,7 @@ fun SongsScreen(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 12.dp),
         )
+        }
     }
 
     trackForPlaylistDialog?.let { selectedTrack ->
@@ -272,7 +211,7 @@ private fun LibraryHeader(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = "Library",
+                text = "Songs",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
             )
@@ -292,7 +231,7 @@ private fun LibraryHeader(
         IconButton(onClick = onRefresh, enabled = !isScanning) {
             Icon(
                 imageVector = Icons.Rounded.Refresh,
-                contentDescription = "Scan Storage",
+                contentDescription = "Full storage scan",
                 tint = MaterialTheme.colorScheme.primary,
             )
         }
@@ -300,7 +239,7 @@ private fun LibraryHeader(
 }
 
 @Composable
-private fun TracksList(
+fun LibraryTracksList(
     tracks: List<MediaItemModel>,
     currentTrackId: Long?,
     isPlaying: Boolean,
@@ -478,7 +417,7 @@ private fun SongRow(
 }
 
 @Composable
-private fun FoldersList(
+fun LibraryFoldersList(
     folders: List<FolderSummary>,
     onFolderClick: (String) -> Unit,
     onScanRequested: () -> Unit,
@@ -555,6 +494,7 @@ private fun EmptyLibraryPlaceholder(onScanRequested: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(32.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -573,19 +513,19 @@ private fun EmptyLibraryPlaceholder(onScanRequested: () -> Unit) {
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Tap Scan Storage to discover audio and downloaded videos across your device.",
+            text = "Run a full scan to discover media in every accessible folder on your device.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(16.dp))
         Button(onClick = onScanRequested, shape = RoundedCornerShape(14.dp)) {
-            Text("Scan Storage")
+            Text("Full Scan")
         }
     }
 }
 
 @Composable
-private fun AddToPlaylistDialog(
+fun AddToPlaylistDialog(
     trackTitle: String,
     playlists: List<PlaylistModel>,
     onSelectPlaylist: (PlaylistModel) -> Unit,

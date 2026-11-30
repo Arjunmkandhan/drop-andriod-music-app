@@ -33,7 +33,14 @@
 | `ui/youtube/` & `ui/components/` | Antigravity (Gemini) | `DONE` | `ui/youtube/DownloadsTab.kt`, `YouTubeViewModel.kt`, `YouTubeScreen.kt` | 2026-11-30 |
 | `ui/navigation/` & `MainActivity.kt` | Antigravity (Gemini) | `DONE` | `ui/navigation/**`, `MainActivity.kt`, `MusicPlayerApplication.kt` (T-10) | 2026-11-30 |
 | `player/PlayerController.kt` (Queue/Pos helpers) | Antigravity (Gemini) | `DONE` | `player/PlayerController.kt` | 2026-11-30 |
-| `ui/theme/`, `ui/components/`, `ui/songs/`, `ui/playlists/`, `ui/youtube/`, `ui/navigation/` (Spotify dark UI refresh) | GPT-6 | `IN_PROGRESS` | Semantic theme tokens, player/navigation and primary screens; waiting on local build verification | 2026-11-30 |
+| Feature roadmap documentation (P-01) | GPT-6 | `DONE` | `TASKS.md`, `CONTEXT.md`, `ARCHITECTURE.md`, `AGENT_PROTOCOL.md`, `SHARED.md`, `LOGS.md` | 2026-11-30 |
+| T-14 Navigation + More hub | GPT-6 | `DONE` | `ui/navigation/AppNavGraph.kt`, `ui/more/MoreScreen.kt` | 2026-11-30 |
+| T-15 Browse folder extraction | GPT-6 | `DONE` | `ui/songs/SongsScreen.kt`, `ui/songs/SongsViewModel.kt`, new `ui/browse/BrowseScreen.kt`, `ui/navigation/AppNavGraph.kt` | 2026-11-30 |
+| T-16 Videos library | GPT-6 | `DONE` | new `ui/videos/VideosViewModel.kt`, new `ui/videos/VideosScreen.kt`, `MainActivity.kt`, `ui/navigation/AppNavGraph.kt` | 2026-11-30 |
+| `ui/settings/`, `ui/about/`, `ui/navigation/`, `MainActivity.kt`, `player/PlayerController.kt` (T-17 Settings/About) | GPT-6 | `DONE` | Settings screens and settings behavior wiring | 2026-11-30 |
+| `ui/songs/`, `ui/videos/`, `ui/browse/`, `ui/playlists/`, `ui/youtube/`, `data/local/`, `download/` (T-18 Pull-to-refresh) | GPT-6 | `DONE` | Native refresh gestures, refresh actions, duplicate-scan guard; user verified build and device behavior | 2026-11-30 |
+| `ui/songs/`, focused unit tests, and regression docs (T-19 acceptance verification) | GPT-6 | `DONE` | Audio-only Songs projection, regression tests; user confirmed build and device acceptance | 2026-11-30 |
+| `ui/theme/`, `ui/components/`, `ui/songs/`, `ui/playlists/`, `ui/youtube/` (Spotify dark UI refresh) | GPT-6 | `RELEASED` | T-13 changes reviewed and included in user-confirmed working build | 2026-11-30 |
 
 ---
 
@@ -102,6 +109,10 @@ data class YouTubeStreamOption(
 
 *(Append new entries at the bottom using format: `[YYYY-MM-DD HH:MM] [AGENT_NAME] [MODULE] - Message`)*
 
+* **[2026-11-30] [GPT-6] [P-01 / FEATURE PLAN]** - Inspected the current app baseline and the shared `agent-skills` repository. Added the six-destination navigation target, screen responsibilities, refresh ownership, acceptance criteria, and T-14..T-19 phase tickets. Documented concise shared-agent rules. No app source code changed; next task is T-14 (six-destination navigation and More hub).
+* **[2026-11-30] [GPT-6] [T-14 / NAVIGATION]** - Added the six requested bottom destinations, a More hub with Settings/About links, and temporary Videos/Browse/Settings/About shells so every new route is navigable while later tickets remain unimplemented. Preserved Songs, Playlists, playlist-detail routing, YouTube, MiniPlayerBar, and FullPlayerSheet wiring. Source review only; build verification is pending. Keep the T-14 lock until a local Gradle build is run.
+* **[2026-11-30] [GPT-6] [T-15 / BROWSE]** - Moved folder browsing out of Songs into a dedicated BrowseScreen, reusing the existing SongsViewModel media Flow, search, sort, refresh, folder selection, track list, playback queue, and add-to-playlist actions. Removed the Folders segmented tab from Songs and wired Browse in AppNavGraph. No scanner, Room, or media model changes. Source review and structural checks passed; Gradle build pending due to the machine-specific wrapper distribution URL.
+
 * **[2026-11-21 22:25] [SETUP] [PROJECT_INIT]** - Configured Gradle (`AGP 9.3.3`, `Kotlin 2.2.10`, `KSP 2.2.10-2.0.2`), added JitPack (`NewPipeExtractor 0.26.5`), `Media3 1.11.1`, `Room 2.8.0`, `WorkManager 2.12.0`, `Coil 3.6.3`, and declared `MANAGE_EXTERNAL_STORAGE` + `PlaybackService` + `SystemForegroundService` in `AndroidManifest.xml`. Ready for parallel Phase 1–3 implementation.
 * **[2026-11-29] [CODEX] [BUILD] [BREAKING CHANGE]** - Downgraded Compose BOM `2026.02.01` to `2025.02.00` and Coil `3.6.3` to `3.0.4` after `compileDebugKotlin` verified those newer artifacts require Kotlin 2.4 metadata while AGP 9.3.3's locked built-in compiler is Kotlin 2.2.10. Added `android.disallowKotlinSourceSets=false` so the locked KSP plugin can register generated Room sources.
 * **[2026-11-29] [CODEX] [T-01]** - Added Room media/playlist entities, type converters, DAOs, atomic playlist reordering, and the singleton `AppDatabase`. Added indexes for scanner paths, folders, and both playlist foreign keys. Verified with `./gradlew compileDebugKotlin` (`BUILD SUCCESSFUL`). Next ticket: T-02 scanner and media-library repository.
@@ -112,3 +123,23 @@ data class YouTubeStreamOption(
 * **[2026-11-30 00:34] [ANTIGRAVITY] [GIT & DOWNLOADS]** - Established clean Conventional Commits timeline (`v0.1.0-stable` baseline tag) and added Git rules to `AGENT_PROTOCOL.md` & `AGENTS.md`. Implemented persistent per-item **Retry** (for failed/cancelled jobs) and **Delete** (cancels active work, cleans retry payload, hides entry persistently across restarts) in `DownloadRepository`, `YouTubeViewModel`, `DownloadsTab`, and `YouTubeScreen`. Verified via `.\gradlew.bat assembleDebug` (`BUILD SUCCESSFUL`). All locks released.
 * **[2026-11-30 01:22] [COPILOT CLI] [T-11]** - Completed resilient multi-format retries: new jobs persist the source video URL and selected stream identity; retries refresh stream URLs and associated adaptive audio, then requeue the exact selected format or report it unavailable. Legacy retry payloads remain supported. Verified with `.\gradlew.bat testDebugUnitTest assembleDebug` (`BUILD SUCCESSFUL`).
 * **[2026-11-30 09:50] [COPILOT CLI] [T-12]** - Applied the supplied logo to launcher icons. Android 8+ uses an adaptive icon with the artwork as its background; earlier versions use the bitmap drawable fallback. Verified with `.\gradlew.bat assembleDebug` (`BUILD SUCCESSFUL`).
+
+* **[2026-11-30] [GPT-6] [T-16 / VIDEOS]** - Implemented a video-only ViewModel projection over the existing media Flow, title search, Recent/Size/Title/Duration sorting in both directions, sync through the existing repository refresh, and playback/queue/playlist actions through the existing player and DAO. Wired the Videos destination and ViewModel in MainActivity. Source review only; build verification pending.
+
+* **[2026-11-30] [GPT-6] [T-14..T-16 / VERIFIED HANDOFF]** - User confirmed the local feature branch builds and runs. Marked T-14 (six-tab navigation), T-15 (Browse folder extraction), and T-16 (Videos library) DONE. Claimed T-17 for Settings/About implementation.
+
+* **[2026-11-30] [GPT-6] [T-17 / SETTINGS + ABOUT]** - User confirmed Settings and About build and work on-device; T-17 validation is complete.
+* **[2026-11-30] [GPT-6] [T-18 / PULL-TO-REFRESH]** - Added Material 3 pull-to-refresh to Songs, Videos, Browse, Playlists overview/detail, and YouTube Browse/Downloads. Existing scanner, playlist Room streams, and WorkManager flows remain the owning data sources. The repository rejects overlapping full-library scans. Static Settings/About screens are intentionally excluded. Build and on-device gesture validation are pending.
+
+* **[2026-11-30] [GPT-6] [T-18 VERIFIED]** - User confirmed the latest pull-to-refresh changes compile and work on-device. T-18 is accepted; T-19 regression/acceptance verification is now active.
+* **[2026-11-30] [GPT-6] [T-19 REGRESSION]** - Source review found the Songs ViewModel was exposing both audio and video media to Songs because it is shared with Browse. T-19 isolates the Songs projection to audio while retaining the complete media list for Browse; focused regression tests are being added. Build and broader device acceptance remain pending.
+
+* **[2026-11-30] [GPT-6] [T-19 VERIFIED]** - User confirmed the regression fix and overall app behavior work correctly with no issues found. T-19 is accepted; all tickets in the current navigation/video/settings/refresh roadmap are complete. No subsequent feature ticket is defined in TASKS.md.
+
+
+
+* **[2026-11-30] [GPT-6] [V2.0 DECISIONS]** - User confirmed personal-use sideload distribution, explicitly deferred REL-001, and approved two scan modes: pull-to-refresh = Quick Scan; explicit refresh = Full Scan. Full scan remains available for arbitrary and .nomedia folders; quick scan is restricted to common media locations and does not delete records outside its scope. Google Play policy work is out of scope.
+* **[2026-11-30] [GPT-6] [V2.0 IMPLEMENTATION]** - Created release/v2.0-stabilization based on the audit branch. Implemented scan modes, lazy discovery and batched Room writes/deletes, permission-aware and safe stale-row reconciliation, temp-file/rename download publication, cancellation propagation and bounded transient retries, explicit backup allowlist, Room schema export configuration, player-controller lifecycle/queue restoration, playlist reorder validation, regression tests, CI, and app version 2.0.0. CI and user device validation remain pending.
+
+* **[2026-11-30] [GPT-6] [V2.0 SCAN STARTUP]** - Startup scan now performs a full scan only until the first successful full scan completes; later automatic startups use Quick Scan. The completion flag is stored in a separate preferences file excluded from backup. Explicit Full Scan remains full.
+* **[2026-11-30] [GPT-6] [V2.0 ROOM BASELINE]** - Generated Room v1 schema snapshot was obtained from the successful KSP build and committed under app/schemas/com.example.musicplayer.data.local.AppDatabase/1.json. The first baseline no longer blocks the release.

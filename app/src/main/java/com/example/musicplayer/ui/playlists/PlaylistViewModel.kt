@@ -11,6 +11,7 @@ import com.example.musicplayer.data.local.entity.PlaylistModel
 import com.example.musicplayer.data.local.entity.toModel
 import com.example.musicplayer.player.PlayerController
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +36,9 @@ class PlaylistViewModel(
             initialValue = emptyList(),
         )
 
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
@@ -48,6 +52,37 @@ class PlaylistViewModel(
 
     fun clearMessage() {
         _message.value = null
+    }
+
+    /** Re-reads the Room playlist projection; the observed Flow remains the live source of truth. */
+    fun refreshPlaylists() {
+        if (_isRefreshing.value) return
+        viewModelScope.launch {
+            _isRefreshing.value = true
+            try {
+                playlistDao.observePlaylists().first()
+            } catch (error: Exception) {
+                _message.value = error.message ?: "Could not refresh playlists"
+            } finally {
+                _isRefreshing.value = false
+            }
+        }
+    }
+
+    /** Re-reads a playlist and its tracks without changing their saved order. */
+    fun refreshPlaylist(playlistId: Long) {
+        if (_isRefreshing.value) return
+        viewModelScope.launch {
+            _isRefreshing.value = true
+            try {
+                playlistDao.observeTracks(playlistId).first()
+                playlistDao.getPlaylist(playlistId)
+            } catch (error: Exception) {
+                _message.value = error.message ?: "Could not refresh playlist"
+            } finally {
+                _isRefreshing.value = false
+            }
+        }
     }
 
     fun createPlaylist(name: String) {
@@ -96,7 +131,11 @@ class PlaylistViewModel(
      */
     fun reorderTracks(playlistId: Long, fromIndex: Int, toIndex: Int, orderedMediaIds: List<Long>) {
         viewModelScope.launch {
-            playlistDao.reorderTracks(playlistId, orderedMediaIds)
+            val saved = playlistDao.reorderTracks(playlistId, orderedMediaIds)
+            if (!saved) {
+                _message.value = "Playlist changed before the new order could be saved. Please try again."
+                return@launch
+            }
             val activeIds = playerController.activeQueue.value.map { it.id }
             if (activeIds.toSet() == orderedMediaIds.toSet() &&
                 fromIndex in activeIds.indices &&

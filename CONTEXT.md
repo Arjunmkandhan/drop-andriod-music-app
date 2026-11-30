@@ -38,6 +38,35 @@
 ---
 
 ## 3. UI & Navigation Layout
+
+### Current feature-branch navigation
+The feature branch `feat/library-navigation-refresh-settings` contains Songs, Videos, Browse, Playlists, YouTube, and More. Songs and Browse have been separated; Videos now has a dedicated video-only library. Settings and About remain placeholders pending T-17. The persistent Mini-Player sits above the bottom navigation.
+
+### Target navigation (implementation sequence tracked in TASKS.md)
+* **Bottom destinations, in this exact order:** Songs, Videos, Browse, Playlists, YouTube, More.
+* **Songs:** Audio items only; retain current search, sort, playback/context actions, and library sync.
+* **Videos:** Video items only; search; sort by Recent, Size, Title, Duration; each sort supports ascending and descending; library sync.
+* **Browse:** Move the existing Songs > Folders experience here. Preserve folder grouping, folder drill-down, and playback actions.
+* **Playlists:** Preserve current playlist list, detail, editing, and drag-reorder behavior.
+* **YouTube:** Preserve current Browse/Downloads experience and downloader behavior.
+* **More:** A hub linking to Settings and About.
+* **Settings:** Basic music-app preferences. Persist only settings that have an implemented effect; do not expose nonfunctional controls.
+* **About:** Existing launcher logo, verified app name/package/version, and “Built by Arjunmkandhan”. Do not invent publisher, legal, website, or support details.
+* **Persistent overlay:** Keep Mini-Player above the bottom NavigationBar and preserve FullPlayerSheet behavior.
+
+### Refresh interaction contract
+* Add native pull-to-refresh to scrollable content screens where a meaningful reload exists.
+* Songs, Videos, and Browse trigger the existing library scan/reconciliation operation; guard against duplicate concurrent scans.
+* Playlists reload from the observed Room Flow (normally already live); refresh may re-read/re-emit only if an explicit repository operation is required.
+* YouTube Browse reloads its feed/search state; Downloads re-reads WorkManager state if required.
+* Settings and About are static/preferences surfaces and must not display a fake refresh affordance.
+* Show refresh progress and retain existing content while refreshing; surface permission/network failures through existing UI feedback patterns.
+
+### Implementation constraints
+* Keep the current `MediaItemModel`, Room schema, `MediaLibraryRepository.refreshLibrary()`, `PlayerController`, playlist, and YouTube contracts unless source inspection proves a change necessary.
+* Reuse the existing media repository Flow and scanner. Do not introduce a second media index or duplicate filesystem scan implementation.
+* Implement in the ticket order in `TASKS.md`; each ticket must end in a coherent, buildable state and its own Conventional Commit.
+
 * **Theme:** Dark-first Spotify-inspired media UI built with Jetpack Compose and Material 3 (`Theme.MusicPlayer`). Dark palette: green `#1DB954`, bright green `#1ED760`, black `#000000`, base `#121212`, elevated `#181818`, hover `#282828`, white primary text, `#B3B3B3` secondary text, `#535353` structural gray. Green is reserved for primary playback actions and active states. A complete light palette is also defined.
 * **Bottom Navigation Bar (3 Primary Tabs):**
     1. `Songs` — All device audio + folder filter + search/sort.
@@ -60,3 +89,51 @@
     * `io.coil-kt.coil3` (`coil-compose`, `coil-network-okhttp`): `3.6.3`
     * `androidx.navigation:navigation-compose`: `2.9.0`
 * **ProGuard / Keep Rules:** Located at `app/src/main/keepRules/rules.keep` (must preserve `org.mozilla.javascript.**` for NewPipeExtractor).
+
+### T-16 implementation note
+Videos filters the shared Room-backed media Flow strictly on `MediaType.VIDEO`, searches title only, and sorts by Recent, Size, Title, or Duration in ascending or descending order. Sync uses the existing media repository scan/reconciliation. Playback, queue, and playlist actions reuse existing contracts. No database or scanner changes were required. Build verification is pending.
+
+
+## Settings and About (T-17)
+
+Settings are stored by `AppSettingsRepository` in app-private SharedPreferences. Implemented preferences are theme mode, default shuffle/repeat for newly started queues, and automatic library scanning on startup. About reads the installed app label, package name, version name, and version code from Android PackageManager and displays the existing `app_logo_art` artwork with the supplied attribution.
+
+
+## Latest feature handoff — T-18
+
+T-17 Settings/About has been confirmed working by the user. T-18 adds native Material 3 pull-to-refresh to Songs, Videos, Browse, Playlists overview/detail, and YouTube Browse/Downloads. Existing sync/scanner behavior is preserved, and the shared media repository rejects overlapping scans. Static Settings/About screens intentionally remain non-refreshable. Source changes are committed; Gradle build and on-device gesture verification are pending. Next ticket is T-19 regression/acceptance verification after the user confirms T-18 builds and works.
+
+
+## Latest roadmap status — 2026-11-30
+The six-destination navigation, Browse separation, dedicated Videos library, Settings/About, pull-to-refresh, and regression/acceptance work (T-14 through T-19) have been confirmed by the user as working. The Spotify-inspired theme refresh (T-13) is also included in the user-confirmed working build. The current roadmap is complete; define the next product priority and a new ticket before beginning further implementation.
+
+
+
+## v2.0 stabilization handoff — 2026-11-30
+
+The user approved a private-use v2.0 stabilization branch and explicitly requested:
+- Leave REL-001 / gradle-wrapper.properties unchanged.
+- No app-store/Google Play compliance work; app is for personal sideload use.
+- Pull-to-refresh = Quick Scan over common media directories.
+- Explicit refresh icon / Full Scan button = full recursive scan of accessible shared storage.
+- Keep full scan for custom and .nomedia locations.
+- User will validate and merge to main personally.
+
+Implementation branch: release/v2.0-stabilization, based on audit/android-council-release-readiness. App version is 2.0.0 / versionCode 2.
+
+Implemented: two scan modes, lazy scanner sequence and batched Room reconciliation; safe permission-aware stale deletion; temp-file download publication/cancellation/retries; mux finalization; explicit backup allowlist; Room schema export configuration; PlayerController pending-future cleanup and queue restoration; playlist reorder validation; focused tests; Android CI workflow.
+
+Remaining gates:
+1. Latest GitHub Actions run must complete successfully. Earlier attempts failed before Gradle execution at Android SDK setup; workflow has since been updated to setup-android v4.
+2. First successful KSP build generates app/schemas/<database-class>/1.json; commit this actual compiler-generated schema before any future schema migration.
+3. User must pull the branch, run local build and test Quick Scan, Full Scan, partial permissions, download cancellation, playback reconnection, and playlists.
+4. Do not merge or tag v2.0.0 until user confirms acceptance.
+
+REL-001 remains intentionally unchanged. Do not change it unless the user later requests it.
+
+
+## v2.0 stabilization update — 2026-11-30
+- Startup scan behavior: first successful full scan only, then quick automatic startup scans. Manual Full Scan remains recursive.
+- Room v1 generated schema snapshot is committed at app/schemas/com.example.musicplayer.data.local.AppDatabase/1.json.
+- REL-001 remains intentionally untouched; Play Store distribution is out of scope.
+- CI complete-gate status is still pending. User local build/device acceptance is also pending; do not merge/tag until both are satisfied.

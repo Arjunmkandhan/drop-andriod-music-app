@@ -1,0 +1,48 @@
+# v2.0 Stabilization — Audit Finding Dispositions
+
+- Branch: release/v2.0-stabilization
+- Base: audit/android-council-release-readiness
+- App version: 2.0.0 (versionCode 2)
+- Distribution: private personal-use sideload only; no app-store publication planned.
+- Merge policy: the user will validate and merge into main personally. No merge or GitHub Release/tag is created here.
+- REL-001: explicitly deferred. gradle/wrapper/gradle-wrapper.properties is intentionally unchanged.
+
+## User-approved decisions
+
+1. Swipe-to-refresh performs QUICK scan over common media directories.
+2. The explicit refresh icon / Full Scan action performs FULL recursive scan of accessible shared storage.
+3. When Scan on Startup is enabled, the first successful startup scan is FULL; subsequent automatic startup scans are QUICK. An explicit Full Scan always remains available.
+4. Quick scan never deletes Room rows because folders outside its limited scope were not inspected.
+5. Full scan reconciles only media types currently accessible and only removes rows when the file is safely confirmed missing. Existing files in skipped/unreadable directories are preserved.
+6. MANAGE_EXTERNAL_STORAGE remains because the app is private-use and the user wants complete filesystem discovery, including .nomedia folders.
+
+## Finding dispositions
+
+| Finding | Disposition | Implementation / remaining validation |
+|---|---|---|
+| REL-001 — local Gradle wrapper path | Deferred by user | Wrapper untouched. CI installs Gradle 9.5.0 directly and invokes gradle, bypassing the local wrapper URL. |
+| DATA-001 — partial download files | Implemented | Hidden same-directory .part staging, non-empty/known-length validation, file sync, rename after completion, cleanup on failure/cancellation, and seven-day orphan cleanup. Mux output is staged too. |
+| OSWEB-001 — Android 15/16 transfer limits | Mitigated; device verification pending | WorkManager retained. Cancellation propagates; transient network errors use bounded retries and exponential backoff. API 35/36 long-transfer testing remains required. |
+| SEC-002 — all-files access / Play policy | Not applicable to intended distribution | Private sideload only. Permission and complete scan behavior retained; no Play declaration work planned. |
+| ARCH-001 — player controller lifecycle | Implemented; device verification pending | Pending MediaController futures are released on owner close. Queue metadata is carried in MediaItem extras and restored from the service timeline after Activity reconnect. |
+| DATA-002 — Room schema discipline | Implemented | Room schema export and KSP output are configured; the compiler-generated v1 snapshot is committed at app/schemas/com.example.musicplayer.data.local.AppDatabase/1.json. No schema version change is made in this release. |
+| SEC-003 — backup scope | Implemented | Only durable non-sensitive settings are backed up. Room library paths, playlists, and transient signed retry payloads are excluded. |
+| PERF-001 — full scan resource cost | Mitigated by scan modes and batching | Quick scan is limited to common locations. Full scan remains on demand. Discovery is lazy; Room writes batch 100 rows and stale deletes batch 500 paths. Full scan remains inherently more expensive. |
+| QA-001 — regression coverage/CI | Partially implemented; CI pending | Added tests for scan scope/reconciliation, download publication/cleanup, and playlist order validation. Android CI covers unit tests, lint, debug and release assembly. A successful run is still required. |
+| DATA-003 — partial permissions remove inaccessible records | Implemented; device verification pending | Full scan only reconciles currently accessible audio/video types. Quick scan never deletes rows. Existing files not enumerated due to skipped/unreadable folders are preserved. |
+| ARCH-002 — playlist reorder invariants | Implemented | DAO validates a complete, unique permutation inside the Room transaction; stale/partial/duplicate requests are rejected. |
+
+## Release gates
+
+- [ ] CI succeeds on the final candidate commit.
+- [ ] Unit tests, lint, debug assembly, and release assembly pass.
+- [ ] First build generates app/schemas/<database-class>/1.json; commit the generated Room baseline.
+- [ ] User builds locally and confirms app launch.
+- [ ] User verifies Quick Scan versus Full Scan, custom folders, and .nomedia locations.
+- [ ] User verifies audio-only/video-only permission scenarios.
+- [ ] User interrupts a download and confirms no partial media appears in the library.
+- [ ] User verifies playback survives Activity recreation and queue state reconnects.
+- [ ] User verifies playlists and reorder behavior.
+- [ ] Only after user acceptance should the branch be merged into main and tagged/released as v2.0.0.
+
+**Status:** Implementation branch in progress. Do not call this a validated stable release until the gates above pass.

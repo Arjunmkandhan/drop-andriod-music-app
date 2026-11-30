@@ -15,7 +15,7 @@ import com.example.musicplayer.data.local.entity.PlaylistTrackCrossRef
 @Database(
     entities = [MediaItemEntity::class, PlaylistEntity::class, PlaylistTrackCrossRef::class],
     version = 1,
-    exportSchema = false,
+    exportSchema = true,
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {

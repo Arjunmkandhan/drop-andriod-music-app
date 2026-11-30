@@ -2,6 +2,7 @@ package com.example.musicplayer.download
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
@@ -10,7 +11,9 @@ import androidx.work.WorkManager
 import com.example.musicplayer.data.youtube.StreamKind
 import com.example.musicplayer.data.youtube.YouTubeStreamOption
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapNotNull
@@ -143,6 +146,10 @@ class DownloadRepository(
     fun observeDownload(workId: UUID): Flow<WorkInfo> =
         workManager.getWorkInfoByIdFlow(workId).mapNotNull { it }
 
+    /** Reads the latest persisted WorkManager snapshot; the UI also observes the live Flow. */
+    suspend fun refreshDownloads(): Int =
+        workManager.getWorkInfosByTagFlow(MediaDownloadWorker.WORK_TAG).first().size
+
     /** Observes all visible queued, active, completed, and failed downloads ordered newest-first. */
     fun observeAllDownloads(): Flow<List<DownloadItemState>> = combine(
         workManager.getWorkInfosByTagFlow(MediaDownloadWorker.WORK_TAG),
@@ -183,6 +190,7 @@ class DownloadRepository(
         val request = OneTimeWorkRequestBuilder<MediaDownloadWorker>()
             .setConstraints(constraints)
             .setInputData(inputData)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .addTag(MediaDownloadWorker.WORK_TAG)
             .addTag("$TAG_TITLE_PREFIX${payload.title.take(100)}")
             .addTag("$TAG_LABEL_PREFIX${payload.label.take(60)}")

@@ -33,6 +33,7 @@ data class YouTubeUiState(
     val searchQuery: String = "",
     val videos: List<YouTubeVideoItem> = emptyList(),
     val isLoadingFeed: Boolean = false,
+    val isRefreshingDownloads: Boolean = false,
     val feedError: String? = null,
     val isLoadingStreams: Boolean = false,
     val activeBundle: YouTubeStreamBundle? = null,
@@ -79,7 +80,32 @@ class YouTubeViewModel(
         _uiState.update { it.copy(statusMessage = null) }
     }
 
+    /** Refreshes the selected YouTube segment through its owning data source. */
+    fun refreshActiveContent() {
+        when (_uiState.value.activeSegment) {
+            YouTubeSegment.BROWSE -> {
+                if (_uiState.value.searchQuery.isBlank()) loadTrending() else submitSearch()
+            }
+            YouTubeSegment.DOWNLOADS -> {
+                if (_uiState.value.isRefreshingDownloads) return
+                viewModelScope.launch {
+                    _uiState.update { it.copy(isRefreshingDownloads = true) }
+                    try {
+                        downloadRepository.refreshDownloads()
+                    } catch (error: Exception) {
+                        _uiState.update {
+                            it.copy(statusMessage = error.message ?: "Could not refresh downloads")
+                        }
+                    } finally {
+                        _uiState.update { it.copy(isRefreshingDownloads = false) }
+                    }
+                }
+            }
+        }
+    }
+
     fun loadTrending() {
+        if (_uiState.value.isLoadingFeed) return
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingFeed = true, feedError = null) }
             youTubeRepository.getTrendingVideos()
@@ -98,6 +124,7 @@ class YouTubeViewModel(
     }
 
     fun submitSearch() {
+        if (_uiState.value.isLoadingFeed) return
         val query = _uiState.value.searchQuery.trim()
         if (query.isEmpty()) {
             loadTrending()

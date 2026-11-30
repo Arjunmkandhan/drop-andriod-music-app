@@ -36,6 +36,7 @@ object NativeMediaMuxer {
             val audioExtractor = MediaExtractor()
             var muxer: MediaMuxer? = null
             var muxerStarted = false
+            var completed = false
 
             try {
                 outputFile.parentFile?.mkdirs()
@@ -73,6 +74,9 @@ object NativeMediaMuxer {
 
                 copyTrackSamples(videoExtractor, muxer, muxedVideoTrack, buffer, bufferInfo)
                 copyTrackSamples(audioExtractor, muxer, muxedAudioTrack, buffer, bufferInfo)
+                muxer.stop()
+                muxerStarted = false
+                completed = true
                 true
             } catch (_: Exception) {
                 runCatching { outputFile.delete() }
@@ -84,6 +88,7 @@ object NativeMediaMuxer {
                 runCatching { muxer?.release() }
                 runCatching { videoExtractor.release() }
                 runCatching { audioExtractor.release() }
+                if (!completed) runCatching { outputFile.delete() }
             }
         }
 
@@ -110,7 +115,18 @@ object NativeMediaMuxer {
             bufferInfo.offset = 0
             bufferInfo.size = sampleSize
             bufferInfo.presentationTimeUs = extractor.sampleTime.coerceAtLeast(0L)
-            bufferInfo.flags = extractor.sampleFlags
+            val sampleFlags = extractor.sampleFlags
+            if (sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED != 0) {
+                throw IllegalStateException("Encrypted samples cannot be remuxed into this output")
+            }
+            var muxerFlags = 0
+            if (sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) {
+                muxerFlags = muxerFlags or MediaCodec.BUFFER_FLAG_KEY_FRAME
+            }
+            if (sampleFlags and MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME != 0) {
+                muxerFlags = muxerFlags or MediaCodec.BUFFER_FLAG_PARTIAL_FRAME
+            }
+            bufferInfo.flags = muxerFlags
 
             muxer.writeSampleData(muxerTrackIndex, buffer, bufferInfo)
             if (!extractor.advance()) break

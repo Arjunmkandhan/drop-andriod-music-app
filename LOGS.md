@@ -130,3 +130,113 @@
 **Next agent should:** Run `.\\gradlew.bat testDebugUnitTest assembleDebug` in the configured Android Studio environment, then perform device QA in dark mode and light-theme previews before merging.
 
 <!-- APPEND NEW ENTRIES ABOVE THIS LINE. Newest entries go at the bottom. -->
+
+
+## [2026-11-30 IST] [GPT-6] — Planned library navigation, videos, settings, and refresh
+**Phase/Task:** P-01 (Feature specification)
+**Files changed:** `TASKS.md`, `CONTEXT.md`, `ARCHITECTURE.md`, `AGENT_PROTOCOL.md`, `SHARED.md`
+**Summary:** Inspected the current navigation, Songs screen/ViewModel, media repository/scanner, playlist and YouTube screen boundaries, plus the Android Compose, UI design, planning, Git, and context-budget skills in the shared skills repository. Defined the target six-tab layout, moved folder browsing responsibility to Browse, specified video search/sort/sync, More > Settings/About, refresh ownership, acceptance criteria, and independently buildable tickets T-14..T-19. Added a concise shared-agent handoff rule so future agents can resume from repository docs without repeating broad discovery.
+**Breaking changes:** None. Planning/documentation only; no application source or dependency changes.
+**Validation:** Reviewed repository tree and relevant source/documentation. No build run because no app code changed.
+**Next agent should:** Start T-14 on branch `feat/library-navigation-refresh-settings`; implement only the six-destination navigation shell and More hub, preserving mini-player and playlist detail navigation. Do not begin T-15 or later until requested.
+
+
+## [2026-11-30 IST] [GPT-6] — Added six-tab navigation and More hub (T-14)
+**Phase/Task:** T-14
+**Files changed:** `app/src/main/java/com/example/musicplayer/ui/navigation/AppNavGraph.kt`, `app/src/main/java/com/example/musicplayer/ui/more/MoreScreen.kt`, `TASKS.md`, `SHARED.md`
+**Summary:** Replaced the three-item bottom navigation with Songs, Videos, Browse, Playlists, YouTube, and More in the requested order. Added a More hub linking to navigable Settings and About placeholder destinations, plus clearly labeled Videos and Browse placeholders for the next tickets. Preserved the existing Songs, Playlists, playlist detail, YouTube, mini-player, and full-player wiring.
+**Breaking changes:** None. No dependencies, database schema, media contracts, playback logic, or download behavior changed.
+**Validation:** Reviewed the changed Compose source and navigation routes. Gradle compilation and device testing were not run; the repository's Gradle wrapper has a machine-specific distribution path. T-14 remains IN_PROGRESS until compilation is verified in the configured Android Studio environment.
+**Next agent should:** Run `.gradlew.bat compileDebugKotlin` in the configured Windows environment; fix any compile issues before releasing the T-14 lock. After verification, continue with T-15 only when explicitly requested.
+
+
+## [2026-11-30 IST] [GPT-6] — Moved folder browsing into Browse (T-15)
+**Phase/Task:** T-15
+**Files changed:** `app/src/main/java/com/example/musicplayer/ui/songs/SongsScreen.kt`, `app/src/main/java/com/example/musicplayer/ui/browse/BrowseScreen.kt`, `app/src/main/java/com/example/musicplayer/ui/navigation/AppNavGraph.kt`, `TASKS.md`, `SHARED.md`
+**Summary:** Removed the Folders segmented tab and folder drill-down from Songs. Added a dedicated Browse screen using the same `SongsViewModel` state and existing media repository Flow; retained folder grouping, search, sort, storage scan action, folder back navigation, track listing, play/play-next/queue, and add-to-playlist actions. Exposed the existing track/folder list and playlist dialog composables for reuse instead of duplicating row behavior. Wired Browse route to the new screen. No Room, scanner, repository, playback, or download code changed.
+**Breaking changes:** None. No dependencies or data contracts changed.
+**Validation:** Source review completed; changed Kotlin files have balanced braces and expected composable declarations/routes. Gradle compilation and device tests were not run because the checked-in Gradle wrapper points to `C:\Users\arjun\Downloads\gradle-9.5.0-bin.zip`, which is specific to the original development machine. T-15 remains IN_PROGRESS until a local build is run.
+**Next agent should:** Run `.gradlew.bat compileDebugKotlin` in the configured Windows environment. If successful, mark T-14 and T-15 DONE and release their locks; then continue with T-16 when requested.
+
+
+## [2026-11-30 IST] [GPT-6] — Added dedicated Videos library (T-16)
+**Phase/Task:** T-16
+**Files changed:** `app/src/main/java/com/example/musicplayer/ui/videos/VideosViewModel.kt`, `app/src/main/java/com/example/musicplayer/ui/videos/VideosScreen.kt`, `app/src/main/java/com/example/musicplayer/MainActivity.kt`, `app/src/main/java/com/example/musicplayer/ui/navigation/AppNavGraph.kt`, `app/src/test/java/com/example/musicplayer/ui/videos/VideosSortTest.kt`, `TASKS.md`, `SHARED.md`, `ARCHITECTURE.md`, `CONTEXT.md`
+**Summary:** Replaced the Videos placeholder with a dedicated library filtering the shared media Flow to video entries only, title search, and Recent/Size/Title/Duration sorting in both directions. Added sync through the existing scanner/repository refresh and playback, play-next, queue, and add-to-playlist actions through existing contracts. No schema, scanner, repository, or dependency changes.
+**Breaking changes:** AppNavGraph and MainActivity now accept/wire VideosViewModel; internal app entry-point only.
+**Validation:** Added focused unit tests for ascending/descending behavior across all four sort keys; tests have not been executed. Source-level review only. Gradle compilation and device playback tests were not run; the wrapper still points to the original machine's local Windows ZIP path. T-16 remains IN_PROGRESS pending build and device verification.
+**Next agent should:** Run `.\\gradlew.bat compileDebugKotlin` in the configured Windows environment. Verify video playback and all four sort keys in both directions, then mark T-16 DONE and proceed to T-17 only when requested.
+
+
+## [2026-11-30 IST] [GPT-6] — Settings and About implementation (T-17)
+**Phase/Task:** T-17
+**Files changed:** `ui/settings/AppSettingsRepository.kt`, `ui/settings/SettingsScreen.kt`, `ui/about/AboutScreen.kt`, `ui/navigation/AppNavGraph.kt`, `MainActivity.kt`, `player/PlayerController.kt`
+**Summary:** Added app-private SharedPreferences settings for System/Dark/Light appearance, default shuffle, default repeat mode, and startup library scanning. Wired the theme preference into the root Compose theme; playback defaults affect newly started queues without interrupting current playback; startup scanning respects its setting after permission is granted. Added About using the existing app artwork and PackageManager-derived app/package/version details, plus the supplied attribution.
+**Breaking changes:** AppNavGraph now receives AppSettingsRepository; PlayerController exposes a setter for new-queue playback defaults. No dependencies, Room schema, or media model changes.
+**Validation:** Source changes committed. Gradle build and device validation are pending the user's local build.
+**Next agent should:** Pull the latest feature branch and run `.\gradlew.bat compileDebugKotlin` followed by unit tests and `assembleDebug`; fix any compile/runtime issues before marking T-17 DONE. Then proceed to T-18 only after user confirmation.
+
+
+## T-18 — Pull-to-refresh
+
+- Added Material 3 pull-to-refresh gestures to Songs, Videos, Browse, Playlists overview/detail, and YouTube Browse/Downloads.
+- Songs/Browse/Videos continue using the existing media scanner and Room reconciliation; `MediaLibraryRepository` now uses a non-blocking mutex guard so a second request cannot queue another full-storage scan.
+- Playlist overview/detail refresh performs a fresh one-shot Room read while the existing Room Flows remain the live source of truth.
+- YouTube Browse repeats the current search or reloads trending; Downloads queries the current WorkManager tagged-work snapshot while retaining its live WorkManager Flow.
+- Empty/error states are vertically scrollable so pull-to-refresh remains available when there are no rows. Existing toolbar sync/retry controls remain intact.
+- Settings and About are intentionally excluded because they are static preference/information screens with no independent refreshable source.
+- User confirmed T-17 works on-device. T-18 source changes are committed; Gradle build and on-device gesture verification remain pending.
+
+
+## T-18 build-error fix — PullToRefreshBox API compatibility
+
+- User reported `No parameter with name 'enabled' found` at `BrowseScreen.kt` while compiling.
+- Checked the project's Compose BOM (`2025.02.00`) and removed the unsupported `enabled` named argument from every `PullToRefreshBox` call in Browse, Songs, Videos, Playlists overview/detail, and YouTube.
+- Kept each refresh callback, `isRefreshing` state, and existing disabled states on the individual sync buttons. Pull-to-refresh now relies on the Material 3 API available through the project's pinned dependencies.
+- Source reviewed for all six call sites; build/device verification remains with the user.
+
+
+## [2026-11-30 IST] [GPT-6] — Began regression and acceptance verification (T-19)
+**Phase/Task:** T-19
+**Files changed:** `ui/songs/SongsViewModel.kt`, `app/src/test/java/com/example/musicplayer/ui/songs/SongsMediaFilterTest.kt`, `TASKS.md`, `SHARED.md`
+**Summary:** Source review found that Songs and Browse share `SongsViewModel`, but the Songs projection was not filtering by `MediaType.AUDIO`. Added an audio-only projection for Songs while keeping folder summaries and folder drill-down backed by the full media list, so Browse can continue showing the complete library. Added focused unit tests for mixed audio/video input and video-only libraries. T-18 was marked accepted after the user confirmed its build and device behavior.
+**Breaking changes:** None. No dependencies, Room schema, repository, or playback contracts changed.
+**Validation:** Source-level review only; unit tests and Gradle build have not yet been run in the user's Android environment. Navigation, refresh, playlists, playback, YouTube downloads, and settings still require the remaining acceptance pass.
+**Next agent should:** Pull the latest branch, run `.\\gradlew.bat testDebugUnitTest compileDebugKotlin assembleDebug`, then verify Songs contains audio only while Browse still shows folder contents including videos. Continue the T-19 device checklist before marking it DONE.
+
+
+## [2026-11-30 IST] [GPT-6] — Completed regression and acceptance verification (T-19)
+**Phase/Task:** T-19
+**Files changed:** Documentation status in `TASKS.md`, `SHARED.md`, and this log
+**Summary:** User confirmed the latest regression changes build and work correctly and reported no issues during acceptance testing. Closed T-19 and marked the Spotify-inspired UI refresh (T-13) complete based on the user's earlier confirmation that it is included in the working build. All tickets in the current feature roadmap are now complete.
+**Breaking changes:** None.
+**Validation:** User-reported successful build and device acceptance. The new audio-filter regression tests were included in the tested branch according to the user's confirmation; no independent build was run by this agent.
+**Next agent should:** Wait for the next product/feature priority. The current `TASKS.md` roadmap does not define a T-20 or a subsequent phase; create and agree on a new scoped ticket before changing app behavior.
+
+
+
+## [2026-11-30 IST] [GPT-6] — v2.0 stabilization implementation
+**Branch:** release/v2.0-stabilization
+**Base:** audit/android-council-release-readiness
+**User decisions:** Personal-use sideload only; REL-001 left untouched; no Play Store compliance work; swipe refresh performs Quick Scan; explicit refresh performs Full Scan; user will merge into main after validation.
+
+**Implemented:**
+- Added QUICK/FULL scan modes. Quick scan checks common media folders and known WhatsApp/Telegram locations; full scan recursively traverses accessible shared storage.
+- Discovery uses a lazy sequence. Metadata writes are batched in groups of 100 and stale deletes in groups of 500.
+- Quick scan never deletes Room rows. Full scan only reconciles currently accessible media types and preserves existing files that were skipped/unreadable.
+- Swipe-to-refresh calls Quick Scan on Songs, Browse and Videos. Toolbar refresh/empty-state Full Scan actions call Full Scan. Startup scanning remains full when enabled.
+- Downloads write to same-directory temporary files, validate completion, sync the file, and rename to the final filename only after success. Cancellation propagates; transient network errors retry up to three times with exponential backoff. Abandoned temp files older than seven days are cleaned.
+- Muxer success now depends on successful MediaMuxer.stop(); failed output is removed.
+- Room schema export/KSP location configured; backup includes only durable app settings; playlist reorder validates full permutations.
+- PlayerController releases pending connection futures and restores queue metadata from the MediaSession timeline.
+- Added regression tests for scan scope/permission reconciliation, download publishing/cleanup, and playlist reorder validation.
+- Added Android CI using Gradle 9.5.0 installed directly (wrapper remains unchanged); set app versionName 2.0.0 and versionCode 2.
+
+**Current validation:** No local Gradle build or physical-device test has been performed by this agent. Initial GitHub Actions attempts failed during Android SDK setup before Gradle/test tasks ran; workflow was updated to setup-android v4 and a new run is pending. The first successful build must generate app/schemas/<database-class>/1.json; that generated file must be committed as the Room baseline.
+
+**Next:** Confirm latest CI run; fix any actual compile/test/lint issues; inspect final diff; open a PR to main for user review without merging. User then pulls/builds/tests on device and merges only after acceptance.
+
+## [2026-11-30 IST] [GPT-6] — v2.0 scan startup and schema baseline
+- Automatic startup scanning performs FULL once until a successful full scan is recorded, then QUICK on subsequent launches. Explicit Full Scan always remains full. The state is stored in a separate SharedPreferences file excluded from backup.
+- The compiler-generated Room v1 schema snapshot was retrieved from the CI artifact and committed at app/schemas/com.example.musicplayer.data.local.AppDatabase/1.json.
+- The first test run found one incorrect expected byte value in the filename-collision test; the assertion was corrected. A fresh CI run is pending. Earlier runs confirmed main/debug/release Kotlin compilation and KSP schema generation, but did not yet pass the complete test/lint/assembly gate.
