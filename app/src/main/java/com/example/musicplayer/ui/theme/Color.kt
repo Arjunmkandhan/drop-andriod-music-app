@@ -3,27 +3,36 @@ package com.example.musicplayer.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * Semantic dark-first VLC-inspired palette (Obsidian surfaces + Electric Amber accent).
- * Avoids heavy blur/alpha layers so mid-range devices stay at 60fps.
+ * Spotify-inspired semantic palette for Drop.
+ *
+ * Green is intentionally reserved for primary playback actions and active states.
+ * Surface levels mirror the requested dark hierarchy so album artwork remains the
+ * most colorful element on browsing screens.
  */
-val ObsidianBg = Color(0xFF0B0C10)
-val ObsidianSurface = Color(0xFF14161D)
-val ObsidianSurfaceElevated = Color(0xFF1D202A)
-val ObsidianSurfaceVariant = Color(0xFF262A36)
 
-val AmberPrimary = Color(0xFFFF6D00)
-val AmberLight = Color(0xFFFF9E40)
-val AmberContainer = Color(0xFF4A2100)
+// Brand accents
+val SpotifyGreen = Color(0xFF1DB954)
+val SpotifyGreenBright = Color(0xFF1ED760)
+val SpotifyGreenContainer = Color(0xFF123D27)
 
-val CyanSecondary = Color(0xFF26C6DA)
-val CyanContainer = Color(0xFF003840)
+// Dark surfaces
+val SpotifyBlack = Color(0xFF000000)
+val SpotifyBackground = Color(0xFF121212)
+val SpotifySurface = Color(0xFF181818)
+val SpotifySurfaceElevated = Color(0xFF282828)
+val SpotifyOutline = Color(0xFF535353)
 
-val TextPrimaryDark = Color(0xFFF4F5F7)
-val TextSecondaryDark = Color(0xFF9EA4B3)
-val OutlineDark = Color(0xFF323746)
+// Dark typography
+val SpotifyTextPrimary = Color(0xFFFFFFFF)
+val SpotifyTextSecondary = Color(0xFFB3B3B3)
 
-val LightBg = Color(0xFFF7F7FA)
-val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceVariant = Color(0xFFECEEF4)
-val TextPrimaryLight = Color(0xFF14161D)
-val TextSecondaryLight = Color(0xFF5A6070)
+// Light theme stays a complete first-class theme, while retaining the brand accent.
+val SpotifyLightBackground = Color(0xFFF7F7F7)
+val SpotifyLightSurface = Color(0xFFFFFFFF)
+val SpotifyLightSurfaceVariant = Color(0xFFECECEC)
+val SpotifyLightTextPrimary = Color(0xFF191919)
+val SpotifyLightTextSecondary = Color(0xFF5E5E5E)
+val SpotifyLightOutline = Color(0xFFD0D0D0)
+
+// Status colors are semantic and do not compete with the brand accent.
+val SpotifyError = Color(0xFFCF6679)
