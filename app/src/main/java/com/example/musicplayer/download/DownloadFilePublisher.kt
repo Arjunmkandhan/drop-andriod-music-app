@@ -3,8 +3,8 @@ package com.example.musicplayer.download
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
-import java.util.concurrent.TimeUnit
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 /**
  * Publishes completed downloads by renaming a same-directory temporary file.
@@ -44,11 +44,13 @@ internal object DownloadFilePublisher {
         sanitizePathComponent(raw).take(MAX_FILENAME_LENGTH).ifBlank { sanitizePathComponent(fallback).ifBlank { "download" } }
 
     private fun sanitizePathComponent(raw: String): String {
-        val cleaned = raw
-            .replace(Regex("[\\\\/:*?\\"<>|\\u0000-\\u001F]"), "_")
-            .trim()
-            .trimEnd('.', ' ')
-            .replace(Regex("\\s+"), " ")
+        val cleaned = buildString {
+            raw.forEach { character ->
+                val invalid = character in INVALID_FILENAME_CHARACTERS ||
+                    character.code < 32 || character.code == 127
+                append(if (invalid) '_' else character)
+            }
+        }.trim().trimEnd('.', ' ').replace(Regex("\\s+"), " ")
         return if (cleaned == "." || cleaned == "..") "_" else cleaned
     }
 
@@ -140,6 +142,6 @@ internal object DownloadFilePublisher {
             .digest(value.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
 
-    private val INVALID_FILENAME_CHARACTERS = setOf('\\\\', '/', ':', '*', '?', '"' , '<', '>', '|')
+    private val INVALID_FILENAME_CHARACTERS = setOf('\\', '/', ':', '*', '?', '"', '<', '>', '|')
     private const val MAX_FILENAME_LENGTH = 80
 }
