@@ -162,7 +162,7 @@ abstract class AppDatabase : RoomDatabase() {
                         `last_error_message` TEXT,
                         `next_retry_at` INTEGER,
                         `selected_video_id` TEXT,
-                        `selected_video_url` TEXT,
+                        `selected_video_canonical_url` TEXT,
                         `format_preference` TEXT,
                         `output_media_id` INTEGER,
                         `output_path` TEXT,
