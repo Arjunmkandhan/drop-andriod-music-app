@@ -41,7 +41,7 @@ internal object DownloadFilePublisher {
 
     /** Converts a user/provider title into a portable single filename component. */
     fun sanitizeFileName(raw: String, fallback: String = "download"): String =
-        sanitizePathComponent(raw).take(MAX_FILENAME_LENGTH).ifBlank { sanitizePathComponent(fallback).ifBlank { "download" } }
+        sanitizePathComponent(raw).take(MAX_FILENAME_LENGTH).ifBlank { sanitizePathComponent(fallback).take(MAX_FILENAME_LENGTH).ifBlank { "download" } }
 
     private fun sanitizePathComponent(raw: String): String {
         val cleaned = buildString {
@@ -51,7 +51,8 @@ internal object DownloadFilePublisher {
                 append(if (invalid) '_' else character)
             }
         }.trim().trimEnd('.', ' ').replace(Regex("\\s+"), " ")
-        return if (cleaned == "." || cleaned == "..") "_" else cleaned
+        val safe = if (cleaned == "." || cleaned == "..") "_" else cleaned
+        return if (safe.uppercase(Locale.ROOT) in RESERVED_NAMES) "_$safe" else safe
     }
 
     fun createTemporaryFile(directory: File, workId: String): File {
@@ -140,8 +141,9 @@ internal object DownloadFilePublisher {
     private fun sha256(value: String): String =
         MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
 
+    private val RESERVED_NAMES = setOf("CON", "PRN", "AUX", "NUL") + (1..9).flatMap { listOf("COM$it", "LPT$it") }
     private val INVALID_FILENAME_CHARACTERS = setOf('\\', '/', ':', '*', '?', '"', '<', '>', '|')
     private const val MAX_FILENAME_LENGTH = 80
 }
