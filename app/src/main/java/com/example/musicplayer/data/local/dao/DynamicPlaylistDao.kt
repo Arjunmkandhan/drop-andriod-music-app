@@ -1,0 +1,116 @@
+package com.example.musicplayer.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import com.example.musicplayer.data.local.entity.DynamicPlaylistEntity
+import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity
+import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryState
+import com.example.musicplayer.data.source.SourceProvider
+import kotlinx.coroutines.flow.Flow
+
+/** Persistence operations for remote playlist metadata and per-occurrence manifest rows. */
+@Dao
+interface DynamicPlaylistDao {
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertPlaylist(playlist: DynamicPlaylistEntity): Long
+
+    @Update
+    suspend fun updatePlaylist(playlist: DynamicPlaylistEntity)
+
+    @Query("SELECT * FROM dynamic_playlists WHERE playlist_id = :playlistId LIMIT 1")
+    suspend fun getPlaylist(playlistId: Long): DynamicPlaylistEntity?
+
+    @Query(
+        "SELECT * FROM dynamic_playlists " +
+            "WHERE provider = :provider AND remote_playlist_id = :remotePlaylistId LIMIT 1",
+    )
+    suspend fun findBySource(
+        provider: SourceProvider,
+        remotePlaylistId: String,
+    ): DynamicPlaylistEntity?
+
+    @Query("SELECT * FROM dynamic_playlists ORDER BY created_at DESC, playlist_id DESC")
+    fun observePlaylists(): Flow<List<DynamicPlaylistEntity>>
+
+    @Query("DELETE FROM dynamic_playlists WHERE playlist_id = :playlistId")
+    suspend fun deletePlaylist(playlistId: Long)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertEntry(entry: DynamicPlaylistEntryEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertEntries(entries: List<DynamicPlaylistEntryEntity>)
+
+    @Update
+    suspend fun updateEntry(entry: DynamicPlaylistEntryEntity)
+
+    @Query(
+        "SELECT * FROM dynamic_playlist_entries " +
+            "WHERE playlist_id = :playlistId AND state = 'ACTIVE' " +
+            "ORDER BY source_position ASC, entry_id ASC",
+    )
+    suspend fun getActiveEntries(playlistId: Long): List<DynamicPlaylistEntryEntity>
+
+    @Query(
+        "SELECT * FROM dynamic_playlist_entries " +
+            "WHERE playlist_id = :playlistId AND state = 'ACTIVE' " +
+            "ORDER BY source_position ASC, entry_id ASC",
+    )
+    fun observeActiveEntries(playlistId: Long): Flow<List<DynamicPlaylistEntryEntity>>
+
+    @Query(
+        "SELECT * FROM dynamic_playlist_entries " +
+            "WHERE playlist_id = :playlistId ORDER BY source_position ASC, entry_id ASC",
+    )
+    suspend fun getEntriesIncludingArchived(playlistId: Long): List<DynamicPlaylistEntryEntity>
+
+    @Query(
+        "SELECT entry_id FROM dynamic_playlist_entries " +
+            "WHERE playlist_id = :playlistId AND state = 'ACTIVE' " +
+            "ORDER BY custom_position ASC, entry_id ASC",
+    )
+    suspend fun getActiveEntryIdsInCustomOrder(playlistId: Long): List<Long>
+
+    @Query(
+        "UPDATE dynamic_playlist_entries SET state = :state, archived_at = :archivedAt " +
+            "WHERE entry_id = :entryId",
+    )
+    suspend fun setEntryState(
+        entryId: Long,
+        state: DynamicPlaylistEntryState,
+        archivedAt: Long?,
+    )
+
+    @Query(
+        "UPDATE dynamic_playlist_entries SET last_seen_in_remote_at = :seenAt " +
+            "WHERE entry_id = :entryId",
+    )
+    suspend fun updateLastSeen(entryId: Long, seenAt: Long)
+
+    @Query(
+        "UPDATE dynamic_playlist_entries SET custom_position = :position " +
+            "WHERE playlist_id = :playlistId AND entry_id = :entryId",
+    )
+    suspend fun updateCustomPosition(playlistId: Long, entryId: Long, position: Int)
+
+    /** Validates a complete, duplicate-free permutation before changing any custom positions. */
+    @Transaction
+    suspend fun reorderCustomEntries(playlistId: Long, orderedEntryIds: List<Long>): Boolean {
+        val currentIds = getActiveEntryIdsInCustomOrder(playlistId)
+        if (!isValidPlaylistOrder(currentIds, orderedEntryIds)) return false
+        orderedEntryIds.forEachIndexed { index, entryId ->
+            updateCustomPosition(playlistId, entryId, index)
+        }
+        return true
+    }
+
+    @Query("SELECT COUNT(*) FROM dynamic_playlists")
+    suspend fun countPlaylists(): Int
+
+    @Query("SELECT COUNT(*) FROM dynamic_playlist_entries WHERE playlist_id = :playlistId")
+    suspend fun countEntries(playlistId: Long): Int
+}
