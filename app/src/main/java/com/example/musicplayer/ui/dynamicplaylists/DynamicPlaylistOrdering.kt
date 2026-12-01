@@ -39,6 +39,11 @@ fun sortDynamicPlaylistEntries(
     )
 }
 
+data class DynamicPlaylistPlaybackQueue(
+    val tracks: List<MediaItemModel>,
+    val startIndex: Int,
+)
+
 /** Maps displayed occurrences to local files without collapsing repeated media references. */
 fun buildDynamicPlaylistPlaybackQueue(
     displayedEntries: List<DynamicPlaylistEntryEntity>,
