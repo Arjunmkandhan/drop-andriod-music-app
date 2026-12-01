@@ -240,3 +240,17 @@
 - Automatic startup scanning performs FULL once until a successful full scan is recorded, then QUICK on subsequent launches. Explicit Full Scan always remains full. The state is stored in a separate SharedPreferences file excluded from backup.
 - The compiler-generated Room v1 schema snapshot was retrieved from the CI artifact and committed at app/schemas/com.example.musicplayer.data.local.AppDatabase/1.json.
 - The first test run found one incorrect expected byte value in the filename-collision test; the assertion was corrected. A fresh CI run is pending. Earlier runs confirmed main/debug/release Kotlin compilation and KSP schema generation, but did not yet pass the complete test/lint/assembly gate.
+
+
+## [2026-12-01 IST] [GPT-6] — BATCH-00 baseline and architecture review
+- Confirmed main baseline commit: ad51f167fff47a5ce6fbcc35c5beb3f57f31b406; feature branch: feat/batch-dynamic-playlists.
+- Inspected current Room v1 entities/DAOs/schema, media library scanner/repository, NewPipe YouTube repository and downloader, single-download repository/worker, atomic file publisher, More screen, navigation, app wiring, Gradle versions, wrapper properties and Android CI workflow.
+- Confirmed the existing playlist_tracks primary key (playlist_id, media_id) cannot preserve duplicate remote occurrences. The feature needs a separate occurrence manifest/mapping table.
+- Confirmed the existing MediaDownloadWorker is per-file and should remain the single-download path. Batch work needs a separate durable job/item state machine and one aggregate WorkManager worker.
+- Confirmed the current publisher already uses same-directory temp files and atomic rename; batch should extend its destination capability without changing existing defaults.
+- Confirmed gradle-wrapper.properties points to a developer-local C: file URL. CI avoids this by installing Gradle 9.5.0 directly.
+- Added BATCH_ARCHITECTURE.md: component boundaries, recommended Room contracts, provider capability hypotheses, explicit Sync/Ordered/archive semantics, state transitions, risks and rollout.
+- No Kotlin/runtime files or dependencies changed.
+- Opened draft PR #19 to run the existing Android CI baseline. Run #19 was in progress at time of this log entry; it checks unit tests, lint, debug assembly and release assembly. Its head SHA is d1200ca9 (before the later docs-only BATCH_ARCHITECTURE commit); runtime source tree is unchanged.
+- Validation: source/configuration review completed. Build/test result pending GitHub Actions. No local Gradle execution was performed.
+- Next: record CI completion accurately, then mark BATCH-00 done or log blockers. BATCH-01, BATCH-04 and BATCH-05 remain blocked until BATCH-00 closes.
