@@ -397,7 +397,7 @@ class PlaylistBatchWorker(
         val snapshot = extractionMutex.withLock {
             ensureJobActive(job.jobId)
             if (rateLimited.get()) throw RateLimitedDownloadException("Playlist matching is paused after a provider rate limit.")
-            BatchProviderExtractionGate.remainingCooldownMillis().takeIf { it > 0L }?.let { remaining ->
+            BatchProviderExtractionGate.remainingCooldownMillis(applicationContext).takeIf { it > 0L }?.let { remaining ->
                 throw RateLimitedDownloadException("Provider cooldown is active.", remaining)
             }
             matcher.findCandidates(
