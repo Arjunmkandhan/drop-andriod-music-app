@@ -273,3 +273,14 @@
 - No provider extraction, persistence, UI or downloader changes; no dependencies added.
 - Validation: the latest branch head has no reported CI run. The current execution environment has Java 21 but no Gradle installation or Android SDK, and network access is unavailable, so tests/build could not be run here. BATCH-01 remains IN_PROGRESS and issue #5 remains open until CI/build verification is recorded.
 - Next: obtain a fresh CI run for the latest branch head; fix any failures, then release the lock and close issue #5 only after `testDebugUnitTest` and `assembleDebug` pass. BATCH-05 remains the next independent task.
+
+
+## [2026-12-01 IST] [GPT-6] — BATCH-01 verified and BATCH-02 implementation started
+- Android CI run #49 for commit `0a83b2319ed9e9e986f1d850d0eab4e4b739878b` completed successfully: `testDebugUnitTest`, `lintDebug`, `assembleDebug`, and `assembleRelease` all passed.
+- Marked BATCH-01 DONE, released its source/test lock, and closed GitHub issue #5.
+- Claimed BATCH-02 files in SHARED.md. Read architecture-system-design, workflow-spec-planner, test-tdd-unit and workflow-debugger skills plus their architecture/test/plan references from the shared skills repository.
+- Implemented provider-neutral manifest and occurrence contracts; duplicates are preserved by stable source-position occurrence keys.
+- Implemented Spotify public embed HTML parsing only. Deliberately do not scrape/replay the anonymous embed token or invoke undocumented Spotify private APIs. Missing totals and the 100-item cap remain incomplete, preventing false-complete sync.
+- Implemented generic bounded NewPipe page pagination for YouTube and YouTube Music, with a production NewPipe PlaylistInfo page source and injectable page source for tests.
+- Added Gson dependency for deterministic JSON parsing; no OAuth, cookies, API keys, Room, UI, or download paths were added/changed.
+- Added Spotify fixture tests and NewPipe pagination fake tests. BATCH-02 CI verification is pending; issue #6 remains open and locks remain active.
