@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.room.withTransaction
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
@@ -151,7 +152,15 @@ class PlaylistBatchWorker(
             } else {
                 BatchJobStatus.COMPLETED
             }
-            jobs.updateJobStatus(jobId, finalStatus, System.currentTimeMillis(), null)
+            database.withTransaction {
+                if (jobs.getJob(jobId)?.status != BatchJobStatus.CANCELLED) {
+                    val completedAt = System.currentTimeMillis()
+                    jobs.updateJobStatus(jobId, finalStatus, completedAt, null)
+                    if (finalStatus == BatchJobStatus.COMPLETED) {
+                        playlists.updateLastSuccessfulSync(job.dynamicPlaylistId, completedAt)
+                    }
+                }
+            }
             Result.success()
         } catch (cancelled: CancellationException) {
             jobs.recoverInterruptedItems(jobId)
