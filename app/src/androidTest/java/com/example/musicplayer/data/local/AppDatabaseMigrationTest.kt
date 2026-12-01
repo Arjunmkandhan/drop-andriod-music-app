@@ -278,7 +278,7 @@ class AppDatabaseMigrationTest {
         key: String,
         sourcePosition: Int,
         customPosition: Int,
-        mediaId: Long,
+        mediaId: Long?,
         now: Long,
     ) = DynamicPlaylistEntryEntity(
         playlistId = playlistId,
