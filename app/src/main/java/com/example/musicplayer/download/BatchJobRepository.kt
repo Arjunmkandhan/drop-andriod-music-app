@@ -288,6 +288,14 @@ class BatchJobRepository(
     }
 
     suspend fun cancelJob(jobId: String) {
+        val current = database.batchJobDao().getJob(jobId)
+            ?: throw IllegalArgumentException("Batch job does not exist.")
+        if (current.status == BatchJobStatus.CANCELLED) return
+        require(current.status != BatchJobStatus.COMPLETED &&
+            current.status != BatchJobStatus.COMPLETED_WITH_ERRORS &&
+            current.status != BatchJobStatus.FAILED
+        ) { "A finished batch job cannot be cancelled." }
+
         workManager.cancelUniqueWork(uniqueWorkName(jobId))
         database.withTransaction {
             database.batchJobDao().cancelNonTerminalItems(jobId)
