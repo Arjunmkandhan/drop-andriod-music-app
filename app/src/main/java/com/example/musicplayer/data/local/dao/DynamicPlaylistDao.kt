@@ -118,6 +118,12 @@ interface DynamicPlaylistDao {
         return true
     }
 
+    @Query(
+        "UPDATE dynamic_playlists SET last_successful_sync_at = :syncedAt, updated_at = :syncedAt " +
+            "WHERE playlist_id = :playlistId",
+    )
+    suspend fun updateLastSuccessfulSync(playlistId: Long, syncedAt: Long)
+
     @Query("SELECT COUNT(*) FROM dynamic_playlists")
     suspend fun countPlaylists(): Int
 
