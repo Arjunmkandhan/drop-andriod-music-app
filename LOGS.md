@@ -279,7 +279,7 @@
 - Android CI run #49 for commit `0a83b2319ed9e9e986f1d850d0eab4e4b739878b` completed successfully: `testDebugUnitTest`, `lintDebug`, `assembleDebug`, and `assembleRelease` all passed.
 - Marked BATCH-01 DONE, released its source/test lock, and closed GitHub issue #5.
 - Claimed BATCH-02 files in SHARED.md. Read architecture-system-design, workflow-spec-planner, test-tdd-unit and workflow-debugger skills plus their architecture/test/plan references from the shared skills repository.
-- Implemented provider-neutral manifest and occurrence contracts; duplicates are preserved by stable source-position occurrence keys.
+- Implemented provider-neutral manifest and occurrence contracts; duplicates are preserved by stable provider/playlist/track/duplicate-ordinal occurrence keys; source position remains a separate mutable ordering field.
 - Implemented Spotify public embed HTML parsing only. Deliberately do not scrape/replay the anonymous embed token or invoke undocumented Spotify private APIs. Missing totals and the 100-item cap remain incomplete, preventing false-complete sync.
 - Implemented generic bounded NewPipe page pagination for YouTube and YouTube Music, with a production NewPipe PlaylistInfo page source and injectable page source for tests.
 - Added Gson dependency for deterministic JSON parsing; no OAuth, cookies, API keys, Room, UI, or download paths were added/changed.
