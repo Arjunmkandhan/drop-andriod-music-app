@@ -156,13 +156,14 @@ object SourceUrlClassifier {
                 redirectResolver.resolveNext(current.uri)
             } catch (_: Exception) {
                 null
-            } ?: {
+            }
+            if (nextUri == null) {
                 return SourceUrlClassification.Unsupported(
                     provider = initialProvider,
                     reason = UnsupportedReason.SHORT_LINK_REQUIRES_RESOLUTION,
                     originalUrl = parsedInput.uri.toASCIIString(),
                 )
-            }()
+            }
 
             val next = parseAndValidate(nextUri.toASCIIString())
                 ?: return SourceUrlClassification.Unsupported(
