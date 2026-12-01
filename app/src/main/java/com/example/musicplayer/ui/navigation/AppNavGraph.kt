@@ -196,6 +196,9 @@ fun AppNavGraph(
                     playlistId = playlistId,
                     viewModel = dynamicPlaylistViewModel,
                     onBack = { navController.popBackStack() },
+                    onPlayTracks = { tracks, startIndex ->
+                        playerController.playQueue(tracks, startIndex)
+                    },
                 )
             }
 
