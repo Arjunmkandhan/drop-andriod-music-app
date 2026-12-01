@@ -406,6 +406,9 @@ class PlaylistBatchWorker(
         val response = try {
             OkHttpDownloader.sharedClient.newCall(request).execute()
         } catch (error: IOException) {
+            if (isStopped || !currentCoroutineContext().isActive) {
+                throw CancellationException("Batch download was cancelled.", error)
+            }
             throw TransientBatchDownloadException("Network request failed during batch download.", error)
         }
         response.use {
@@ -432,6 +435,9 @@ class PlaylistBatchWorker(
                             val count = try {
                                 input.read(buffer)
                             } catch (error: IOException) {
+                                if (isStopped || !currentCoroutineContext().isActive) {
+                                    throw CancellationException("Batch download was cancelled.", error)
+                                }
                                 throw TransientBatchDownloadException("Media stream was interrupted.", error)
                             }
                             if (count < 0) break
