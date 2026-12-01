@@ -345,3 +345,13 @@
 - Added `BatchJobDaoStateTest` for exclusive claims, attempt increments, retry deadlines, matching recovery and cancellation-state preservation.
 - Updated BATCH task board, architecture, shared coordination board and PR handoff. BATCH-06/07 implementation locks are released.
 - Validation: user explicitly requested no CI. No Gradle build, tests, lint, or device test was run; tests are authored but unexecuted. BATCH-04 through BATCH-07 remain local-validation pending. BATCH-08+ remains blocked pending user testing and further instruction.
+
+
+### Additional static-review fixes during BATCH-06/07
+
+- Preserved PAUSED_RATE_LIMITED throughout the persisted cooldown so the UI can still explicitly resume it; bounded numeric Retry-After values to six hours.
+- Matching review and interrupted MATCHING recovery no longer consume download attempts. Claiming a retry clears stale error text.
+- Job/item updates now guard CANCELLED in SQL, preventing late worker writes from reviving cancelled state. Registration also refuses to commit against a cancelled job.
+- Durable error messages redact HTTP URLs and common query-token fields. Signed media URLs remain in memory only.
+- Adaptive video options are now offered only with an MP4-compatible H.264/HEVC video stream and an M4A audio pair. If no safe pair exists, the worker falls back rather than muxing Opus/VP9/AV1 into MP4.
+- Successful job completion and the playlist's last-successful-sync timestamp are written in one Room transaction.
