@@ -109,7 +109,7 @@ class StorageScanner(private val context: Context) {
         return path.endsWith("/android/data") || path.endsWith("/android/obb") || path.endsWith("/.thumbnails")
     }
 
-    private fun mediaTypeFor(file: File): MediaType? = when (file.extension.lowercase(Locale.ROOT)) {
+    internal fun mediaTypeFor(file: File): MediaType? = when (file.extension.lowercase(Locale.ROOT)) {
         in AUDIO_EXTENSIONS -> MediaType.AUDIO
         in VIDEO_EXTENSIONS -> MediaType.VIDEO
         else -> null
