@@ -363,7 +363,9 @@ class PlaylistBatchWorker(
         preference: String,
     ): YouTubeStreamOption? {
         options.firstOrNull { it.id == preference }?.let { exact ->
-            if (exact.kind != StreamKind.VIDEO_ONLY || !exact.pairedAudioUrl.isNullOrBlank()) {
+            if (exact.kind != StreamKind.VIDEO_ONLY ||
+                (exact.extension.equals("mp4", ignoreCase = true) && !exact.pairedAudioUrl.isNullOrBlank())
+            ) {
                 return exact
             }
         }
