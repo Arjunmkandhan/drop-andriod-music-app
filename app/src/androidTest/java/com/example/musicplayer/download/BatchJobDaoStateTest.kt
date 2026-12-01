@@ -104,15 +104,16 @@ class BatchJobDaoStateTest {
         )
         assertTrue(database.batchJobDao().createJobWithItems(job, listOf(item)))
         assertNotNull(database.batchJobDao().findActiveJob(playlistId, BatchJobKind.INITIAL_IMPORT))
+        val persistedItem = database.batchJobDao().getJobItem(job.jobId, entryId)!!
 
-        assertEquals(1, database.batchJobDao().claimItem(item.itemId, now))
-        assertEquals(0, database.batchJobDao().claimItem(item.itemId, now))
+        assertEquals(1, database.batchJobDao().claimItem(persistedItem.itemId, now))
+        assertEquals(0, database.batchJobDao().claimItem(persistedItem.itemId, now))
         assertEquals(BatchJobItemStatus.DOWNLOADING, database.batchJobDao().getJobItem(job.jobId, entryId)?.status)
         assertEquals(1, database.batchJobDao().getJobItem(job.jobId, entryId)?.attemptCount)
 
         database.batchJobDao().recoverInterruptedItems(job.jobId)
         assertEquals(BatchJobItemStatus.QUEUED, database.batchJobDao().getJobItem(job.jobId, entryId)?.status)
-        assertEquals(1, database.batchJobDao().claimItem(item.itemId, now + 1))
+        assertEquals(1, database.batchJobDao().claimItem(persistedItem.itemId, now + 1))
         assertEquals(2, database.batchJobDao().getJobItem(job.jobId, entryId)?.attemptCount)
 
         database.batchJobDao().updateItemProgress(
@@ -123,8 +124,8 @@ class BatchJobDaoStateTest {
             "Temporary network error",
             now + 60_000,
         )
-        assertEquals(0, database.batchJobDao().claimItem(item.itemId, now + 30_000))
-        assertEquals(1, database.batchJobDao().claimItem(item.itemId, now + 60_001))
+        assertEquals(0, database.batchJobDao().claimItem(persistedItem.itemId, now + 30_000))
+        assertEquals(1, database.batchJobDao().claimItem(persistedItem.itemId, now + 60_001))
     }
 
     @Test
@@ -178,7 +179,7 @@ class BatchJobDaoStateTest {
         val item = BatchJobItemEntity(
             jobId = job.jobId,
             entryId = entryId,
-            status = BatchJobItemStatus.MATCHING,
+            status = BatchJobItemStatus.PENDING,
             attemptCount = 1,
             lastErrorCode = null,
             lastErrorMessage = null,
@@ -190,8 +191,10 @@ class BatchJobDaoStateTest {
             outputPath = null,
         )
         assertTrue(database.batchJobDao().createJobWithItems(job, listOf(item)))
+        val persistedItem = database.batchJobDao().getJobItem(job.jobId, entryId)!!
+        assertEquals(1, database.batchJobDao().claimItem(persistedItem.itemId, now))
         database.batchJobDao().updateItemProgress(
-            item.itemId, BatchJobItemStatus.MATCHING, 1, null, null, null,
+            persistedItem.itemId, BatchJobItemStatus.MATCHING, 1, null, null, null,
         )
         database.batchJobDao().recoverInterruptedMatches(job.jobId)
         assertEquals(BatchJobItemStatus.PENDING, database.batchJobDao().getJobItem(job.jobId, entryId)?.status)
