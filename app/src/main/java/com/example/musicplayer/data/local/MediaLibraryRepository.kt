@@ -97,7 +97,7 @@ class MediaLibraryRepository(
             else -> return@withContext null
         }
         val candidate = StorageScanner.DiscoveredFile(file, type, file.length(), file.lastModified() / 1_000L)
-        val entity = storageScanner.readMetadata(candidate, mediaDao.findByPath(file.absolutePath)?.id ?: 0)
+        val entity = storageScanner.readMetadata(candidate)
         val id = mediaDao.upsert(entity)
         entity.copy(id = if (entity.id == 0L) id else entity.id).toModel()
     }
