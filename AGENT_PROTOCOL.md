@@ -142,12 +142,13 @@ kotlin         = "2.2.10"
 ksp            = "2.2.10-2.0.2"
 composeBom     = "2025.02.00"
 media3         = "1.11.1"
-room           = "2.8.0"
+room           = "2.8.5"
 work           = "2.12.0"
 coil           = "3.0.4"          # Use coil3.compose.AsyncImage
 okhttp         = "4.12.0"         # NOT 5.x — requires compileSdk 37
 newpipe        = "0.26.5"
 navigation     = "2.9.0"
+kotlinxSerialization = "1.8.1" # Align Room migration JSON/core runtime ABI
 desugar        = "2.1.5"
 ```
 
