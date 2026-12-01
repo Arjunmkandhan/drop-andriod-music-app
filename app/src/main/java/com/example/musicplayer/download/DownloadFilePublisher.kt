@@ -52,7 +52,7 @@ internal object DownloadFilePublisher {
             }
         }.trim().trimEnd('.', ' ').replace(Regex("\\s+"), " ")
         val safe = if (cleaned == "." || cleaned == "..") "_" else cleaned
-        return if (safe.uppercase(Locale.ROOT) in RESERVED_NAMES) "_$safe" else safe
+        return if (safe.substringBefore('.').uppercase(Locale.ROOT) in RESERVED_NAMES) "_$safe" else safe
     }
 
     fun createTemporaryFile(directory: File, workId: String): File {
@@ -107,8 +107,10 @@ internal object DownloadFilePublisher {
         // A previous attempt may have published the file and crashed before Room registration.
         // Reuse that exact non-empty output rather than creating a second copy on retry.
         if (stableIdentity != null && destination.exists()) {
-            if (!destination.isFile || destination.length() <= 0L) {
-                throw IOException("Existing batch output is not a valid media file")
+            if (!destination.isFile || destination.length() <= 0L ||
+                destination.canonicalFile.parentFile != targetDirectory
+            ) {
+                throw IOException("Existing batch output is not a valid media file inside the playlist folder")
             }
             if (expectedLength != null && destination.length() != expectedLength) {
                 throw IOException("Existing batch output length does not match the expected output")
