@@ -69,7 +69,7 @@ Keep the current single-download pipeline isolated. Add provider-neutral playlis
 8. UI observes Room; in-memory queues are not authoritative.
 9. If Dynamic Sync is enabled, user presses Sync. Fetch and validate the entire manifest before any local mutation.
 
-## 4. Persistence contract (to finalize in BATCH-04)
+## 4. Persistence contract (finalized in BATCH-04)
 
 Do not overload playlist_tracks for remote playlist occurrences. Preserve existing user-created playlists.
 
@@ -115,9 +115,12 @@ A playlist may contain the same track more than once. The existing (playlist_id,
 Never persist signed stream URLs in Room, WorkManager Data or long-lived preferences. Persist canonical source/video identity and requested format, then re-extract fresh stream URLs for each attempt.
 
 ### Files and media ownership
-- Each dynamic playlist has a dedicated folder. Sanitize names, prevent traversal and collisions, and never encode order in filenames.
-- A file is complete only after non-empty temp output is finalized and atomically published.
-- Register the final path in media_items and then map the occurrence. If Room registration fails after publish, deterministic recovery must register the already-published file instead of downloading it again.
+- Each dynamic playlist has a dedicated folder. `DownloadFilePublisher.resolveTargetDirectory` treats the playlist name as one sanitized path component, canonicalizes the result, and rejects symlink/path escapes outside the selected media root.
+- Track filenames are sanitized and bounded. Existing single-download callers retain their original target-directory and collision behavior. Batch callers can require a supported media extension, validate expected output length, and supply a stable source identity. The identity hash gives the same source a deterministic path across retries while distinct source identities with the same title receive different paths.
+- Temporary output is created in the target directory. Publication rejects missing/empty/known-partial files and only renames a complete file into place. If a playlist folder disappears while a temporary file is being written, publication fails; it does not silently publish outside the folder.
+- `BatchMediaRegistrationRepository` validates that the final file is directly inside the owning playlist folder. It upserts the media row, maps the exact occurrence, and records the batch item's output ID/path in one Room transaction. A job/entry ownership mismatch rolls back all database writes.
+- Media updates use UPDATE/INSERT-IGNORE rather than SQLite REPLACE, because REPLACE deletes the prior row and can trigger ON DELETE SET NULL on occurrence references.
+- If Room registration fails after a successful publish, the deterministic source-identity path can be reused and registered on retry without downloading another copy.
 - Purge checks every active user-playlist and dynamic-playlist reference before deleting a physical file. Shared media is unmapped from this archived occurrence but retained on disk.
 
 ## 5. Ordering, Sync and archive are separate concepts
@@ -265,6 +268,8 @@ Rollback must not delete user files or downgrade Room schema. Provider failures 
 - app/src/main/java/com/example/musicplayer/download/DownloadRepository.kt
 - app/src/main/java/com/example/musicplayer/download/MediaDownloadWorker.kt
 - app/src/main/java/com/example/musicplayer/download/DownloadFilePublisher.kt
+- app/src/main/java/com/example/musicplayer/download/BatchMediaRegistrationRepository.kt
+- app/src/androidTest/java/com/example/musicplayer/download/BatchMediaRegistrationRepositoryTest.kt
 - app/src/main/java/com/example/musicplayer/ui/more/MoreScreen.kt
 - app/src/main/java/com/example/musicplayer/ui/navigation/AppNavGraph.kt
 - app/src/main/java/com/example/musicplayer/MainActivity.kt
