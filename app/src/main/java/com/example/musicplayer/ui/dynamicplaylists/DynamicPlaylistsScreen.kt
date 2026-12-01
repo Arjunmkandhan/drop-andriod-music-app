@@ -16,7 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AddLink
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -34,6 +34,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -72,9 +74,12 @@ fun DynamicPlaylistsScreen(
     val preview by viewModel.preview.collectAsState()
     val message by viewModel.message.collectAsState()
     var showImport by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(message) {
-        if (message != null) viewModel.clearMessage()
+        val current = message ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(current)
+        viewModel.clearMessage()
     }
 
     Scaffold(
@@ -89,11 +94,12 @@ fun DynamicPlaylistsScreen(
                 },
                 actions = {
                     IconButton(onClick = { showImport = true }) {
-                        Icon(Icons.Rounded.AddLink, contentDescription = "Import remote playlist")
+                        Icon(Icons.Rounded.Link, contentDescription = "Import remote playlist")
                     }
                 },
             )
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             Button(onClick = { showImport = true }) { Text("Import playlist") }
         },
@@ -169,7 +175,7 @@ private fun DynamicPlaylistCard(
             )
             Text(playlist.canonicalUrl, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(if (playlist.orderedEnabled) "Source order" else "Custom order", style = MaterialTheme.typography.labelMedium)
+                Text(if (playlist.orderedEnabled) "Source order preference" else "Custom order preference", style = MaterialTheme.typography.labelMedium)
                 Text(if (playlist.dynamicSyncEnabled) "Dynamic sync enabled" else "Manual import", style = MaterialTheme.typography.labelMedium)
             }
         }
@@ -332,7 +338,7 @@ fun DynamicPlaylistDetailScreen(
     val playlist = detail.playlist
     val latestJob = detail.jobs.maxByOrNull { it.createdAt }
     val items by (latestJob?.let { viewModel.observeItems(it.jobId) }
-        ?: kotlinx.coroutines.flow.flowOf(emptyList())).collectAsState(initial = emptyList())
+        ?: kotlinx.coroutines.flow.flowOf(emptyList<BatchJobItemEntity>())).collectAsState(initial = emptyList())
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -395,6 +401,7 @@ private fun PlaylistPreferences(playlist: DynamicPlaylistEntity, viewModel: Dyna
                 dynamic = it
                 viewModel.updatePlaylistPreferences(playlist.playlistId, ordered, it)
             }
+            Text("Order preference is saved; playback/display ordering is handled in BATCH-10.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (dynamic) Text(
                 "Saved for the upcoming sync engine. Automatic reconciliation is not active until BATCH-11.",
                 style = MaterialTheme.typography.bodySmall,
