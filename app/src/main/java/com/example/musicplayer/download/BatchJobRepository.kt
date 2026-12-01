@@ -310,9 +310,15 @@ class BatchJobRepository(
 
             val previous = playlistDao.getEntriesIncludingArchived(playlistId).associateBy { it.occurrenceKey }
             val incomingKeys = manifest.tracks.map { it.occurrenceKey }.toSet()
+            val removed = previous.values.filter {
+                it.state == DynamicPlaylistEntryState.ACTIVE && it.occurrenceKey !in incomingKeys
+            }
+            removed.forEach { old ->
+                playlistDao.updateEntry(old.copy(state = DynamicPlaylistEntryState.ARCHIVED, archivedAt = now))
+            }
             var nextCustomPosition = (previous.values.maxOfOrNull { it.customPosition } ?: -1) + 1
             val occupiedCustomPositions = previous.values
-                .filter { it.state == DynamicPlaylistEntryState.ACTIVE }
+                .filter { it.state == DynamicPlaylistEntryState.ACTIVE && it.occurrenceKey in incomingKeys }
                 .map { it.customPosition }
                 .toMutableSet()
             var added = 0
@@ -374,13 +380,6 @@ class BatchJobRepository(
                         if (old.mediaId == null) downloadEntryIds += old.entryId
                     }
                 }
-            }
-
-            val removed = previous.values.filter {
-                it.state == DynamicPlaylistEntryState.ACTIVE && it.occurrenceKey !in incomingKeys
-            }
-            removed.forEach { old ->
-                playlistDao.updateEntry(old.copy(state = DynamicPlaylistEntryState.ARCHIVED, archivedAt = now))
             }
 
             playlistDao.updatePlaylist(
