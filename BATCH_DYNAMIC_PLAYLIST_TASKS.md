@@ -102,3 +102,11 @@ BATCH-00 through BATCH-03 are DONE and CI-verified as recorded above. BATCH-04 t
 - Added instrumentation coverage for exclusive claims, retry deadlines, matching recovery, and cancellation state preservation.
 
 **Validation boundary:** per explicit user instruction, CI was not run. Tests were added but not executed; Gradle build, lint, and device behavior remain unverified locally.
+
+
+## BATCH-06/07 verification update — 2026-12-01
+- Implementation review completed against the task board and shared Android/test/debug/review/Git skills.
+- Latest Android CI run #163: the `verify` job passed JVM unit tests, lint, debug/release APK assembly, and the Room/Kotlin-serialization runtime alignment preflight.
+- The separate `instrumented` job was still `in_progress` on the Room migration and DAO instrumentation task at the latest status check. Do not call Android instrumentation complete until its conclusion is success and results are inspected.
+- No physical-device test has been performed in this session. Download-provider behavior, process death under an active real transfer, notification/cancellation UX and real Spotify/YT/YT Music network behavior still require device/manual acceptance.
+- BATCH-06/07 status: implementation complete; CI verification partial; instrumentation and device acceptance pending. BATCH-08/09 have not been started and remain blocked.
