@@ -91,20 +91,27 @@ jobs:
           gradle-version: "9.5.0"
           validate-wrappers: false
 
-      # Diagnose runtime ABI conflicts in Room's schema serializer before emulator tests.
-      - name: Inspect Room and Kotlin serialization test dependencies
+      # Keep this dependency report until the Room/serialization alignment is verified in CI.
+      - name: Verify Room and Kotlin serialization runtime alignment
         run: |
           gradle :app:dependencyInsight --dependency androidx.room:room-testing --configuration debugAndroidTestRuntimeClasspath
+          gradle :app:dependencyInsight --dependency kotlinx-serialization-core --configuration debugRuntimeClasspath
           gradle :app:dependencyInsight --dependency kotlinx-serialization-core --configuration debugAndroidTestRuntimeClasspath
           gradle :app:dependencyInsight --dependency kotlinx-serialization-json --configuration debugAndroidTestRuntimeClasspath
 
       - name: Run Room migration and DAO instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
-          target: google_apis
+          api-level: 35
+          target: default
           arch: x86_64
           profile: pixel_2
-          emulator-boot-timeout: 1200
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 -cores 2
           disable-animations: true
-          script: gradle :app:connectedDebugAndroidTest --continue --stacktrace
+          script: |
+            adb devices -l
+            timeout 60s adb wait-for-device
+            test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+            adb shell pm list packages >/dev/null
+            gradle -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true" -Dorg.gradle.workers.max=2 :app:connectedDebugAndroidTest --continue --stacktrace
