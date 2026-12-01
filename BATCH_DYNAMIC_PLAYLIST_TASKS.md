@@ -38,7 +38,7 @@
 | BATCH-14 | End-to-end regression, API/device matrix, 200-track resilience; post-feature read-only audit delta. | 01..13 | Unit tests, lint, assemble, device acceptance, audit |
 
 ## Ticket status
-BATCH-00 through BATCH-03 are DONE and CI-verified as recorded above. BATCH-04 through BATCH-07 implementation is complete; the latest prior CI evidence (#163) passed the JVM verify job and Room/serialization alignment check, while the emulator migration/DAO instrumentation result remained pending. The user explicitly authorized BATCH-08 to proceed before local BATCH-04..07 device validation so the UI can be exercised locally. BATCH-08's More entry, direct YouTube/YouTube Music track flow, Spotify public metadata lookup, ranked YouTube candidate selection, and reuse of the existing format/download path are implemented; focused parser and Compose More-entry tests are added. Android CI run #173 is pending/in progress; no local Android build or physical-device test is claimed. BATCH-08 remains IN_PROGRESS until CI completes. BATCH-09 remains BLOCKED and untouched. Issues #8 through #11 remain open for validation follow-up.
+BATCH-00 through BATCH-03 are DONE and CI-verified as recorded above. BATCH-04 through BATCH-07 implementation is complete; the latest prior CI evidence (#163) passed the JVM verify job and Room/serialization alignment check, while the emulator migration/DAO instrumentation result remained pending. BATCH-08 is implemented: More entry, direct YouTube/YouTube Music track flow, Spotify public metadata lookup, ranked YouTube candidate selection, and reuse of the existing format/download path; focused parser and Compose More-entry tests are added. Its final build/device verification remains pending. BATCH-09 is implemented: public playlist URL preview, complete-manifest guard, import configuration, remote playlist list/detail screens, per-item progress, candidate selection, cancellation, rate-limit resume, and manual retry/restart. The user explicitly requested skipping CI for BATCH-09; no CI, local build, or physical-device pass is claimed for this ticket. BATCH-10 and later remain blocked.
 
 
 ## BATCH-04 implementation handoff
@@ -120,3 +120,13 @@ BATCH-00 through BATCH-03 are DONE and CI-verified as recorded above. BATCH-04 t
 - Playlist-only URLs are intentionally not imported by this single-song screen. No batch playlist configuration or job-detail UI was added.
 - Added Spotify oEmbed parser unit tests and a Compose test for the More-hub navigation callback. Existing URL-classifier and candidate-matcher suites cover the reused contracts.
 - Validation: Android CI run #173 is pending/in progress; no local Android build or physical-device test is claimed. BATCH-08 remains in progress until the latest CI build gate completes. BATCH-09 remains blocked and untouched.
+
+
+## BATCH-09 implementation handoff (2026-12-01)
+- Added a **Remote playlists** entry to the existing Playlists tab. It opens a dedicated remote playlist list and an import dialog.
+- Import flow classifies the URL with the existing safe share-link resolver, selects the Spotify public embed or NewPipe paginated parser, and renders a metadata/track preview before any batch job is created.
+- Only a COMPLETE, pagination-complete manifest enables **Start import**. INCOMPLETE manifests show the reason and remain non-importable, preserving the complete-manifest safety contract.
+- Import settings include concurrency (1–5), best audio/M4A/Opus/MP4 format preference, source-order preference and dynamic-sync preference. Preferences are stored on the dynamic playlist. The UI explicitly notes that playback ordering belongs to BATCH-10 and automatic reconciliation belongs to BATCH-11; these settings do not falsely claim those later behaviors are active.
+- Added a remote playlist detail view with latest-job status, completed/failed counts, progress bar, per-occurrence status/attempt/error, Spotify candidate selection, retry for an individual failed item, retry remaining, cancel, and rate-limit resume.
+- Added Room DAO preference persistence and an Android instrumentation test. Existing worker/repository APIs are reused; no new worker or download pipeline was introduced.
+- Validation: CI was explicitly skipped at the user's request. No local Gradle build, instrumentation run, or physical-device test was performed. Build/device verification remains pending.
