@@ -311,6 +311,10 @@ class BatchJobRepository(
             val previous = playlistDao.getEntriesIncludingArchived(playlistId).associateBy { it.occurrenceKey }
             val incomingKeys = manifest.tracks.map { it.occurrenceKey }.toSet()
             var nextCustomPosition = (previous.values.maxOfOrNull { it.customPosition } ?: -1) + 1
+            val occupiedCustomPositions = previous.values
+                .filter { it.state == DynamicPlaylistEntryState.ACTIVE }
+                .map { it.customPosition }
+                .toMutableSet()
             var added = 0
             var reactivated = 0
             val downloadEntryIds = mutableListOf<Long>()
@@ -318,6 +322,9 @@ class BatchJobRepository(
             manifest.tracks.forEach { track ->
                 val old = previous[track.occurrenceKey]
                 if (old == null) {
+                    while (nextCustomPosition in occupiedCustomPositions) nextCustomPosition++
+                    val customPosition = nextCustomPosition++
+                    occupiedCustomPositions += customPosition
                     val id = playlistDao.insertEntry(
                         DynamicPlaylistEntryEntity(
                             playlistId = playlistId,
@@ -325,7 +332,7 @@ class BatchJobRepository(
                             providerTrackId = track.providerTrackId,
                             duplicateOrdinal = duplicateOrdinal(track.occurrenceKey),
                             sourcePosition = track.sourcePosition,
-                            customPosition = nextCustomPosition++,
+                            customPosition = customPosition,
                             title = track.title,
                             creator = track.creator,
                             durationMs = track.durationMs,
@@ -341,10 +348,18 @@ class BatchJobRepository(
                     downloadEntryIds += id
                 } else {
                     val wasArchived = old.state == DynamicPlaylistEntryState.ARCHIVED
+                    val restoredCustomPosition = if (wasArchived && old.customPosition in occupiedCustomPositions) {
+                        while (nextCustomPosition in occupiedCustomPositions) nextCustomPosition++
+                        nextCustomPosition++
+                    } else {
+                        old.customPosition
+                    }
+                    if (wasArchived) occupiedCustomPositions += restoredCustomPosition
                     playlistDao.updateEntry(
                         old.copy(
                             providerTrackId = track.providerTrackId,
                             sourcePosition = track.sourcePosition,
+                            customPosition = restoredCustomPosition,
                             title = track.title,
                             creator = track.creator,
                             durationMs = track.durationMs,
