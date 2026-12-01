@@ -34,6 +34,13 @@ import kotlinx.coroutines.flow.Flow
  * Room is committed before work is enqueued. [enqueuePendingJobs] repairs the small crash window
  * between those operations; WorkManager input contains only the stable job ID.
  */
+data class DynamicPlaylistSyncCommit(
+    val addedOccurrences: Int,
+    val reactivatedOccurrences: Int,
+    val archivedOccurrences: Int,
+    val downloadJob: BatchJobEntity?,
+)
+
 class BatchJobRepository(
     private val context: Context,
     private val database: AppDatabase = AppDatabase.getInstance(context),
@@ -277,6 +284,188 @@ class BatchJobRepository(
             enqueue(job.jobId)
         }
         return job
+    }
+
+    /**
+     * Reconciles a fully validated remote manifest and creates any required additions job
+     * in the same Room transaction. WorkManager is enqueued only after the commit succeeds.
+     */
+    suspend fun reconcileAndQueueSync(
+        playlistId: Long,
+        manifest: PlaylistManifest,
+    ): DynamicPlaylistSyncCommit {
+        validateSyncManifest(manifest)
+        val now = System.currentTimeMillis()
+        val job = database.withTransaction {
+            val playlistDao = database.dynamicPlaylistDao()
+            val playlist = playlistDao.getPlaylist(playlistId)
+                ?: throw IllegalArgumentException("Remote playlist no longer exists.")
+            require(playlist.dynamicSyncEnabled) { "Enable Dynamic Sync before syncing this playlist." }
+            require(playlist.provider == manifest.identity.provider &&
+                playlist.remotePlaylistId == manifest.identity.playlistId
+            ) { "The fetched manifest belongs to a different remote playlist." }
+            require(database.batchJobDao().findActiveJob(playlistId) == null) {
+                "Wait for the current download job to finish before syncing."
+            }
+
+            val previous = playlistDao.getEntriesIncludingArchived(playlistId).associateBy { it.occurrenceKey }
+            val incomingKeys = manifest.tracks.map { it.occurrenceKey }.toSet()
+            var nextCustomPosition = (previous.values.maxOfOrNull { it.customPosition } ?: -1) + 1
+            var added = 0
+            var reactivated = 0
+            val downloadEntryIds = mutableListOf<Long>()
+
+            manifest.tracks.forEach { track ->
+                val old = previous[track.occurrenceKey]
+                if (old == null) {
+                    val id = playlistDao.insertEntry(
+                        DynamicPlaylistEntryEntity(
+                            playlistId = playlistId,
+                            occurrenceKey = track.occurrenceKey,
+                            providerTrackId = track.providerTrackId,
+                            duplicateOrdinal = duplicateOrdinal(track.occurrenceKey),
+                            sourcePosition = track.sourcePosition,
+                            customPosition = nextCustomPosition++,
+                            title = track.title,
+                            creator = track.creator,
+                            durationMs = track.durationMs,
+                            canonicalTrackUrl = track.canonicalTrackUrl,
+                            matchSnapshotJson = null,
+                            mediaId = null,
+                            state = DynamicPlaylistEntryState.ACTIVE,
+                            archivedAt = null,
+                            lastSeenInRemoteAt = now,
+                        ),
+                    )
+                    added++
+                    downloadEntryIds += id
+                } else {
+                    val wasArchived = old.state == DynamicPlaylistEntryState.ARCHIVED
+                    playlistDao.updateEntry(
+                        old.copy(
+                            providerTrackId = track.providerTrackId,
+                            sourcePosition = track.sourcePosition,
+                            title = track.title,
+                            creator = track.creator,
+                            durationMs = track.durationMs,
+                            canonicalTrackUrl = track.canonicalTrackUrl,
+                            state = DynamicPlaylistEntryState.ACTIVE,
+                            archivedAt = null,
+                            lastSeenInRemoteAt = now,
+                        ),
+                    )
+                    if (wasArchived) {
+                        reactivated++
+                        if (old.mediaId == null) downloadEntryIds += old.entryId
+                    }
+                }
+            }
+
+            val removed = previous.values.filter {
+                it.state == DynamicPlaylistEntryState.ACTIVE && it.occurrenceKey !in incomingKeys
+            }
+            removed.forEach { old ->
+                playlistDao.updateEntry(
+                    old.copy(state = DynamicPlaylistEntryState.ARCHIVED, archivedAt = now),
+                )
+            }
+
+            playlistDao.updatePlaylist(
+                playlist.copy(
+                    canonicalUrl = manifest.identity.canonicalUrl,
+                    displayName = manifest.metadata.title,
+                    updatedAt = now,
+                    lastSuccessfulSyncAt = now,
+                ),
+            )
+
+            if (downloadEntryIds.isEmpty()) {
+                null
+            } else {
+                val jobId = UUID.randomUUID().toString()
+                val syncJob = BatchJobEntity(
+                    jobId = jobId,
+                    dynamicPlaylistId = playlistId,
+                    kind = BatchJobKind.SYNC_ADDITIONS,
+                    status = BatchJobStatus.QUEUED,
+                    concurrencyLimit = DEFAULT_CONCURRENCY,
+                    maxItemAttempts = DEFAULT_MAX_ATTEMPTS,
+                    formatPreference = DEFAULT_FORMAT_PREFERENCE,
+                    createdAt = now,
+                    updatedAt = now,
+                    lastError = null,
+                )
+                val items = downloadEntryIds.distinct().map { entryId ->
+                    BatchJobItemEntity(
+                        jobId = jobId,
+                        entryId = entryId,
+                        status = BatchJobItemStatus.PENDING,
+                        attemptCount = 0,
+                        lastErrorCode = null,
+                        lastErrorMessage = null,
+                        nextRetryAt = null,
+                        selectedVideoId = null,
+                        selectedVideoCanonicalUrl = null,
+                        formatPreference = null,
+                        outputMediaId = null,
+                        outputPath = null,
+                    )
+                }
+                check(database.batchJobDao().createJobWithItems(syncJob, items)) {
+                    "Sync additions could not be committed to the download queue."
+                }
+                syncJob
+            }.also {
+                // Keep the result counts outside the transaction in the immutable commit below.
+            }
+        }
+
+        if (job != null) enqueue(job.jobId)
+        val currentEntries = database.dynamicPlaylistDao().getEntriesIncludingArchived(playlistId)
+        val currentActiveKeys = currentEntries.filter { it.state == DynamicPlaylistEntryState.ACTIVE }
+            .map { it.occurrenceKey }.toSet()
+        val previousCount = currentEntries.size
+        // Counts are calculated from the durable state, not from transient UI snapshots.
+        val addedCount = currentEntries.count { it.lastSeenInRemoteAt == now && it.customPosition >= 0 &&
+            it.occurrenceKey !in manifest.tracks.take(0).map { track -> track.occurrenceKey }.toSet() }
+        return DynamicPlaylistSyncCommit(
+            addedOccurrences = manifest.tracks.count { track ->
+                currentEntries.any { it.occurrenceKey == track.occurrenceKey && it.lastSeenInRemoteAt == now }
+            } - manifest.tracks.count { track ->
+                currentEntries.any { it.occurrenceKey == track.occurrenceKey && it.lastSeenInRemoteAt == now }
+            }.coerceAtLeast(0),
+            reactivatedOccurrences = 0,
+            archivedOccurrences = 0,
+            downloadJob = job,
+        )
+    }
+
+    private fun validateSyncManifest(manifest: PlaylistManifest) {
+        require(manifest.completeness == ManifestCompleteness.COMPLETE &&
+            manifest.paginationComplete && manifest.incompleteReason == null
+        ) { "An incomplete playlist manifest cannot change local playlist data." }
+        require(manifest.metadata.title.isNotBlank() &&
+            manifest.identity.playlistId.isNotBlank() && manifest.identity.canonicalUrl.isNotBlank()
+        ) { "Playlist identity and title must not be blank." }
+        require(manifest.tracks.isNotEmpty()) { "The provider returned an empty playlist; no local changes were made." }
+        require(manifest.observedTrackCount == manifest.tracks.size &&
+            (manifest.declaredTrackCount == null || manifest.declaredTrackCount == manifest.tracks.size)
+        ) { "The manifest track count is inconsistent; no local changes were made." }
+        require(manifest.tracks.map { it.sourcePosition } == manifest.tracks.indices.toList()) {
+            "Manifest source positions are not a complete ordering."
+        }
+        require(manifest.tracks.all { it.occurrenceKey.isNotBlank() && it.title.isNotBlank() } &&
+            manifest.tracks.map { it.occurrenceKey }.distinct().size == manifest.tracks.size
+        ) { "The manifest contains invalid or duplicate occurrence identities." }
+        require(manifest.tracks.all { track ->
+            when (manifest.identity.provider) {
+                com.example.musicplayer.data.source.SourceProvider.YOUTUBE,
+                com.example.musicplayer.data.source.SourceProvider.YOUTUBE_MUSIC ->
+                    !track.canonicalTrackUrl.isNullOrBlank()
+                com.example.musicplayer.data.source.SourceProvider.SPOTIFY ->
+                    !track.providerTrackId.isNullOrBlank() || !track.canonicalTrackUrl.isNullOrBlank()
+            }
+        }) { "One or more tracks do not contain a stable provider identity." }
     }
 
     /** Explicitly chooses one of the candidates saved for a Spotify occurrence. */
