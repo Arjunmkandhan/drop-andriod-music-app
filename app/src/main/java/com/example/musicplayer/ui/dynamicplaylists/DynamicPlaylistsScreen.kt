@@ -422,7 +422,7 @@ private fun JobSummary(job: BatchJobEntity, items: List<BatchJobItemEntity>) {
             Text(job.status.displayName(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
             Text("$completed of $total tracks downloaded • $failed failed", style = MaterialTheme.typography.bodySmall)
             androidx.compose.material3.LinearProgressIndicator(
-                progress = { if (total == 0) 0f else completed.toFloat() / total },
+                progress = if (total == 0) 0f else completed.toFloat() / total,
                 modifier = Modifier.fillMaxWidth(),
             )
             Text("Parallel downloads: ${job.concurrencyLimit} • Format: ${job.formatPreference}", style = MaterialTheme.typography.labelSmall)
@@ -434,6 +434,9 @@ private fun JobSummary(job: BatchJobEntity, items: List<BatchJobItemEntity>) {
 @Composable
 private fun JobActions(job: BatchJobEntity, viewModel: DynamicPlaylistViewModel) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (job.status == BatchJobStatus.PAUSED_RATE_LIMITED) {
+            Button(onClick = { viewModel.resumePausedJob(job.jobId) }) { Text("Resume job") }
+        }
         if (job.status in setOf(BatchJobStatus.QUEUED, BatchJobStatus.RUNNING, BatchJobStatus.PAUSED_RATE_LIMITED)) {
             OutlinedButton(onClick = { viewModel.cancelJob(job.jobId) }) { Text("Cancel job") }
         }
