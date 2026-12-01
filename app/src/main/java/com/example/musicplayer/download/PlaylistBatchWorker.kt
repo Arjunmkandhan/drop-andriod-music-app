@@ -372,7 +372,7 @@ class PlaylistBatchWorker(
             database.batchJobDao().updateItemProgress(
                 item.itemId,
                 BatchJobItemStatus.AWAITING_SELECTION,
-                item.attemptCount,
+                (item.attemptCount - 1).coerceAtLeast(0),
                 "MATCH_REVIEW_REQUIRED",
                 "Choose the correct YouTube result before downloading this track.",
                 null,
