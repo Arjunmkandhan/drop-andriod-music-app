@@ -37,11 +37,31 @@ interface MediaDao {
     @Query("SELECT file_path FROM media_items")
     suspend fun getAllPaths(): List<String>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(item: MediaItemEntity): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(item: MediaItemEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertAll(items: List<MediaItemEntity>)
+    /**
+     * Updates an existing path in place instead of using SQLite REPLACE, which deletes the old
+     * row and can trigger ON DELETE SET NULL on dynamic-playlist references.
+     */
+    @Transaction
+    suspend fun upsert(item: MediaItemEntity): Long {
+        val existing = findByPath(item.filePath)
+        if (existing != null) {
+            update(item.copy(id = existing.id))
+            return existing.id
+        }
+        val insertedId = insertIfAbsent(item)
+        if (insertedId != -1L) return insertedId
+        val raced = findByPath(item.filePath) ?: error("Media path insert conflicted without an existing row")
+        update(item.copy(id = raced.id))
+        return raced.id
+    }
+
+    @Transaction
+    suspend fun upsertAll(items: List<MediaItemEntity>) {
+        items.forEach { upsert(it) }
+    }
 
     @Update
     suspend fun update(item: MediaItemEntity)
