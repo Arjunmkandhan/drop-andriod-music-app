@@ -53,6 +53,30 @@ class SpotifyEmbedPlaylistParserTest {
     }
 
     @Test
+    fun duplicateOccurrenceKeysRemainStableWhenDistinctTracksReorder() {
+        val trackA = """{"id":"1111111111111111111111","title":"A","url":"https://open.spotify.com/track/1111111111111111111111"}"""
+        val trackB = """{"id":"2222222222222222222222","title":"B","url":"https://open.spotify.com/track/2222222222222222222222"}"""
+        val before = parser.parseEmbedHtml(
+            embedHtml("""{"name":"Playlist","trackCount":3,"trackList":[$trackA,$trackB,$trackA]}"""),
+            spotifyPlaylist(),
+        ) as PlaylistParseResult.Complete
+        val after = parser.parseEmbedHtml(
+            embedHtml("""{"name":"Playlist","trackCount":3,"trackList":[$trackB,$trackA,$trackA]}"""),
+            spotifyPlaylist(),
+        ) as PlaylistParseResult.Complete
+
+        val beforeAKeys = before.manifest.tracks.filter { it.providerTrackId == "1111111111111111111111" }
+            .map { it.occurrenceKey }
+        val afterAKeys = after.manifest.tracks.filter { it.providerTrackId == "1111111111111111111111" }
+            .map { it.occurrenceKey }
+
+        assertEquals(beforeAKeys, afterAKeys)
+        assertEquals(listOf(1, 2), after.manifest.tracks.filter {
+            it.providerTrackId == "1111111111111111111111"
+        }.map { it.sourcePosition })
+    }
+
+    @Test
     fun supportsAlternateEmbedTrackListAndWrappedTrackShape() {
         val html = embedHtml(
             """
