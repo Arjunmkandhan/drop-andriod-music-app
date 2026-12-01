@@ -45,6 +45,16 @@ interface BatchJobDao {
     @Query("SELECT * FROM batch_jobs WHERE job_id = :jobId LIMIT 1")
     suspend fun getJob(jobId: String): BatchJobEntity?
 
+    @Query(
+        "SELECT * FROM batch_jobs WHERE dynamic_playlist_id = :playlistId AND kind = :kind " +
+            "AND status IN ('QUEUED', 'RUNNING', 'PAUSED_RATE_LIMITED') " +
+            "ORDER BY created_at DESC LIMIT 1",
+    )
+    suspend fun findActiveJob(playlistId: Long, kind: com.example.musicplayer.data.local.entity.BatchJobKind): BatchJobEntity?
+
+    @Query("SELECT * FROM batch_jobs WHERE status IN (:statuses) ORDER BY created_at ASC")
+    suspend fun getJobsInStates(statuses: List<BatchJobStatus>): List<BatchJobEntity>
+
     @Query("SELECT * FROM batch_jobs ORDER BY created_at DESC, job_id ASC")
     fun observeJobs(): Flow<List<BatchJobEntity>>
 
@@ -103,6 +113,31 @@ interface BatchJobDao {
         outputMediaId: Long,
         outputPath: String,
     ): Int
+
+    @Query(
+        "UPDATE batch_job_items SET selected_video_id = :videoId, " +
+            "selected_video_canonical_url = :canonicalUrl, status = :status, " +
+            "last_error_code = NULL, last_error_message = NULL, next_retry_at = NULL " +
+            "WHERE item_id = :itemId",
+    )
+    suspend fun setItemSelection(
+        itemId: Long,
+        videoId: String,
+        canonicalUrl: String,
+        status: BatchJobItemStatus,
+    )
+
+    @Query(
+        "UPDATE batch_job_items SET status = 'CANCELLED', next_retry_at = NULL " +
+            "WHERE job_id = :jobId AND status NOT IN ('SUCCEEDED', 'FAILED', 'SKIPPED', 'CANCELLED')",
+    )
+    suspend fun cancelNonTerminalItems(jobId: String)
+
+    @Query(
+        "UPDATE batch_job_items SET status = 'QUEUED', next_retry_at = NULL " +
+            "WHERE job_id = :jobId AND status = 'DOWNLOADING'",
+    )
+    suspend fun recoverInterruptedItems(jobId: String)
 
     @Query("SELECT COUNT(*) FROM batch_jobs")
     suspend fun countJobs(): Int
