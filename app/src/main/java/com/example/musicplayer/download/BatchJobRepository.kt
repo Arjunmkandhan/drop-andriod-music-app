@@ -74,7 +74,7 @@ class BatchJobRepository(
         require(manifest.tracks.all { it.occurrenceKey.isNotBlank() && it.title.isNotBlank() } &&
             manifest.tracks.map { it.occurrenceKey }.distinct().size == manifest.tracks.size
         ) { "The manifest contains blank or duplicate occurrence identities." }
-        require(manifest.tracks.map { it.sourcePosition }.sorted() == manifest.tracks.indices.toList()) {
+        require(manifest.tracks.map { it.sourcePosition } == manifest.tracks.indices.toList()) {
             "Manifest source positions must be a complete zero-based ordering."
         }
         require(entryIds == null || entryIds.isNotEmpty()) { "A batch job must contain at least one selected occurrence." }
@@ -201,7 +201,7 @@ class BatchJobRepository(
                     BatchJobStatus.FAILED,
                 ) &&
                 database.batchJobDao().getJobItems(latestJob.jobId).map { it.entryId }.toSet() ==
-                    activeEntries.map { it.entryId }.toSet()
+                    (entryIds ?: activeEntries.map { it.entryId }.toSet())
             ) {
                 latestJob
             } else {
