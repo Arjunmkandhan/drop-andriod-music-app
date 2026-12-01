@@ -1,0 +1,215 @@
+package com.example.musicplayer.download
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.musicplayer.data.local.AppDatabase
+import com.example.musicplayer.data.local.entity.DynamicPlaylistEntity
+import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity
+import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryState
+import com.example.musicplayer.data.local.entity.MediaItemEntity
+import com.example.musicplayer.data.local.entity.MediaType
+import com.example.musicplayer.data.source.ManifestCompleteness
+import com.example.musicplayer.data.source.PlaylistManifest
+import com.example.musicplayer.data.source.PlaylistMetadata
+import com.example.musicplayer.data.source.PlaylistSourceIdentity
+import com.example.musicplayer.data.source.PlaylistTrackOccurrence
+import com.example.musicplayer.data.source.SourceProvider
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class DynamicPlaylistSyncReconciliationTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private lateinit var database: AppDatabase
+    private lateinit var repository: BatchJobRepository
+
+    @Before
+    fun setUp() {
+        database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        repository = BatchJobRepository(context, database)
+    }
+
+    @After
+    fun tearDown() {
+        if (::database.isInitialized) database.close()
+    }
+
+    @Test
+    fun completeManifestAddsReordersReactivatesAndArchivesAtomically() = runBlocking {
+        val now = System.currentTimeMillis()
+        val playlistId = database.dynamicPlaylistDao().insertPlaylist(
+            DynamicPlaylistEntity(
+                provider = SourceProvider.YOUTUBE,
+                remotePlaylistId = "PL-sync-test",
+                canonicalUrl = "https://www.youtube.com/playlist?list=PL-sync-test",
+                displayName = "Before sync",
+                directoryPath = context.cacheDir.absolutePath,
+                orderedEnabled = true,
+                dynamicSyncEnabled = true,
+                createdAt = now,
+                updatedAt = now,
+                lastSuccessfulSyncAt = null,
+            ),
+        )
+        val retainedMediaId = database.mediaDao().upsert(
+            MediaItemEntity(
+                filePath = context.cacheDir.absolutePath + "/retained.mp3",
+                folderPath = context.cacheDir.absolutePath,
+                title = "Re-added track",
+                artist = "Artist",
+                album = "Album",
+                durationMs = 1000,
+                sizeBytes = 100,
+                dateAddedSec = now / 1000,
+                mediaType = MediaType.AUDIO,
+            ),
+        )
+        val keptId = insertEntry(playlistId, "youtube:PL-sync-test:track:kept", 0, 0, "Kept")
+        val removedId = insertEntry(playlistId, "youtube:PL-sync-test:track:removed", 1, 1, "Removed")
+        val archivedId = insertEntry(
+            playlistId,
+            "youtube:PL-sync-test:track:restored",
+            2,
+            2,
+            "Restored",
+            mediaId = retainedMediaId,
+            state = DynamicPlaylistEntryState.ARCHIVED,
+            archivedAt = now - 1000,
+        )
+
+        val commit = repository.reconcileSyncManifest(
+            playlistId,
+            manifest(
+                track("youtube:PL-sync-test:track:restored", 0, "Restored again"),
+                track("youtube:PL-sync-test:track:kept", 1, "Kept updated"),
+                track("youtube:PL-sync-test:track:new", 2, "New track"),
+            ),
+        )
+
+        assertEquals(1, commit.addedOccurrences)
+        assertEquals(1, commit.reactivatedOccurrences)
+        assertEquals(1, commit.archivedOccurrences)
+        val entries = database.dynamicPlaylistDao().getEntriesIncludingArchived(playlistId).associateBy { it.entryId }
+        assertEquals(DynamicPlaylistEntryState.ACTIVE, entries[keptId]?.state)
+        assertEquals(1, entries[keptId]?.sourcePosition)
+        assertEquals("Kept updated", entries[keptId]?.title)
+        assertEquals(DynamicPlaylistEntryState.ARCHIVED, entries[removedId]?.state)
+        assertEquals(DynamicPlaylistEntryState.ACTIVE, entries[archivedId]?.state)
+        assertEquals(0, entries[archivedId]?.sourcePosition)
+        assertEquals(2, entries[archivedId]?.customPosition)
+        assertEquals(retainedMediaId, entries[archivedId]?.mediaId)
+
+        val job = commit.downloadJob
+        assertNotNull(job)
+        assertEquals(com.example.musicplayer.data.local.entity.BatchJobKind.SYNC_ADDITIONS, job?.kind)
+        val jobItems = database.batchJobDao().getJobItems(job!!.jobId)
+        assertEquals(1, jobItems.size)
+        val addedEntry = entries.values.single { it.occurrenceKey == "youtube:PL-sync-test:track:new" }
+        assertEquals(addedEntry.entryId, jobItems.single().entryId)
+        assertEquals(now, database.dynamicPlaylistDao().getPlaylist(playlistId)?.lastSuccessfulSyncAt)
+    }
+
+    @Test
+    fun incompleteManifestCannotChangeEntriesOrSyncTimestamp() = runBlocking {
+        val now = System.currentTimeMillis()
+        val playlistId = database.dynamicPlaylistDao().insertPlaylist(
+            DynamicPlaylistEntity(
+                provider = SourceProvider.YOUTUBE,
+                remotePlaylistId = "PL-incomplete",
+                canonicalUrl = "https://www.youtube.com/playlist?list=PL-incomplete",
+                displayName = "Protected",
+                directoryPath = context.cacheDir.absolutePath,
+                orderedEnabled = true,
+                dynamicSyncEnabled = true,
+                createdAt = now,
+                updatedAt = now,
+                lastSuccessfulSyncAt = null,
+            ),
+        )
+        insertEntry(playlistId, "youtube:PL-incomplete:track:existing", 0, 0, "Existing")
+        val before = database.dynamicPlaylistDao().getEntriesIncludingArchived(playlistId)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                repository.reconcileSyncManifest(
+                    playlistId,
+                    manifest(
+                        track("youtube:PL-incomplete:track:existing", 0, "Should not overwrite"),
+                        completeness = ManifestCompleteness.INCOMPLETE,
+                    ),
+                )
+            }
+        }
+
+        assertEquals(before, database.dynamicPlaylistDao().getEntriesIncludingArchived(playlistId))
+        assertNull(database.dynamicPlaylistDao().getPlaylist(playlistId)?.lastSuccessfulSyncAt)
+        assertEquals(0, database.batchJobDao().countJobs())
+    }
+
+    private suspend fun insertEntry(
+        playlistId: Long,
+        key: String,
+        sourcePosition: Int,
+        customPosition: Int,
+        title: String,
+        mediaId: Long? = null,
+        state: DynamicPlaylistEntryState = DynamicPlaylistEntryState.ACTIVE,
+        archivedAt: Long? = null,
+    ): Long = database.dynamicPlaylistDao().insertEntry(
+        DynamicPlaylistEntryEntity(
+            playlistId = playlistId,
+            occurrenceKey = key,
+            providerTrackId = key.substringAfterLast(':'),
+            duplicateOrdinal = 0,
+            sourcePosition = sourcePosition,
+            customPosition = customPosition,
+            title = title,
+            creator = "Artist",
+            durationMs = 1000,
+            canonicalTrackUrl = "https://www.youtube.com/watch?v=abcdefghijk",
+            matchSnapshotJson = null,
+            mediaId = mediaId,
+            state = state,
+            archivedAt = archivedAt,
+            lastSeenInRemoteAt = System.currentTimeMillis(),
+        ),
+    )
+
+    private fun track(key: String, position: Int, title: String) = PlaylistTrackOccurrence(
+        occurrenceKey = key,
+        sourcePosition = position,
+        providerTrackId = key.substringAfterLast(':'),
+        title = title,
+        creator = "Artist",
+        durationMs = 1000,
+        canonicalTrackUrl = "https://www.youtube.com/watch?v=abcdefghijk",
+    )
+
+    private fun manifest(
+        vararg tracks: PlaylistTrackOccurrence,
+        completeness: ManifestCompleteness = ManifestCompleteness.COMPLETE,
+    ) = PlaylistManifest(
+        identity = PlaylistSourceIdentity(
+            provider = SourceProvider.YOUTUBE,
+            playlistId = "PL-sync-test",
+            canonicalUrl = "https://www.youtube.com/playlist?list=PL-sync-test",
+        ),
+        metadata = PlaylistMetadata("After sync", "Creator", null),
+        tracks = tracks.toList(),
+        declaredTrackCount = tracks.size,
+        observedTrackCount = tracks.size,
+        paginationComplete = completeness == ManifestCompleteness.COMPLETE,
+        completeness = completeness,
+    )
+}
