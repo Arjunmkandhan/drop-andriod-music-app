@@ -44,6 +44,8 @@ import com.example.musicplayer.ui.components.FullPlayerSheet
 import com.example.musicplayer.ui.components.MiniPlayerBar
 import com.example.musicplayer.ui.browse.BrowseScreen
 import com.example.musicplayer.ui.more.MoreScreen
+import com.example.musicplayer.ui.linkimport.LinkImportScreen
+import com.example.musicplayer.ui.linkimport.LinkImportViewModel
 import com.example.musicplayer.ui.playlists.PlaylistDetailScreen
 import com.example.musicplayer.ui.playlists.PlaylistViewModel
 import com.example.musicplayer.ui.playlists.PlaylistsScreen
@@ -70,6 +72,7 @@ private enum class TopTab(
 private const val ROUTE_PLAYLIST_DETAIL = "playlist_detail/{playlistId}"
 private const val ROUTE_SETTINGS = "more/settings"
 private const val ROUTE_ABOUT = "more/about"
+private const val ROUTE_LINK_IMPORT = "more/add-song"
 
 /**
  * Root navigation host for Songs, Videos, Browse, Playlists, YouTube, and More.
@@ -81,6 +84,7 @@ fun AppNavGraph(
     videosViewModel: VideosViewModel,
     playlistViewModel: PlaylistViewModel,
     youTubeViewModel: YouTubeViewModel,
+    linkImportViewModel: LinkImportViewModel,
     playerController: PlayerController,
     settingsRepository: AppSettingsRepository,
 ) {
@@ -107,7 +111,7 @@ fun AppNavGraph(
                         val selected = currentDestination?.hierarchy?.any { destination ->
                             destination.route == tab.route ||
                                 (tab == TopTab.PLAYLISTS && destination.route == ROUTE_PLAYLIST_DETAIL) ||
-                                (tab == TopTab.MORE && destination.route in setOf(ROUTE_SETTINGS, ROUTE_ABOUT))
+                                (tab == TopTab.MORE && destination.route in setOf(ROUTE_SETTINGS, ROUTE_ABOUT, ROUTE_LINK_IMPORT))
                         } == true
 
                         NavigationBarItem(
@@ -188,6 +192,7 @@ fun AppNavGraph(
                 MoreScreen(
                     onSettingsClick = { navController.navigate(ROUTE_SETTINGS) },
                     onAboutClick = { navController.navigate(ROUTE_ABOUT) },
+                    onAddSongClick = { navController.navigate(ROUTE_LINK_IMPORT) },
                 )
             }
 
@@ -200,6 +205,13 @@ fun AppNavGraph(
 
             composable(ROUTE_ABOUT) {
                 AboutScreen(onBack = { navController.popBackStack() })
+            }
+
+            composable(ROUTE_LINK_IMPORT) {
+                LinkImportScreen(
+                    viewModel = linkImportViewModel,
+                    onBack = { navController.popBackStack() },
+                )
             }
         }
     }
