@@ -212,6 +212,9 @@ class BatchJobRepository(
             val snapshot = matchCodec.decode(snapshotJson).selectCandidate(candidateId)
             val selected = snapshot.candidates.first { it.candidateId == candidateId }
             database.dynamicPlaylistDao().updateEntry(entry.copy(matchSnapshotJson = matchCodec.encode(snapshot)))
+            require(item.status == BatchJobItemStatus.AWAITING_SELECTION) {
+                "This occurrence is not waiting for a candidate selection."
+            }
             database.batchJobDao().setItemSelection(
                 item.itemId,
                 selected.video.videoId,
@@ -225,12 +228,17 @@ class BatchJobRepository(
                 null,
             )
         }
-        enqueue(jobId)
+        enqueue(jobId, ExistingWorkPolicy.REPLACE)
     }
 
     /** Retries only one failed item; successful siblings and their output files remain untouched. */
     suspend fun retryItem(jobId: String, entryId: Long) {
         database.withTransaction {
+            val parent = database.batchJobDao().getJob(jobId)
+                ?: throw IllegalArgumentException("Batch job does not exist.")
+            require(parent.status == BatchJobStatus.COMPLETED_WITH_ERRORS ||
+                parent.status == BatchJobStatus.FAILED
+            ) { "Finish or pause the current job before manually retrying an item." }
             val item = database.batchJobDao().getJobItem(jobId, entryId)
                 ?: throw IllegalArgumentException("Batch job item does not exist.")
             require(item.status == BatchJobItemStatus.FAILED) {
@@ -251,7 +259,30 @@ class BatchJobRepository(
                 null,
             )
         }
-        enqueue(jobId)
+        enqueue(jobId, ExistingWorkPolicy.REPLACE)
+    }
+
+    /** Resumes a rate-limited job and clears its item-level cooldowns. */
+    suspend fun resumePausedJob(jobId: String) {
+        database.withTransaction {
+            val job = database.batchJobDao().getJob(jobId)
+                ?: throw IllegalArgumentException("Batch job does not exist.")
+            require(job.status == BatchJobStatus.PAUSED_RATE_LIMITED) {
+                "Only a rate-limited batch job can be resumed."
+            }
+            database.batchJobDao().getJobItems(jobId)
+                .filter { it.status == BatchJobItemStatus.RETRY_WAIT }
+                .forEach { item ->
+                    database.batchJobDao().updateItemProgress(
+                        item.itemId, BatchJobItemStatus.QUEUED, item.attemptCount,
+                        null, null, null,
+                    )
+                }
+            database.batchJobDao().updateJobStatus(
+                jobId, BatchJobStatus.QUEUED, System.currentTimeMillis(), null,
+            )
+        }
+        enqueue(jobId, ExistingWorkPolicy.REPLACE)
     }
 
     suspend fun cancelJob(jobId: String) {
@@ -274,7 +305,10 @@ class BatchJobRepository(
         ).forEach { enqueue(it.jobId) }
     }
 
-    private fun enqueue(jobId: String) {
+    private fun enqueue(
+        jobId: String,
+        policy: ExistingWorkPolicy = ExistingWorkPolicy.KEEP,
+    ) {
         val request = OneTimeWorkRequestBuilder<PlaylistBatchWorker>()
             .setInputData(workDataOf(PlaylistBatchWorker.KEY_JOB_ID to jobId))
             .setConstraints(
@@ -285,7 +319,7 @@ class BatchJobRepository(
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, RATE_LIMIT_BACKOFF_SECONDS, TimeUnit.SECONDS)
             .addTag(PlaylistBatchWorker.WORK_TAG)
             .build()
-        workManager.enqueueUniqueWork(uniqueWorkName(jobId), ExistingWorkPolicy.KEEP, request)
+        workManager.enqueueUniqueWork(uniqueWorkName(jobId), policy, request)
     }
 
     private fun uniqueWorkName(jobId: String) = "dynamic-playlist-batch-$jobId"
