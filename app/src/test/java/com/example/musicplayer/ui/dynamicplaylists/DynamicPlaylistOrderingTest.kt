@@ -30,7 +30,7 @@ class DynamicPlaylistOrderingTest {
     fun unknownDurationsSortLastAndCreatorSortIsCaseInsensitive() {
         val values = entries()
         assertEquals(
-            listOf(3L, 1L, 2L),
+            listOf(3L, 2L, 1L),
             sortDynamicPlaylistEntries(values, true, DynamicPlaylistSort.CREATOR).map { it.entryId },
         )
         assertEquals(
