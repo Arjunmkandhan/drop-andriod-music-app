@@ -284,3 +284,15 @@
 - Implemented generic bounded NewPipe page pagination for YouTube and YouTube Music, with a production NewPipe PlaylistInfo page source and injectable page source for tests.
 - Added Gson dependency for deterministic JSON parsing; no OAuth, cookies, API keys, Room, UI, or download paths were added/changed.
 - Added Spotify fixture tests and NewPipe pagination fake tests. BATCH-02 CI verification is pending; issue #6 remains open and locks remain active.
+
+
+## [2026-12-01 IST] [GPT-6] — Android CI audit and BATCH-02 verified
+- Audited Android CI run #70: setup succeeded, but Kotlin compilation failed in both debug and release. Production errors were the NewPipe first-page return type (SourcePlaylistPage<Page> instead of SourcePlaylistPage<NewPipePageCursor>) and nullable Spotify track wrapper access.
+- Corrected the NewPipe cursor return type and made malformed/null Spotify track wrappers become incomplete manifest entries rather than dereferencing null.
+- The next run exposed ambiguous generic cursor types in NewPipe fake-page test fixtures. Added explicit SourcePlaylistPage<String> type arguments throughout the fixtures.
+- Audited CI behavior: the original combined Gradle command used fail-fast behavior, so unrelated requested checks could be skipped after the first failed task. Added --continue, --stacktrace, a 30-minute timeout, manual workflow dispatch, per-PR concurrency cancellation, and changed missing artifact handling from ignore to warn.
+- Android CI run #74 verified the corrected code: 57 JVM tests passed (0 failures, 0 skipped), lint completed (0 errors, 48 warnings), and debug assembly passed. Release packaging failed transiently at :app:packageRelease; no underlying cause was present in the default failure summary.
+- Added stacktrace diagnostics and reran. Android CI run #75 passed all configured tasks: :app:testDebugUnitTest, :app:lintDebug, :app:assembleDebug, and :app:assembleRelease. The earlier release packaging failure was not reproduced; no root cause is claimed.
+- No BATCH-02 live provider smoke test was run. Spotify public embed limits remain explicit: missing totals or the embed item cap produce INCOMPLETE manifests. NewPipe YouTube Music compatibility still requires real-device/provider smoke testing.
+- Closed issue #6, released BATCH-02 locks, and updated TASKS.md, BATCH_DYNAMIC_PLAYLIST_TASKS.md, SHARED.md and PR #19.
+- Next: BATCH-03 deterministic YouTube candidate matching, ranking and serializable manual override contract. Do not modify YouTubeRepository existing search/browse/stream behavior.
