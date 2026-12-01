@@ -183,7 +183,8 @@ interface BatchJobDao {
 
     @Query(
         "UPDATE batch_job_items SET status = 'DOWNLOADING', attempt_count = attempt_count + 1, " +
-            "next_retry_at = NULL WHERE item_id = :itemId " +
+            "last_error_code = NULL, last_error_message = NULL, next_retry_at = NULL " +
+            "WHERE item_id = :itemId " +
             "AND status IN ('PENDING', 'QUEUED', 'RETRY_WAIT') " +
             "AND (next_retry_at IS NULL OR next_retry_at <= :now)",
     )
