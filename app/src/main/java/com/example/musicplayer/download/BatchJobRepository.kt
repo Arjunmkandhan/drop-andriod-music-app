@@ -116,7 +116,16 @@ class BatchJobRepository(
             // Do not mutate a manifest underneath a running job: its item set was snapshotted
             // in the same transaction as job creation and must remain stable for this execution.
             val activeJob = database.batchJobDao().findActiveJob(playlist.playlistId)
-            if (activeJob != null) return@withTransaction activeJob
+            if (activeJob != null) {
+                if (entryIds != null) {
+                    val activeEntryIds = database.batchJobDao().getJobItems(activeJob.jobId)
+                        .map { it.entryId }.toSet()
+                    require(entryIds.all { it in activeEntryIds }) {
+                        "Another job is already active for this playlist and does not contain all requested occurrences."
+                    }
+                }
+                return@withTransaction activeJob
+            }
 
             val previousEntries = playlistDao.getEntriesIncludingArchived(playlist.playlistId)
                 .associateBy { it.occurrenceKey }
@@ -173,8 +182,13 @@ class BatchJobRepository(
                     updatedAt = now,
                     lastError = null,
                 )
-                val entries = playlistDao.getActiveEntries(playlist.playlistId)
-                    .filter { entryIds == null || it.entryId in entryIds }
+                val activeEntries = playlistDao.getActiveEntries(playlist.playlistId)
+                if (entryIds != null) {
+                    require(activeEntries.count { it.entryId in entryIds } == entryIds.size) {
+                        "One or more selected occurrences do not belong to this playlist."
+                    }
+                }
+                val entries = activeEntries.filter { entryIds == null || it.entryId in entryIds }
                 val items = entries.map { entry ->
                     BatchJobItemEntity(
                         jobId = jobId,
@@ -259,6 +273,22 @@ class BatchJobRepository(
                 BatchJobStatus.QUEUED,
                 System.currentTimeMillis(),
                 null,
+            )
+        }
+        enqueue(jobId, ExistingWorkPolicy.REPLACE)
+    }
+
+    /** Restarts unfinished/failed work after a job-level failure; successful outputs are preserved. */
+    suspend fun restartJob(jobId: String) {
+        database.withTransaction {
+            val job = database.batchJobDao().getJob(jobId)
+                ?: throw IllegalArgumentException("Batch job does not exist.")
+            require(job.status == BatchJobStatus.FAILED ||
+                job.status == BatchJobStatus.COMPLETED_WITH_ERRORS
+            ) { "Only a failed or completed-with-errors job can be restarted." }
+            database.batchJobDao().resetItemsForJobRestart(jobId)
+            database.batchJobDao().updateJobStatus(
+                jobId, BatchJobStatus.QUEUED, System.currentTimeMillis(), null,
             )
         }
         enqueue(jobId, ExistingWorkPolicy.REPLACE)
