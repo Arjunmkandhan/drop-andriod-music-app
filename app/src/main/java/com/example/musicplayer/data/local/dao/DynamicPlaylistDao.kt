@@ -91,6 +91,13 @@ interface DynamicPlaylistDao {
     )
     suspend fun updateLastSeen(entryId: Long, seenAt: Long)
 
+    /** Links a published local media file to one exact remote occurrence. */
+    @Query(
+        "UPDATE dynamic_playlist_entries SET media_id = :mediaId " +
+            "WHERE playlist_id = :playlistId AND entry_id = :entryId",
+    )
+    suspend fun attachMediaToEntry(playlistId: Long, entryId: Long, mediaId: Long): Int
+
     @Query(
         "UPDATE dynamic_playlist_entries SET custom_position = :position " +
             "WHERE playlist_id = :playlistId AND entry_id = :entryId",
