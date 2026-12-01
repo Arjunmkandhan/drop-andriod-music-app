@@ -33,7 +33,12 @@ class SpotifyEmbedPlaylistParser : PlaylistSourceParser {
                 val embedUrl = "https://open.spotify.com/embed/playlist/${source.playlistId}"
                 val request = Request.Builder()
                     .url(embedUrl)
-                    .header("Accept", "text/html")
+                    .header("Accept", "text/html,application/xhtml+xml")
+                    .header(
+                        "User-Agent",
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+                            "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                    )
                     .get()
                     .build()
 
