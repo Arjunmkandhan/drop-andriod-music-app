@@ -142,7 +142,7 @@ class SpotifyEmbedPlaylistParser(
         }
     }
 
-    private fun httpFailure(code: Int, retryAfter: String?): PlaylistParseResult {
+    internal fun httpFailure(code: Int, retryAfter: String?): PlaylistParseResult {
         val retrySeconds = retryAfter?.toLongOrNull()?.coerceAtLeast(0L)
         return when (code) {
             401, 403 -> failure(
