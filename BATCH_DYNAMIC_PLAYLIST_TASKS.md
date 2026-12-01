@@ -15,7 +15,7 @@
 - Any remote manifest that is private, unavailable, rate-limited, or incomplete must abort reconciliation before local DB/filesystem mutation.
 
 ## Implementation status note
-`IMPLEMENTED — local validation pending` means the coding and focused test additions are committed, but CI/build execution was deliberately deferred at the user's request. Do not treat it as a verified device/build pass.
+`IMPLEMENTED — CI remediation in progress` means the code and focused tests exist, but the full CI/device gate has not passed. Do not treat it as a verified build or device pass.
 
 ## Tickets and dependency order
 
@@ -38,7 +38,7 @@
 | BATCH-14 | End-to-end regression, API/device matrix, 200-track resilience; post-feature read-only audit delta. | 01..13 | Unit tests, lint, assemble, device acceptance, audit |
 
 ## Ticket status
-BATCH-00 through BATCH-03 are DONE and CI-verified as recorded above. BATCH-04 through BATCH-07 implementation is complete; focused migration/DAO, publisher/registration and job-state tests are committed, and Room schema v2 is checked in. The user explicitly requested BATCH-06/07 implementation before local validation and instructed us to skip CI. These four tickets are marked IMPLEMENTED with local validation pending, not represented as CI-verified. Issues #8 through #11 remain open for validation follow-up. BATCH-08 is dependency-satisfied but held until the user completes local build/device validation and gives the next instruction.
+BATCH-00 through BATCH-03 are DONE and CI-verified as recorded above. BATCH-04 through BATCH-07 implementation is complete; focused migration/DAO, publisher/registration and job-state tests are committed, and Room schema v2 is checked in. The user now requires full BATCH-04..07 CI verification and regression hardening before BATCH-08/09. CI run #144 passed JVM tests/lint/debug+release assembly but emulator instrumentation failed before test execution due ADB device offline/Broken pipe. A Room serialization BOM mismatch has been diagnosed and fixed in source; emulator stability changes and additional state/retry regression tests are committed but await CI execution. BATCH-04..07 remain locked and unverified; BATCH-08/09 remain blocked. The user explicitly requested BATCH-06/07 implementation before local validation and instructed us to skip CI. These four tickets are marked IMPLEMENTED with local validation pending, not represented as CI-verified. Issues #8 through #11 remain open for validation follow-up. BATCH-08 is dependency-satisfied but held until the user completes local build/device validation and gives the next instruction.
 
 
 ## BATCH-04 implementation handoff
