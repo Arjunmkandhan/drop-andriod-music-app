@@ -9,6 +9,7 @@ import androidx.room.Update
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntity
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryState
+import com.example.musicplayer.data.local.entity.MediaItemEntity
 import com.example.musicplayer.data.source.SourceProvider
 import kotlinx.coroutines.flow.Flow
 
@@ -70,6 +71,16 @@ interface DynamicPlaylistDao {
             "WHERE playlist_id = :playlistId ORDER BY source_position ASC, entry_id ASC",
     )
     suspend fun getEntriesIncludingArchived(playlistId: Long): List<DynamicPlaylistEntryEntity>
+
+    /** Returns one media row per active occurrence; repeated songs intentionally remain repeated. */
+    @Query(
+        "SELECT media_items.* FROM dynamic_playlist_entries " +
+            "INNER JOIN media_items ON media_items.media_id = dynamic_playlist_entries.media_id " +
+            "WHERE dynamic_playlist_entries.playlist_id = :playlistId " +
+            "AND dynamic_playlist_entries.state = 'ACTIVE' " +
+            "AND dynamic_playlist_entries.media_id IS NOT NULL",
+    )
+    suspend fun getPlayableMedia(playlistId: Long): List<MediaItemEntity>
 
     @Query(
         "SELECT entry_id FROM dynamic_playlist_entries " +
