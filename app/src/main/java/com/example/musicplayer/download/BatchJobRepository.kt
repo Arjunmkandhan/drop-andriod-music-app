@@ -290,7 +290,7 @@ class BatchJobRepository(
      * Reconciles a fully validated remote manifest and creates any required additions job
      * in the same Room transaction. WorkManager is enqueued only after the commit succeeds.
      */
-    suspend fun reconcileAndQueueSync(
+    suspend fun reconcileSyncManifest(
         playlistId: Long,
         manifest: PlaylistManifest,
     ): DynamicPlaylistSyncCommit {
@@ -423,8 +423,14 @@ class BatchJobRepository(
             )
         }
 
-        commit.downloadJob?.let { enqueue(it.jobId) }
         return commit
+    }
+
+    suspend fun enqueueCommittedJob(jobId: String) {
+        val job = database.batchJobDao().getJob(jobId)
+            ?: throw IllegalArgumentException("Committed batch job does not exist.")
+        require(job.status == BatchJobStatus.QUEUED) { "Only a queued batch job can be enqueued." }
+        enqueue(jobId)
     }
 
     private fun validateSyncManifest(manifest: PlaylistManifest) {
