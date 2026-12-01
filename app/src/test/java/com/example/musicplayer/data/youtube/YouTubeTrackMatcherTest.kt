@@ -189,6 +189,7 @@ class YouTubeTrackMatcherTest {
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking { matcher.findCandidates(input(), maxCandidates = 0) }
         }
+        Unit
     }
 
     @Test
