@@ -262,3 +262,14 @@
 - Fresh PR #19 workflow on the documentation-only feature branch remained in progress at closeout. No application runtime files or dependencies changed after the verified app baseline.
 - BATCH-00 marked DONE; GitHub issue #4 closed. BATCH-01 and BATCH-05 are the next eligible tasks. BATCH-04 remains blocked by BATCH-01; all other tickets remain dependency-blocked.
 - PR #19 remains draft/open for review of the feature plan and architecture documentation; it has not been merged.
+
+
+## [2026-12-01 IST] [GPT-6] — BATCH-01 URL classification implementation (verification pending)
+- Claimed BATCH-01 source/test file locks in SHARED.md and marked the ticket IN_PROGRESS.
+- Added `data/source/SourceUrlClassifier.kt` with provider-neutral Track, Playlist, TrackWithPlaylistContext, SystemList, Unsupported, UnknownSource and Malformed results.
+- Added exact host allowlists for Spotify, YouTube and YouTube Music; HTTP(S)/credential/port validation; locale-path and query-order handling; YouTube video/list ambiguity; RD*/LM/WL system-list detection; and canonical URLs.
+- Added an injected, one-hop OkHttp share redirect resolver with automatic redirects disabled, same-provider host validation, bounded hops, loop detection, and cancellation propagation.
+- Added deterministic unit tests for provider links, malformed IDs/URLs, deceptive hosts, query ordering, locale paths, short links, system lists, redirect allowlisting, loops and hop limits.
+- No provider extraction, persistence, UI or downloader changes; no dependencies added.
+- Validation: the latest branch head has no reported CI run. The current execution environment has Java 21 but no Gradle installation or Android SDK, and network access is unavailable, so tests/build could not be run here. BATCH-01 remains IN_PROGRESS and issue #5 remains open until CI/build verification is recorded.
+- Next: obtain a fresh CI run for the latest branch head; fix any failures, then release the lock and close issue #5 only after `testDebugUnitTest` and `assembleDebug` pass. BATCH-05 remains the next independent task.
