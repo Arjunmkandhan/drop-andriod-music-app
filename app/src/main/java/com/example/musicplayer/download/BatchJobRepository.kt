@@ -62,7 +62,11 @@ class BatchJobRepository(
             "An incomplete playlist manifest cannot create or update a batch job."
         }
         require(manifest.tracks.isNotEmpty()) { "The playlist contains no downloadable tracks." }
-        require(manifest.metadata.title.isNotBlank() && manifest.identity.playlistId.isNotBlank()) {
+        require(
+            manifest.metadata.title.isNotBlank() &&
+                manifest.identity.playlistId.isNotBlank() &&
+                manifest.identity.canonicalUrl.isNotBlank()
+        ) {
             "Playlist identity and title must not be blank."
         }
         require(manifest.observedTrackCount == manifest.tracks.size) {
@@ -74,6 +78,15 @@ class BatchJobRepository(
         require(manifest.tracks.all { it.occurrenceKey.isNotBlank() && it.title.isNotBlank() } &&
             manifest.tracks.map { it.occurrenceKey }.distinct().size == manifest.tracks.size
         ) { "The manifest contains blank or duplicate occurrence identities." }
+        require(manifest.tracks.all { track ->
+            when (manifest.identity.provider) {
+                com.example.musicplayer.data.source.SourceProvider.YOUTUBE,
+                com.example.musicplayer.data.source.SourceProvider.YOUTUBE_MUSIC ->
+                    !track.canonicalTrackUrl.isNullOrBlank()
+                com.example.musicplayer.data.source.SourceProvider.SPOTIFY ->
+                    !track.providerTrackId.isNullOrBlank() || !track.canonicalTrackUrl.isNullOrBlank()
+            }
+        }) { "One or more source tracks do not contain a stable provider identity." }
         require(manifest.tracks.map { it.sourcePosition } == manifest.tracks.indices.toList()) {
             "Manifest source positions must be a complete zero-based ordering."
         }
@@ -193,6 +206,11 @@ class BatchJobRepository(
             }
 
             val activeEntries = playlistDao.getActiveEntries(playlist.playlistId)
+            if (entryIds != null) {
+                require(activeEntries.count { it.entryId in entryIds } == entryIds.size) {
+                    "One or more selected occurrences do not belong to this playlist."
+                }
+            }
             val latestJob = database.batchJobDao().findLatestJob(playlist.playlistId, kind)
             if (latestJob != null &&
                 latestJob.status in setOf(
@@ -218,11 +236,6 @@ class BatchJobRepository(
                     updatedAt = now,
                     lastError = null,
                 )
-                if (entryIds != null) {
-                    require(activeEntries.count { it.entryId in entryIds } == entryIds.size) {
-                        "One or more selected occurrences do not belong to this playlist."
-                    }
-                }
                 val entries = activeEntries.filter { entryIds == null || it.entryId in entryIds }
                 val items = entries.map { entry ->
                     BatchJobItemEntity(
