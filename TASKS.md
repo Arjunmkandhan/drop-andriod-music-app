@@ -118,7 +118,7 @@
 | BATCH-00 | Baseline verification and contract review; no feature code | None | — | DONE (equivalent app source tree CI passed) |
 | BATCH-01 | URL classification and provider-neutral source models | BATCH-00 | DONE (CI #49 passed) |
 | BATCH-02 | Public Spotify/YT/YT Music manifest resolvers with completeness/pagination guard | BATCH-01 | DONE (CI #75 passed) |
-| BATCH-03 | Deterministic YouTube track matcher and candidate override contract | BATCH-01 | TODO |
+| BATCH-03 | Deterministic YouTube track matcher and candidate override contract | BATCH-01 | DONE (CI #86 passed) |
 | BATCH-04 | Room v1→v2 migration; dynamic playlist, occurrence manifest, batch job/item schema and DAOs | BATCH-00, BATCH-01 | TODO |
 | BATCH-05 | Atomic playlist-folder publisher and batch media-library registration | BATCH-00 | TODO |
 | BATCH-06 | Durable batch job repository/state machine, idempotence and restart recovery | BATCH-02..BATCH-05 | BLOCKED |
