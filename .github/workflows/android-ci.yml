@@ -91,6 +91,13 @@ jobs:
           gradle-version: "9.5.0"
           validate-wrappers: false
 
+      # Diagnose runtime ABI conflicts in Room's schema serializer before emulator tests.
+      - name: Inspect Room and Kotlin serialization test dependencies
+        run: |
+          gradle :app:dependencyInsight --dependency androidx.room:room-testing --configuration debugAndroidTestRuntimeClasspath
+          gradle :app:dependencyInsight --dependency kotlinx-serialization-core --configuration debugAndroidTestRuntimeClasspath
+          gradle :app:dependencyInsight --dependency kotlinx-serialization-json --configuration debugAndroidTestRuntimeClasspath
+
       - name: Run Room migration and DAO instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
