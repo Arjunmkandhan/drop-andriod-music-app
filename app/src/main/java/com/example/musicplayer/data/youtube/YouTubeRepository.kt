@@ -123,8 +123,10 @@ class YouTubeRepository {
                     .groupBy { it.height }
                     .toSortedMap(compareByDescending { it })
 
-                bestByResolution.forEach { (height, candidates) ->
-                    val preferred = selectBestAdaptiveVideo(candidates) ?: return@forEach
+                if (bestM4aAudioUrl != null) {
+                    bestByResolution.forEach { (height, candidates) ->
+                        if (height < 480) return@forEach
+                        val preferred = selectBestAdaptiveVideo(candidates) ?: return@forEach
                     val resLabel = preferred.getResolution().orEmpty().ifBlank { "${height}p" }
                     val friendlyTag = when {
                         height >= 2160 -> "$resLabel (4K)"
@@ -141,8 +143,9 @@ class YouTubeRepository {
                         extension = ext,
                         sizeBytes = preferred.itagItem?.contentLength?.coerceAtLeast(0L) ?: 0L,
                         streamUrl = preferred.content,
-                        pairedAudioUrl = if (height >= 480) bestM4aAudioUrl else null,
+                        pairedAudioUrl = bestM4aAudioUrl,
                     )
+                    }
                 }
 
                 // 3. Audio-only streams (M4A and Opus/WebM sorted by bitrate descending).
