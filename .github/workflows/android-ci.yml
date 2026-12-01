@@ -99,7 +99,66 @@ jobs:
           ANDROID_TEST_CORE="$(gradle -q :app:dependencyInsight --dependency kotlinx-serialization-core --configuration debugAndroidTestRuntimeClasspath)"
           printf '%s\n' "$DEBUG_CORE"
           printf '%s\n' "$ANDROID_TEST_CORE"
-          printf '%s\n' "$DEBUG_CORE" | grep -Eq '^org\.jetbrains\.kotlinx:kotlinx-serialization-core(-jvm)?:1\.8\.1$'
+          printf '%s\n' "$DEBUG_CORE" | grep -E '^org\.jetbrains\.kotlinx:kotlinx-serialization-core(-jvm)?:1\.8\.1
+          printf '%s\n' "$ANDROID_TEST_CORE" | grep -E '^org\.jetbrains\.kotlinx:kotlinx-serialization-core(-jvm)?:1\.8\.1
+          gradle :app:dependencyInsight --dependency kotlinx-serialization-json --configuration debugAndroidTestRuntimeClasspath
+
+      - name: Run Room migration and DAO instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 -cores 2
+          disable-animations: true
+          script: |
+            adb devices -l
+            timeout 60s adb wait-for-device
+            test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+            adb shell pm list packages >/dev/null
+            gradle -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true" -Dorg.gradle.workers.max=2 :app:connectedDebugAndroidTest --continue --stacktrace
+ >/dev/null
+          printf '%s\n' "$ANDROID_TEST_CORE" | grep -Eq '^org\.jetbrains\.kotlinx:kotlinx-serialization-core(-jvm)?:1\.8\.1$'
+          gradle :app:dependencyInsight --dependency kotlinx-serialization-json --configuration debugAndroidTestRuntimeClasspath
+
+      - name: Run Room migration and DAO instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 -cores 2
+          disable-animations: true
+          script: |
+            adb devices -l
+            timeout 60s adb wait-for-device
+            test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+            adb shell pm list packages >/dev/null
+            gradle -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true" -Dorg.gradle.workers.max=2 :app:connectedDebugAndroidTest --continue --stacktrace
+ >/dev/null
+          gradle :app:dependencyInsight --dependency kotlinx-serialization-json --configuration debugAndroidTestRuntimeClasspath
+
+      - name: Run Room migration and DAO instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 -cores 2
+          disable-animations: true
+          script: |
+            adb devices -l
+            timeout 60s adb wait-for-device
+            test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+            adb shell pm list packages >/dev/null
+            gradle -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true" -Dorg.gradle.workers.max=2 :app:connectedDebugAndroidTest --continue --stacktrace
+ >/dev/null
           printf '%s\n' "$ANDROID_TEST_CORE" | grep -Eq '^org\.jetbrains\.kotlinx:kotlinx-serialization-core(-jvm)?:1\.8\.1$'
           gradle :app:dependencyInsight --dependency kotlinx-serialization-json --configuration debugAndroidTestRuntimeClasspath
 
