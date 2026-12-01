@@ -332,3 +332,16 @@
 - PR #19 remains draft/open and unmerged.
 
 - CI pause: the final handoff commit uses GitHub's [skip ci] marker as requested; the user will run the local build/device validation before BATCH-06 begins.
+
+
+## [2026-12-01 IST] [GPT-6] — BATCH-06/07 implementation (local validation pending)
+
+- Added `BatchJobRepository` for complete-manifest validation, deterministic dynamic-playlist folders, transactional playlist/occurrence/job/item creation, duplicate occurrence handling, custom-order preservation, one-active-job-per-playlist enforcement, scoped entry jobs, idempotent repeat requests, and job/item observation.
+- Added explicit candidate selection, failed-item retry, whole-job restart, rate-limit resume, cancellation, and startup reconciliation for Room jobs committed before WorkManager enqueue.
+- Extended `BatchJobDao` with conditional item claims/attempt increments, active/latest job lookups, persisted retry deadlines, interrupted item recovery, and cancellation-safe update queries.
+- Added `PlaylistBatchWorker` using unique WorkManager requests. NewPipe extraction and Spotify→YouTube matching are serialized; file transfers are bounded by the persisted concurrency limit. Spotify candidates below 0.72 wait for explicit user selection.
+- Added audio-first stream selection, adaptive video/audio muxing, deterministic atomic file publishing, exact occurrence registration, transient retry/backoff, HTTP 429/Retry-After and ReCaptcha cooldown, aggregate notification progress, and process-restart recovery.
+- Fixed cancellation propagation in `NativeMediaMuxer` and guarded cancellation races so an interrupted worker cannot revive a cancelled job or item.
+- Added `BatchJobDaoStateTest` for exclusive claims, attempt increments, retry deadlines, matching recovery and cancellation-state preservation.
+- Updated BATCH task board, architecture, shared coordination board and PR handoff. BATCH-06/07 implementation locks are released.
+- Validation: user explicitly requested no CI. No Gradle build, tests, lint, or device test was run; tests are authored but unexecuted. BATCH-04 through BATCH-07 remain local-validation pending. BATCH-08+ remains blocked pending user testing and further instruction.
