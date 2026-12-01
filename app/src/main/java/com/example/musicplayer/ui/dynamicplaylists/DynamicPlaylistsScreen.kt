@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -57,8 +58,6 @@ import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity
 import com.example.musicplayer.data.source.ManifestCompleteness
 import com.example.musicplayer.data.source.PlaylistManifest
 import com.example.musicplayer.data.source.SourceProvider
-import java.text.DateFormat
-import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -270,12 +269,14 @@ private fun PlaylistImportDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    viewModel.importPreview()
-                    onImported()
+                    viewModel.importPreview(onImported)
                 },
                 enabled = preview.manifest?.completeness == ManifestCompleteness.COMPLETE &&
                     !preview.isLoading,
-            ) { Text("Start import") }
+            ) {
+                if (preview.isLoading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                else Text("Start import")
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
@@ -332,7 +333,6 @@ fun DynamicPlaylistDetailScreen(
     val latestJob = detail.jobs.maxByOrNull { it.createdAt }
     val items by (latestJob?.let { viewModel.observeItems(it.jobId) }
         ?: kotlinx.coroutines.flow.flowOf(emptyList())).collectAsState(initial = emptyList())
-    val entryById = detail.entries.associateBy { it.entryId }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -369,6 +369,7 @@ fun DynamicPlaylistDetailScreen(
                         jobItem = jobItem,
                         viewModel = viewModel,
                         jobId = latestJob?.jobId,
+                        canRetry = latestJob?.status in setOf(BatchJobStatus.COMPLETED_WITH_ERRORS, BatchJobStatus.FAILED),
                     )
                 }
                 if (detail.entries.isEmpty()) {
@@ -441,6 +442,7 @@ private fun BatchEntryRow(
     jobItem: BatchJobItemEntity?,
     viewModel: DynamicPlaylistViewModel,
     jobId: String?,
+    canRetry: Boolean,
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -456,7 +458,7 @@ private fun BatchEntryRow(
                 },
             )
             jobItem?.lastErrorMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-            if (jobItem?.status == BatchJobItemStatus.FAILED && jobId != null) {
+            if (jobItem?.status == BatchJobItemStatus.FAILED && jobId != null && canRetry) {
                 OutlinedButton(onClick = { viewModel.retryItem(jobId, entry.entryId) }) { Text("Retry this track") }
             }
             if (jobItem?.status == BatchJobItemStatus.AWAITING_SELECTION && jobId != null) {
