@@ -1,0 +1,243 @@
+package com.example.musicplayer.ui.dynamicplaylists
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.example.musicplayer.data.local.AppDatabase
+import com.example.musicplayer.data.local.entity.BatchJobEntity
+import com.example.musicplayer.data.local.entity.BatchJobItemEntity
+import com.example.musicplayer.data.local.entity.BatchJobKind
+import com.example.musicplayer.data.local.entity.DynamicPlaylistEntity
+import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity
+import com.example.musicplayer.data.source.NewPipePlaylistPageSource
+import com.example.musicplayer.data.source.NewPipePlaylistParser
+import com.example.musicplayer.data.source.OkHttpShareLinkRedirectResolver
+import com.example.musicplayer.data.source.PlaylistManifest
+import com.example.musicplayer.data.source.PlaylistParseResult
+import com.example.musicplayer.data.source.PlaylistSourceParser
+import com.example.musicplayer.data.source.SourceProvider
+import com.example.musicplayer.data.source.SourceUrlClassification
+import com.example.musicplayer.data.source.SourceUrlClassifier
+import com.example.musicplayer.data.youtube.YouTubeMatchSnapshotCodec
+import com.example.musicplayer.download.BatchJobRepository
+import com.example.musicplayer.data.local.entity.BatchJobStatus
+import com.example.musicplayer.data.local.entity.BatchJobItemStatus
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class PlaylistImportOptions(
+    val concurrency: Int = BatchJobRepository.DEFAULT_CONCURRENCY,
+    val formatPreference: String = BatchJobRepository.DEFAULT_FORMAT_PREFERENCE,
+    val orderedEnabled: Boolean = true,
+    val dynamicSyncEnabled: Boolean = false,
+)
+
+data class PlaylistPreviewState(
+    val url: String = "",
+    val isLoading: Boolean = false,
+    val manifest: PlaylistManifest? = null,
+    val message: String? = null,
+    val error: String? = null,
+)
+
+data class PlaylistJobDetailState(
+    val playlist: DynamicPlaylistEntity? = null,
+    val jobs: List<BatchJobEntity> = emptyList(),
+    val entries: List<DynamicPlaylistEntryEntity> = emptyList(),
+)
+
+class DynamicPlaylistViewModel(
+    private val database: AppDatabase,
+    private val jobsRepository: BatchJobRepository,
+    private val parsers: List<PlaylistSourceParser>,
+) : ViewModel() {
+    private val _preview = MutableStateFlow(PlaylistPreviewState())
+    val preview: StateFlow<PlaylistPreviewState> = _preview.asStateFlow()
+
+    private val _options = MutableStateFlow(PlaylistImportOptions())
+    val options: StateFlow<PlaylistImportOptions> = _options.asStateFlow()
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    val playlists: StateFlow<List<DynamicPlaylistEntity>> = database.dynamicPlaylistDao()
+        .observePlaylists()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val jobs: StateFlow<List<BatchJobEntity>> = jobsRepository.observeJobs()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    fun onUrlChange(value: String) {
+        _preview.value = PlaylistPreviewState(url = value)
+    }
+
+    fun updateOptions(options: PlaylistImportOptions) {
+        _options.value = options
+    }
+
+    fun previewPlaylist() {
+        val input = _preview.value.url.trim()
+        if (input.isBlank() || _preview.value.isLoading) return
+        viewModelScope.launch {
+            _preview.value = PlaylistPreviewState(url = input, isLoading = true)
+            try {
+                val classification = SourceUrlClassifier.classifyShareLink(
+                    input,
+                    OkHttpShareLinkRedirectResolver(),
+                )
+                val source = classification as? SourceUrlClassification.Playlist
+                if (source == null) {
+                    val detail = when (classification) {
+                        is SourceUrlClassification.Track -> "This is a track link, not a playlist. Use Add song from link for individual tracks."
+                        is SourceUrlClassification.TrackWithPlaylistContext -> "This link includes a selected video. Paste the playlist URL without the video selection."
+                        is SourceUrlClassification.SystemList -> "YouTube Mix and radio lists cannot be imported as stable playlists."
+                        is SourceUrlClassification.Malformed -> "The playlist URL is invalid."
+                        is SourceUrlClassification.UnknownSource -> "Unsupported link host: ${classification.host ?: "unknown"}."
+                        is SourceUrlClassification.Unsupported -> "This playlist type is not supported."
+                        else -> "The link does not identify a supported public playlist."
+                    }
+                    _preview.value = PlaylistPreviewState(url = input, error = detail)
+                    return@launch
+                }
+                val parser = parsers.firstOrNull { it.provider == source.provider }
+                if (parser == null) {
+                    _preview.value = PlaylistPreviewState(url = input, error = "No importer is available for this provider.")
+                    return@launch
+                }
+                when (val result = parser.parse(source)) {
+                    is PlaylistParseResult.Complete -> _preview.value = PlaylistPreviewState(
+                        url = input,
+                        manifest = result.manifest,
+                        message = "Complete manifest verified. Review the tracks and settings before importing.",
+                    )
+                    is PlaylistParseResult.Incomplete -> _preview.value = PlaylistPreviewState(
+                        url = input,
+                        manifest = result.manifest,
+                        error = "The provider returned an incomplete playlist (${result.reason}). Import is disabled to protect your existing playlist.",
+                    )
+                    is PlaylistParseResult.Failure -> _preview.value = PlaylistPreviewState(
+                        url = input,
+                        error = result.error.message,
+                    )
+                }
+            } catch (error: Exception) {
+                _preview.value = PlaylistPreviewState(
+                    url = input,
+                    error = error.message ?: "Could not read this playlist.",
+                )
+            }
+        }
+    }
+
+    fun importPreview() {
+        val manifest = _preview.value.manifest ?: return
+        if (manifest.completeness.name != "COMPLETE") return
+        val selected = _options.value
+        viewModelScope.launch {
+            try {
+                val job = jobsRepository.createJob(
+                    manifest = manifest,
+                    kind = BatchJobKind.INITIAL_IMPORT,
+                    concurrencyLimit = selected.concurrency,
+                    formatPreference = selected.formatPreference,
+                )
+                database.dynamicPlaylistDao().getPlaylist(job.dynamicPlaylistId)?.let { playlist ->
+                    database.dynamicPlaylistDao().updatePlaylist(
+                        playlist.copy(
+                            orderedEnabled = selected.orderedEnabled,
+                            dynamicSyncEnabled = selected.dynamicSyncEnabled,
+                            updatedAt = System.currentTimeMillis(),
+                        ),
+                    )
+                }
+                _preview.value = PlaylistPreviewState()
+                _message.value = "Import queued. You can follow each track's progress below."
+            } catch (error: Exception) {
+                _preview.value = _preview.value.copy(
+                    error = error.message ?: "Could not create the playlist job.",
+                )
+            }
+        }
+    }
+
+    fun observeItems(jobId: String): Flow<List<BatchJobItemEntity>> =
+        jobsRepository.observeItems(jobId)
+
+    fun observeEntries(playlistId: Long): Flow<List<DynamicPlaylistEntryEntity>> =
+        database.dynamicPlaylistDao().observeActiveEntries(playlistId)
+
+    fun observePlaylist(playlistId: Long): Flow<DynamicPlaylistEntity?> =
+        combine(playlists) { values -> values.firstOrNull { it.playlistId == playlistId } }
+
+    fun observeJobDetail(playlistId: Long): Flow<PlaylistJobDetailState> =
+        combine(playlists, jobs) { allPlaylists, allJobs ->
+            PlaylistJobDetailState(
+                playlist = allPlaylists.firstOrNull { it.playlistId == playlistId },
+                jobs = allJobs.filter { it.dynamicPlaylistId == playlistId },
+            )
+        }.let { base ->
+            combine(base, observeEntries(playlistId)) { state, entries ->
+                state.copy(entries = entries)
+            }
+        }
+
+    fun retryItem(jobId: String, entryId: Long) {
+        viewModelScope.launch {
+            runCatching { jobsRepository.retryItem(jobId, entryId) }
+                .onSuccess { _message.value = "Retry queued." }
+                .onFailure { _message.value = it.message ?: "Could not retry this track." }
+        }
+    }
+
+    fun restartJob(jobId: String) {
+        viewModelScope.launch {
+            runCatching { jobsRepository.restartJob(jobId) }
+                .onSuccess { _message.value = "Remaining tracks queued again." }
+                .onFailure { _message.value = it.message ?: "Could not restart this job." }
+        }
+    }
+
+    fun cancelJob(jobId: String) {
+        viewModelScope.launch {
+            runCatching { jobsRepository.cancelJob(jobId) }
+                .onSuccess { _message.value = "Job cancelled." }
+                .onFailure { _message.value = it.message ?: "Could not cancel this job." }
+        }
+    }
+
+    fun selectCandidate(jobId: String, entryId: Long, candidateId: String) {
+        viewModelScope.launch {
+            runCatching { jobsRepository.selectCandidate(jobId, entryId, candidateId) }
+                .onSuccess { _message.value = "YouTube match selected. Download queued." }
+                .onFailure { _message.value = it.message ?: "Could not select this match." }
+        }
+    }
+
+    fun clearMessage() {
+        _message.value = null
+    }
+
+    fun decodeCandidates(entry: DynamicPlaylistEntryEntity) =
+        entry.matchSnapshotJson?.let { runCatching { YouTubeMatchSnapshotCodec().decode(it) }.getOrNull() }
+
+    companion object {
+        fun factory(database: AppDatabase, jobsRepository: BatchJobRepository): ViewModelProvider.Factory {
+            val parsers = listOf(
+                com.example.musicplayer.data.source.SpotifyEmbedPlaylistParser(),
+                NewPipePlaylistParser(SourceProvider.YOUTUBE, NewPipePlaylistPageSource()),
+                NewPipePlaylistParser(SourceProvider.YOUTUBE_MUSIC, NewPipePlaylistPageSource()),
+            )
+            return object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                    DynamicPlaylistViewModel(database, jobsRepository, parsers) as T
+            }
+        }
+    }
+}
