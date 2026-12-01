@@ -296,3 +296,15 @@
 - No BATCH-02 live provider smoke test was run. Spotify public embed limits remain explicit: missing totals or the embed item cap produce INCOMPLETE manifests. NewPipe YouTube Music compatibility still requires real-device/provider smoke testing.
 - Closed issue #6, released BATCH-02 locks, and updated TASKS.md, BATCH_DYNAMIC_PLAYLIST_TASKS.md, SHARED.md and PR #19.
 - Next: BATCH-03 deterministic YouTube candidate matching, ranking and serializable manual override contract. Do not modify YouTubeRepository existing search/browse/stream behavior.
+
+
+## [2026-12-01 IST] [GPT-6] — BATCH-03 YouTube candidate matching verified
+- Claimed BATCH-03 matcher/test locks in SHARED.md. Read workflow-spec-planner, architecture-system-design, test-tdd-unit, workflow-code-reviewer and workflow-debugger skills plus their implementation-plan, architecture-review, test-design, review-findings and debug-evidence references from the shared agent-skills repository.
+- Added YouTubeTrackMatcher with injected search and a production factory that reuses YouTubeRepository.searchVideos. Existing YouTubeRepository, YouTubeModels, browsing, stream extraction and single-download paths were not modified.
+- Added normalized title overlap, artist overlap, duration-difference scoring, positive official-audio/Topic signals, and negative live/cover/remix/slowed/karaoke signals. Negative terms are exempt when the source title/artist includes that term.
+- Added deterministic tie-break ordering and duplicate candidate-ID collapse. Missing artist/duration metadata is treated as unavailable and omitted from the weighted score rather than crashing.
+- Added Gson-serializable candidate snapshots with a suggested top candidate, MANUAL/SUGGESTED selection mode, explicit override validation, and reset-to-suggestion behavior. Matching does not fetch expiring stream URLs or initiate downloads.
+- Added 15 tests for normalization, scoring boundaries, positive/negative signals, source-term exemptions, missing metadata, deterministic order, duplicate IDs, search query/limit/error handling, manual override and serialization.
+- First BATCH-03 CI run #85 exposed a JUnit test method returning the assertThrows exception object instead of Unit. Corrected the expression-bodied test method. Run #86 passed all configured checks: 72 JVM tests (0 failures, 0 skipped), lint 0 errors, debug APK assembly and release APK assembly.
+- Closed issue #7, released BATCH-03 locks, and updated TASKS.md, BATCH_DYNAMIC_PLAYLIST_TASKS.md, SHARED.md and PR #19.
+- No live YouTube provider/device smoke test was performed. BATCH-04 and BATCH-05 remain unstarted; BATCH-08 is now dependency-unblocked but not started.
