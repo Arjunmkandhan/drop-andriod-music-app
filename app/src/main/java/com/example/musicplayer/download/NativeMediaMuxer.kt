@@ -6,7 +6,10 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import java.io.File
 import java.nio.ByteBuffer
+import java.util.concurrent.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
@@ -78,6 +81,9 @@ object NativeMediaMuxer {
                 muxerStarted = false
                 completed = true
                 true
+            } catch (cancelled: CancellationException) {
+                runCatching { outputFile.delete() }
+                throw cancelled
             } catch (_: Exception) {
                 runCatching { outputFile.delete() }
                 false
@@ -100,7 +106,7 @@ object NativeMediaMuxer {
         return -1
     }
 
-    private fun copyTrackSamples(
+    private suspend fun copyTrackSamples(
         extractor: MediaExtractor,
         muxer: MediaMuxer,
         muxerTrackIndex: Int,
@@ -108,6 +114,7 @@ object NativeMediaMuxer {
         bufferInfo: MediaCodec.BufferInfo,
     ) {
         while (true) {
+            currentCoroutineContext().ensureActive()
             buffer.clear()
             val sampleSize = extractor.readSampleData(buffer, 0)
             if (sampleSize < 0) break
