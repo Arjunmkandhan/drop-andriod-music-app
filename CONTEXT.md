@@ -82,7 +82,8 @@ The feature branch `feat/library-navigation-refresh-settings` contains Songs, Vi
 * **Kotlin & KSP:** Kotlin `2.2.10`, KSP `2.2.10-2.0.2`.
 * **Key Libraries (`gradle/libs.versions.toml`):**
     * `androidx.media3` (`media3-exoplayer`, `media3-session`, `media3-ui`): `1.11.1`
-    * `androidx.room` (`room-runtime`, `room-ktx`, `room-compiler`): `2.8.0`
+    * `androidx.room` (`room-runtime`, `room-ktx`, `room-compiler`, `room-testing`): `2.8.5`
+    * `org.jetbrains.kotlinx:kotlinx-serialization-bom`: `1.8.1` (keeps Room migration JSON and NewPipe runtime on one compatible core version)
     * `androidx.work:work-runtime-ktx`: `2.12.0`
     * `com.github.teamnewpipe:newpipeextractor`: `0.26.5` (via JitPack)
     * `com.squareup.okhttp3:okhttp`: `4.12.0` *(downgraded from 5.5.1 — see SHARED.md `[2026-11-29] ANTIGRAVITY BREAKING CHANGE`; OkHttp 5.x requires compileSdk ≥ 37 which is not yet a stable SDK)*
