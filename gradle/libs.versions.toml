@@ -17,6 +17,7 @@ work = "2.12.0"
 coil = "3.0.4"
 okhttp = "4.12.0"
 newpipe = "0.26.5"
+gson = "2.13.2"
 desugar = "2.1.5"
 navigation = "2.9.0"
 
@@ -50,6 +51,7 @@ androidx-room-compiler = { group = "androidx.room", name = "room-compiler", vers
 androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 newpipe-extractor = { group = "com.github.teamnewpipe", name = "newpipeextractor", version.ref = "newpipe" }
+gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
 desugar-jdk-libs-nio = { group = "com.android.tools", name = "desugar_jdk_libs_nio", version.ref = "desugar" }
 
 # Compose Navigation, Extended Icons & Coil 3 Image Loading
