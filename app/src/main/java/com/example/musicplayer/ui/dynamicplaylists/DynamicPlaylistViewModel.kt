@@ -9,6 +9,8 @@ import com.example.musicplayer.data.local.entity.BatchJobItemEntity
 import com.example.musicplayer.data.local.entity.BatchJobKind
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntity
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity
+import com.example.musicplayer.data.local.entity.MediaItemModel
+import com.example.musicplayer.data.local.entity.toModel
 import com.example.musicplayer.data.source.NewPipePlaylistPageSource
 import com.example.musicplayer.data.source.NewPipePlaylistParser
 import com.example.musicplayer.data.source.OkHttpShareLinkRedirectResolver
@@ -52,6 +54,11 @@ data class PlaylistJobDetailState(
     val playlist: DynamicPlaylistEntity? = null,
     val jobs: List<BatchJobEntity> = emptyList(),
     val entries: List<DynamicPlaylistEntryEntity> = emptyList(),
+)
+
+data class DynamicPlaylistPlaybackQueue(
+    val tracks: List<MediaItemModel>,
+    val startIndex: Int,
 )
 
 class DynamicPlaylistViewModel(
@@ -209,6 +216,38 @@ class DynamicPlaylistViewModel(
                 updatedAt = System.currentTimeMillis(),
             )
         }
+    }
+
+    /** Persists a complete custom-order permutation; source positions are never modified. */
+    fun reorderCustomEntries(playlistId: Long, orderedEntryIds: List<Long>) {
+        viewModelScope.launch {
+            val saved = database.dynamicPlaylistDao().reorderCustomEntries(playlistId, orderedEntryIds)
+            _message.value = if (saved) "Custom playlist order saved." else
+                "Playlist changed before the order could be saved. Refresh and try again."
+        }
+    }
+
+    /**
+     * Builds playback from the exact displayed occurrence sequence. A missing local file is
+     * skipped; repeated occurrences referencing the same media row remain repeated in the queue.
+     */
+    suspend fun loadPlaybackQueue(
+        playlistId: Long,
+        displayedEntries: List<DynamicPlaylistEntryEntity>,
+        startEntryId: Long? = null,
+    ): DynamicPlaylistPlaybackQueue {
+        val mediaById = database.dynamicPlaylistDao().getPlayableMedia(playlistId).associateBy { it.id }
+        val playablePairs = displayedEntries.mapNotNull { entry ->
+            val media = entry.mediaId?.let(mediaById::get) ?: return@mapNotNull null
+            entry.entryId to media.toModel()
+        }
+        val startIndex = startEntryId?.let { requested ->
+            playablePairs.indexOfFirst { it.first == requested }.takeIf { it >= 0 }
+        } ?: 0
+        return DynamicPlaylistPlaybackQueue(
+            tracks = playablePairs.map { it.second },
+            startIndex = startIndex.coerceIn(0, (playablePairs.size - 1).coerceAtLeast(0)),
+        )
     }
 
     fun retryItem(jobId: String, entryId: Long) {
