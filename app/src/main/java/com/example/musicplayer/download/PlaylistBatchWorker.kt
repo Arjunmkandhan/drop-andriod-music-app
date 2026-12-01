@@ -75,7 +75,24 @@ class PlaylistBatchWorker(
             setForeground(createForegroundInfo(jobId, job.status, 0))
             jobs.recoverInterruptedItems(jobId)
             jobs.recoverInterruptedMatches(jobId)
-            jobs.updateJobStatus(jobId, BatchJobStatus.RUNNING, System.currentTimeMillis(), null)
+            val now = System.currentTimeMillis()
+            val rateLimitCooldownUntil = jobs.getJobItems(jobId)
+                .filter {
+                    it.status == BatchJobItemStatus.RETRY_WAIT &&
+                        it.lastErrorCode == "RATE_LIMITED"
+                }
+                .mapNotNull { it.nextRetryAt }
+                .maxOrNull()
+            if (rateLimitCooldownUntil != null && rateLimitCooldownUntil > now) {
+                jobs.updateJobStatus(
+                    jobId,
+                    BatchJobStatus.PAUSED_RATE_LIMITED,
+                    now,
+                    "Waiting for the provider rate-limit cooldown to expire.",
+                )
+                return@withContext Result.retry()
+            }
+            jobs.updateJobStatus(jobId, BatchJobStatus.RUNNING, now, null)
 
             val playlist = playlists.getPlaylist(job.dynamicPlaylistId)
                 ?: throw IOException("The dynamic playlist no longer exists.")
@@ -116,7 +133,13 @@ class PlaylistBatchWorker(
             if (jobs.getJob(jobId)?.status == BatchJobStatus.CANCELLED) {
                 return@withContext Result.success()
             }
-            if (rateLimited.get()) {
+            val latest = jobs.getJobItems(jobId)
+            val hasRateLimitCooldown = latest.any {
+                it.status == BatchJobItemStatus.RETRY_WAIT &&
+                    it.lastErrorCode == "RATE_LIMITED" &&
+                    (it.nextRetryAt ?: Long.MAX_VALUE) > System.currentTimeMillis()
+            }
+            if (rateLimited.get() || hasRateLimitCooldown) {
                 jobs.updateJobStatus(
                     jobId,
                     BatchJobStatus.PAUSED_RATE_LIMITED,
@@ -130,7 +153,6 @@ class PlaylistBatchWorker(
                 return@withContext Result.retry()
             }
 
-            val latest = jobs.getJobItems(jobId)
             val waiting = latest.any {
                 it.status == BatchJobItemStatus.PENDING ||
                     it.status == BatchJobItemStatus.QUEUED ||
