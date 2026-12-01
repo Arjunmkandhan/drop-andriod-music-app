@@ -8,6 +8,11 @@ on:
   pull_request:
     branches:
       - main
+  workflow_dispatch:
+
+concurrency:
+  group: android-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -15,6 +20,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -42,7 +48,8 @@ jobs:
           validate-wrappers: false
 
       - name: Run unit tests, lint, and debug/release assembly
-        run: gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+        # --continue lets independent verification tasks run even if one task fails.
+        run: gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease --continue
 
       - name: Upload reports
         if: always()
@@ -53,4 +60,4 @@ jobs:
             **/build/reports/tests/**
             **/build/reports/lint-results*
             app/schemas/**
-          if-no-files-found: ignore
+          if-no-files-found: warn
