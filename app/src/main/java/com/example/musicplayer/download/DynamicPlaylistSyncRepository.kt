@@ -11,7 +11,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 sealed interface DynamicPlaylistSyncResult {
-    data class Success(val commit: DynamicPlaylistSyncCommit) : DynamicPlaylistSyncResult
+    data class Success(
+        val commit: DynamicPlaylistSyncCommit,
+        val enqueueWarning: String? = null,
+    ) : DynamicPlaylistSyncResult
     data class Rejected(val reason: String) : DynamicPlaylistSyncResult
     data class Failed(val reason: String) : DynamicPlaylistSyncResult
 }
@@ -73,8 +76,17 @@ class DynamicPlaylistSyncRepository(
                             )
                         }
                         val commit = jobsRepository.reconcileSyncManifest(playlistId, manifest)
-                        commit.downloadJob?.let { jobsRepository.enqueueCommittedJob(it.jobId) }
-                        DynamicPlaylistSyncResult.Success(commit)
+                        var enqueueWarning: String? = null
+                        commit.downloadJob?.let { job ->
+                            try {
+                                jobsRepository.enqueueCommittedJob(job.jobId)
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                enqueueWarning = error.message ?: "The additions job is saved and will be recovered by WorkManager reconciliation."
+                            }
+                        }
+                        DynamicPlaylistSyncResult.Success(commit, enqueueWarning)
                     }
                 }
             } catch (cancelled: CancellationException) {
