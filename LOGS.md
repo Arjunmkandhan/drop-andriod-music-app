@@ -308,3 +308,25 @@
 - First BATCH-03 CI run #85 exposed a JUnit test method returning the assertThrows exception object instead of Unit. Corrected the expression-bodied test method. Run #86 passed all configured checks: 72 JVM tests (0 failures, 0 skipped), lint 0 errors, debug APK assembly and release APK assembly.
 - Closed issue #7, released BATCH-03 locks, and updated TASKS.md, BATCH_DYNAMIC_PLAYLIST_TASKS.md, SHARED.md and PR #19.
 - No live YouTube provider/device smoke test was performed. BATCH-04 and BATCH-05 remain unstarted; BATCH-08 is now dependency-unblocked but not started.
+
+
+## [2026-12-01 IST] [GPT-6] — BATCH-04 and BATCH-05 implementation complete; local verification handed to user
+**Branch:** feat/batch-dynamic-playlists
+
+**BATCH-04 — Room persistence**
+- Added Room v1→v2 additive migration, dynamic playlist/occurrence/job/item entities and DAOs, converters, schema v2, and populated-v1 migration plus DAO instrumentation tests.
+- Reviewed uniqueness, duplicate occurrence handling, archive visibility, source/custom order separation, foreign-key delete policies, job ownership checks, and transactional job/item creation.
+- Corrected the checked-in schema's batch_job_items(job_id, entry_id) unique-index SQL.
+- Fixed media upsert semantics: existing media rows are updated in place rather than SQLite REPLACE, preventing ON DELETE SET NULL from unexpectedly clearing dynamic-playlist media references.
+
+**BATCH-05 — Publisher and media registration**
+- Added canonical child-folder resolution and portable name sanitization; path components are bounded and path/symlink escapes are rejected.
+- Added deterministic source-identity output names for retry recovery, collision handling, strict supported-extension validation for batch callers, expected-length validation, and same-directory temp publication. Existing single-download destination/default behavior remains unchanged.
+- Added BatchMediaRegistrationRepository, which validates playlist-folder ownership and commits media-library upsert, occurrence mapping and batch-item output metadata in one Room transaction.
+- Added publisher unit tests and Android instrumentation tests for registration idempotence and rollback on job/entry ownership mismatch.
+
+**Validation boundary**
+- Focused JVM and Android instrumentation tests were added but were not executed in this coding pass.
+- The user explicitly requested that no further CI run be awaited and will pull the feature branch to run the local build/device checks.
+- BATCH-04 and BATCH-05 are marked IMPLEMENTED with local validation pending. Issues #8 and #9 remain open for validation follow-up. BATCH-06+ remain blocked until the user confirms the local build/device check.
+- PR #19 remains draft/open and unmerged.
