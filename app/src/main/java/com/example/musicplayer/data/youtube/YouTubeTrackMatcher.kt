@@ -254,6 +254,9 @@ class YouTubeTrackMatcher(
     companion object {
         const val DEFAULT_MAX_CANDIDATES = 5
 
+        fun using(repository: YouTubeRepository): YouTubeTrackMatcher =
+            YouTubeTrackMatcher(repository::searchVideos)
+
         private const val TITLE_WEIGHT = 0.65
         private const val ARTIST_WEIGHT = 0.20
         private const val DURATION_WEIGHT = 0.15
@@ -285,8 +288,4 @@ class YouTubeTrackMatcher(
         private val WHITESPACE = Regex("\\s+")
     }
 
-    companion object Production {
-        fun using(repository: YouTubeRepository): YouTubeTrackMatcher =
-            YouTubeTrackMatcher(repository::searchVideos)
-    }
 }
