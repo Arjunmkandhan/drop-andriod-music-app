@@ -11,8 +11,12 @@ import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryState
 import com.example.musicplayer.data.local.entity.MediaItemEntity
 import com.example.musicplayer.data.local.entity.MediaType
 import com.example.musicplayer.data.source.ManifestCompleteness
+import com.example.musicplayer.data.source.ManifestIncompleteReason
 import com.example.musicplayer.data.source.PlaylistManifest
 import com.example.musicplayer.data.source.PlaylistMetadata
+import com.example.musicplayer.data.source.PlaylistParseResult
+import com.example.musicplayer.data.source.PlaylistSourceParser
+import com.example.musicplayer.data.source.SourceUrlClassification
 import com.example.musicplayer.data.source.PlaylistSourceIdentity
 import com.example.musicplayer.data.source.PlaylistTrackOccurrence
 import com.example.musicplayer.data.source.SourceProvider
@@ -152,6 +156,63 @@ class DynamicPlaylistSyncReconciliationTest {
         }
         assertTrue(result.isFailure)
 
+        assertEquals(before, database.dynamicPlaylistDao().getEntriesIncludingArchived(playlistId))
+        assertNull(database.dynamicPlaylistDao().getPlaylist(playlistId)?.lastSuccessfulSyncAt)
+        assertEquals(0, database.batchJobDao().countJobs())
+    }
+
+    @Test
+    fun incompleteProviderResponseIsRejectedBeforeAnyDatabaseMutation() = runBlocking {
+        val now = System.currentTimeMillis()
+        val playlistId = database.dynamicPlaylistDao().insertPlaylist(
+            DynamicPlaylistEntity(
+                provider = SourceProvider.YOUTUBE,
+                remotePlaylistId = "PL-provider-incomplete",
+                canonicalUrl = "https://www.youtube.com/playlist?list=PL-provider-incomplete",
+                displayName = "Protected provider playlist",
+                directoryPath = context.cacheDir.absolutePath,
+                orderedEnabled = true,
+                dynamicSyncEnabled = true,
+                createdAt = now,
+                updatedAt = now,
+                lastSuccessfulSyncAt = null,
+            ),
+        )
+        insertEntry(
+            playlistId,
+            "youtube:PL-provider-incomplete:track:existing",
+            0,
+            0,
+            "Existing",
+        )
+        val before = database.dynamicPlaylistDao().getEntriesIncludingArchived(playlistId)
+        val phases = mutableListOf<DynamicPlaylistSyncPhase>()
+        val incompleteParser = object : PlaylistSourceParser {
+            override val provider = SourceProvider.YOUTUBE
+
+            override suspend fun parse(source: SourceUrlClassification.Playlist) =
+                PlaylistParseResult.Incomplete(
+                    manifest(
+                        track("youtube:PL-provider-incomplete:track:existing", 0, "Must not replace"),
+                        playlistId = "PL-provider-incomplete",
+                        completeness = ManifestCompleteness.INCOMPLETE,
+                    ),
+                    ManifestIncompleteReason.DECLARED_COUNT_MISMATCH,
+                )
+        }
+        val syncRepository = DynamicPlaylistSyncRepository(database, repository, listOf(incompleteParser))
+
+        val result = syncRepository.sync(playlistId) { phases += it }
+
+        assertTrue(result is DynamicPlaylistSyncResult.Rejected)
+        assertEquals(
+            listOf(
+                DynamicPlaylistSyncPhase.CHECKING_LOCAL_STATE,
+                DynamicPlaylistSyncPhase.FETCHING_MANIFEST,
+                DynamicPlaylistSyncPhase.REJECTED,
+            ),
+            phases,
+        )
         assertEquals(before, database.dynamicPlaylistDao().getEntriesIncludingArchived(playlistId))
         assertNull(database.dynamicPlaylistDao().getPlaylist(playlistId)?.lastSuccessfulSyncAt)
         assertEquals(0, database.batchJobDao().countJobs())
