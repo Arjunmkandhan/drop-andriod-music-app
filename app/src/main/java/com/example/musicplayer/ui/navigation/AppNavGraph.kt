@@ -46,6 +46,9 @@ import com.example.musicplayer.ui.browse.BrowseScreen
 import com.example.musicplayer.ui.more.MoreScreen
 import com.example.musicplayer.ui.linkimport.LinkImportScreen
 import com.example.musicplayer.ui.linkimport.LinkImportViewModel
+import com.example.musicplayer.ui.dynamicplaylists.DynamicPlaylistViewModel
+import com.example.musicplayer.ui.dynamicplaylists.DynamicPlaylistsScreen
+import com.example.musicplayer.ui.dynamicplaylists.DynamicPlaylistDetailScreen
 import com.example.musicplayer.ui.playlists.PlaylistDetailScreen
 import com.example.musicplayer.ui.playlists.PlaylistViewModel
 import com.example.musicplayer.ui.playlists.PlaylistsScreen
@@ -73,6 +76,8 @@ private const val ROUTE_PLAYLIST_DETAIL = "playlist_detail/{playlistId}"
 private const val ROUTE_SETTINGS = "more/settings"
 private const val ROUTE_ABOUT = "more/about"
 private const val ROUTE_LINK_IMPORT = "more/add-song"
+private const val ROUTE_REMOTE_PLAYLISTS = "playlists/remote"
+private const val ROUTE_REMOTE_PLAYLIST_DETAIL = "playlists/remote/{playlistId}"
 
 /**
  * Root navigation host for Songs, Videos, Browse, Playlists, YouTube, and More.
@@ -85,6 +90,7 @@ fun AppNavGraph(
     playlistViewModel: PlaylistViewModel,
     youTubeViewModel: YouTubeViewModel,
     linkImportViewModel: LinkImportViewModel,
+    dynamicPlaylistViewModel: DynamicPlaylistViewModel,
     playerController: PlayerController,
     settingsRepository: AppSettingsRepository,
 ) {
@@ -110,7 +116,7 @@ fun AppNavGraph(
                     TopTab.entries.forEach { tab ->
                         val selected = currentDestination?.hierarchy?.any { destination ->
                             destination.route == tab.route ||
-                                (tab == TopTab.PLAYLISTS && destination.route == ROUTE_PLAYLIST_DETAIL) ||
+                                (tab == TopTab.PLAYLISTS && destination.route in setOf(ROUTE_PLAYLIST_DETAIL, ROUTE_REMOTE_PLAYLISTS, ROUTE_REMOTE_PLAYLIST_DETAIL)) ||
                                 (tab == TopTab.MORE && destination.route in setOf(ROUTE_SETTINGS, ROUTE_ABOUT, ROUTE_LINK_IMPORT))
                         } == true
 
@@ -169,6 +175,27 @@ fun AppNavGraph(
                     onPlaylistClick = { playlistId ->
                         navController.navigate("playlist_detail/$playlistId")
                     },
+                    onRemotePlaylistsClick = { navController.navigate(ROUTE_REMOTE_PLAYLISTS) },
+                )
+            }
+
+            composable(ROUTE_REMOTE_PLAYLISTS) {
+                DynamicPlaylistsScreen(
+                    viewModel = dynamicPlaylistViewModel,
+                    onBack = { navController.popBackStack() },
+                    onPlaylistClick = { playlistId -> navController.navigate("playlists/remote/$playlistId") },
+                )
+            }
+
+            composable(
+                route = ROUTE_REMOTE_PLAYLIST_DETAIL,
+                arguments = listOf(navArgument("playlistId") { type = NavType.LongType }),
+            ) { entry ->
+                val playlistId = entry.arguments?.getLong("playlistId") ?: return@composable
+                DynamicPlaylistDetailScreen(
+                    playlistId = playlistId,
+                    viewModel = dynamicPlaylistViewModel,
+                    onBack = { navController.popBackStack() },
                 )
             }
 
