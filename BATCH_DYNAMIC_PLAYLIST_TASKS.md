@@ -53,3 +53,15 @@ BATCH-00, BATCH-01 and BATCH-02 are DONE. BATCH-01 passed Android CI run #49 on 
 - No database, UI, matching, stream URL extraction, or download code changed. Gson was added as the JSON parser dependency.
 - Focused fixture/fake tests cover Spotify embed response variants, duplicates, 100-item cap, unknown totals, malformed/empty/private/rate-limited responses, YT/YT Music pagination, duplicates, errors, loops and limits.
 - CI run #75 passed `testDebugUnitTest`, `lintDebug`, `assembleDebug`, and `assembleRelease`; issue #6 is closed and BATCH-02 locks are released. Spotify embeds that do not expose a full count or hit the embed item cap remain explicitly INCOMPLETE.
+
+
+## BATCH-03 implementation handoff (verified by Android CI #86)
+- Added YouTubeTrackMatcher with injected search and a production factory that reuses the existing YouTubeRepository.searchVideos API. Existing browse/search/stream behavior remains unchanged.
+- Normalizes Unicode diacritics, case and punctuation; ranks by title overlap, artist overlap and duration similarity with dynamic weighting when artist/duration metadata is missing.
+- Adds positive evidence for official-audio and Topic-channel candidates, and penalties for live, cover, remix, slowed and karaoke variants unless the source title/artist itself contains that term.
+- Candidate ordering is deterministic: score, title similarity, artist similarity, duration difference, candidate ID and URL. Duplicate candidate IDs are collapsed.
+- Added a Gson-serializable candidate snapshot with a top-five default, suggested selection, explicit manual candidate override, reset-to-suggestion behavior and validation against unknown candidate IDs.
+- Matcher does not resolve expiring stream URLs or enqueue downloads; the top candidate is a suggestion only and a separate user-created job is required to download.
+- Tests cover normalization, duration boundaries, score components, negative/positive signals, source-term exemptions, missing metadata, deterministic tie-breaking, duplicate IDs, injected search, failure propagation, manual override and Gson round-trip.
+- Android CI run #86 passed: 72 JVM tests (0 failures, 0 skipped), lint 0 errors, debug assembly and release assembly. Issue #7 is closed and BATCH-03 locks are released.
+- No live YouTube provider/device smoke test was run.
