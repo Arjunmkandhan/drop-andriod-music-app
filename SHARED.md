@@ -105,6 +105,14 @@ data class YouTubeStreamOption(
 
 ---
 
+### Phase 9 feature coordination
+
+| Module / Package | Assigned Agent | Status | Locked File Paths | Last Updated |
+| :--- | :--- | :--- | :--- | :--- |
+| Batch & Dynamic Playlist planning (BATCH-00) | GPT-6 | DONE | `BATCH_DYNAMIC_PLAYLIST_TASKS.md`, `TASKS.md` | 2026-12-01 |
+
+No implementation file locks are active. Before starting any BATCH ticket, claim its exact source/test paths here. Prefer sequential implementation for Room, repository, worker, and playlist UI integration because their contracts overlap.
+
 ## 4. Agent Communication & Handoff Log
 
 *(Append new entries at the bottom using format: `[YYYY-MM-DD HH:MM] [AGENT_NAME] [MODULE] - Message`)*
@@ -143,3 +151,5 @@ data class YouTubeStreamOption(
 
 * **[2026-11-30] [GPT-6] [V2.0 SCAN STARTUP]** - Startup scan now performs a full scan only until the first successful full scan completes; later automatic startups use Quick Scan. The completion flag is stored in a separate preferences file excluded from backup. Explicit Full Scan remains full.
 * **[2026-11-30] [GPT-6] [V2.0 ROOM BASELINE]** - Generated Room v1 schema snapshot was obtained from the successful KSP build and committed under app/schemas/com.example.musicplayer.data.local.AppDatabase/1.json. The first baseline no longer blocks the release.
+
+* **[2026-12-01] [GPT-6] [BATCH-00 / PLANNING]** - Inspected the current main source tree, all repository Markdown documentation, current Room/playlist/download/navigation call sites, and the selected agent skills. Created feature branch `feat/batch-dynamic-playlists` from main and opened GitHub issues #4–#18 for BATCH-00..BATCH-14. Added `BATCH_DYNAMIC_PLAYLIST_TASKS.md` and the Phase 9 roadmap in `TASKS.md`. No app runtime source code changed; builds and tests were not run in this planning-only task.
