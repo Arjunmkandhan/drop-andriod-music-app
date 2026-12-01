@@ -112,6 +112,9 @@ class PlaylistBatchWorker(
                 }.awaitAll()
             }
 
+            if (jobs.getJob(jobId)?.status == BatchJobStatus.CANCELLED) {
+                return@withContext Result.success()
+            }
             if (rateLimited.get()) {
                 jobs.updateJobStatus(
                     jobId,
@@ -158,6 +161,9 @@ class PlaylistBatchWorker(
             }
             throw cancelled
         } catch (error: Exception) {
+            if (jobs.getJob(jobId)?.status == BatchJobStatus.CANCELLED) {
+                return@withContext Result.success()
+            }
             jobs.updateJobStatus(
                 jobId,
                 BatchJobStatus.FAILED,
@@ -186,6 +192,7 @@ class PlaylistBatchWorker(
         val attempt = item.attemptCount
 
         try {
+            ensureJobActive(job.jobId)
             // A previous process may have published the file and died before the Room transaction.
             val existingPath = item.outputPath?.let(::File)?.takeIf { it.isFile && it.length() > 0L }
                 ?: entry.mediaId?.let { database.mediaDao().findById(it)?.filePath?.let(::File) }
@@ -193,6 +200,7 @@ class PlaylistBatchWorker(
             if (existingPath != null) {
                 BatchMediaRegistrationRepository(database, StorageScanner(applicationContext))
                     .registerPublishedOutput(job.jobId, job.dynamicPlaylistId, entry.entryId, existingPath)
+                ensureJobActive(job.jobId)
                 jobs.updateItemProgress(
                     item.itemId, BatchJobItemStatus.SUCCEEDED, attempt, null, null, null,
                 )
@@ -209,6 +217,7 @@ class PlaylistBatchWorker(
                 youtube.getStreamOptions(sourceUrl).getOrElse { throw it }
             }
             val format = item.formatPreference ?: job.formatPreference
+            ensureJobActive(job.jobId)
             val selected = selectStream(streamBundle.streams, format)
                 ?: throw IOException("No compatible stream is available for the requested format.")
 
@@ -220,8 +229,10 @@ class PlaylistBatchWorker(
                 option = selected,
                 workId = "${job.jobId}-${item.itemId}",
             )
+            ensureJobActive(job.jobId)
             BatchMediaRegistrationRepository(database, StorageScanner(applicationContext))
                 .registerPublishedOutput(job.jobId, job.dynamicPlaylistId, entry.entryId, published)
+            ensureJobActive(job.jobId)
             jobs.updateItemProgress(
                 item.itemId, BatchJobItemStatus.SUCCEEDED, attempt, null, null, null,
             )
@@ -256,6 +267,14 @@ class PlaylistBatchWorker(
             }
         } finally {
             if (currentCoroutineContext().isActive) updateAggregateProgress(job.jobId)
+        }
+    }
+
+    private suspend fun ensureJobActive(jobId: String) {
+        currentCoroutineContext().ensureActive()
+        val status = database.batchJobDao().getJob(jobId)?.status
+        if (status == null || status == BatchJobStatus.CANCELLED) {
+            throw CancellationException("Playlist batch job was cancelled or removed.")
         }
     }
 
