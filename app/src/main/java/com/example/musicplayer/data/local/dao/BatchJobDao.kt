@@ -87,6 +87,25 @@ interface BatchJobDao {
         lastError: String?,
     )
 
+    /**
+     * Atomically cancels only a still-active job. This prevents a late cancel tap from
+     * overwriting a worker's already-committed COMPLETED/FAILED terminal state.
+     */
+    @Transaction
+    suspend fun cancelJobIfActive(jobId: String, updatedAt: Long): Boolean {
+        val job = getJob(jobId) ?: return false
+        if (job.status == BatchJobStatus.CANCELLED ||
+            job.status == BatchJobStatus.COMPLETED ||
+            job.status == BatchJobStatus.COMPLETED_WITH_ERRORS ||
+            job.status == BatchJobStatus.FAILED
+        ) {
+            return false
+        }
+        cancelNonTerminalItems(jobId)
+        updateJobStatus(jobId, BatchJobStatus.CANCELLED, updatedAt, null)
+        return true
+    }
+
     @Query(
         "UPDATE batch_job_items SET status = :status, attempt_count = :attemptCount, " +
             "last_error_code = :errorCode, last_error_message = :errorMessage, " +
@@ -149,6 +168,14 @@ interface BatchJobDao {
             "WHERE job_id = :jobId AND status NOT IN ('SUCCEEDED', 'FAILED', 'SKIPPED', 'CANCELLED')",
     )
     suspend fun cancelNonTerminalItems(jobId: String)
+
+    /** Resume only rate-limited items; transient retry deadlines must remain intact. */
+    @Query(
+        "UPDATE batch_job_items SET status = 'QUEUED', last_error_code = NULL, " +
+            "last_error_message = NULL, next_retry_at = NULL " +
+            "WHERE job_id = :jobId AND status = 'RETRY_WAIT' AND last_error_code = 'RATE_LIMITED'",
+    )
+    suspend fun resumeRateLimitedItems(jobId: String): Int
 
     /** User-requested job restart resets only unfinished/failed work; successful outputs stay done. */
     @Query(
