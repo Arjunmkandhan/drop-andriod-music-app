@@ -124,7 +124,7 @@
 | BATCH-06 | Durable batch job repository/state machine, idempotence and restart recovery | BATCH-02..BATCH-05 | IMPLEMENTED — JVM/CI checks pass; Android instrumentation pending |
 | BATCH-07 | Dedicated bounded PlaylistBatchWorker, rate limiting, retry and aggregated notification | BATCH-02, BATCH-03, BATCH-05, BATCH-06 | IMPLEMENTED — JVM/CI checks pass; Android instrumentation pending |
 | BATCH-08 | More hub entry and single-song link flow | BATCH-01, BATCH-03 | IMPLEMENTED — build/device verification pending |
-| BATCH-09 | Playlist configuration and batch job detail UI | BATCH-04, BATCH-06, BATCH-07, BATCH-08 | IMPLEMENTED — CI skipped at user request; local verification pending |
+| BATCH-09 | Playlist configuration and batch job detail UI | BATCH-04, BATCH-06, BATCH-07, BATCH-08 | IN_PROGRESS — user confirmed debug build after icon fix; adding Compose UI acceptance coverage; CI skipped |
 | BATCH-10 | ORDERED vs CUSTOM vs ordinary sort/queue semantics | BATCH-04, BATCH-09 | BLOCKED |
 | BATCH-11 | Explicit Dynamic Sync reconciliation and atomic privacy/incomplete-manifest abort | BATCH-02, BATCH-04, BATCH-06, BATCH-07, BATCH-10 | BLOCKED |
 | BATCH-12 | Archive stats and confirmation-based safe file purge | BATCH-04, BATCH-10, BATCH-11 | BLOCKED |
