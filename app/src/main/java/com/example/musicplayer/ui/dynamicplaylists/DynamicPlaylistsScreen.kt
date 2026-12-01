@@ -343,6 +343,8 @@ fun DynamicPlaylistDetailScreen(
     modifier: Modifier = Modifier,
 ) {
     val detail by viewModel.observeJobDetail(playlistId).collectAsState(initial = PlaylistJobDetailState())
+    val syncingPlaylistIds by viewModel.syncingPlaylistIds.collectAsState()
+    val isSyncing = playlistId in syncingPlaylistIds
     val playlist = detail.playlist
     val latestJob = detail.jobs.maxByOrNull { it.createdAt }
     val items by (latestJob?.let { viewModel.observeItems(it.jobId) }
@@ -390,6 +392,26 @@ fun DynamicPlaylistDetailScreen(
                         selectedSort = selectedSort,
                         onSortChange = { selectedSort = it },
                     )
+                    Button(
+                        onClick = { viewModel.syncPlaylist(playlistId) },
+                        enabled = playlist.dynamicSyncEnabled && !isSyncing,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        if (isSyncing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                            )
+                            Spacer(Modifier.size(8.dp))
+                        }
+                        Text(
+                            when {
+                                isSyncing -> "Syncing remote playlist…"
+                                playlist.dynamicSyncEnabled -> "Sync now"
+                                else -> "Enable Dynamic Sync to sync"
+                            },
+                        )
+                    }
                     if (displayedEntries.any { it.mediaId != null }) {
                         Button(
                             onClick = { playFrom(null) },
@@ -488,7 +510,7 @@ private fun PlaylistPreferences(
                 viewModel.updatePlaylistPreferences(playlist.playlistId, playlist.orderedEnabled, it)
             }
             if (dynamic) Text(
-                "Automatic reconciliation is not active until BATCH-11.",
+                "Press Sync now to compare this playlist with its public source. No automatic background polling is performed.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
