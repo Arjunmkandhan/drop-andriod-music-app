@@ -401,12 +401,13 @@ object SourceUrlClassifier {
         } catch (_: Exception) {
             return SourceUrlClassification.Malformed(MalformedReason.INVALID_URL)
         }
+        val scheme = uri.scheme?.lowercase(Locale.ROOT)
         return when {
-            uri.scheme?.lowercase(Locale.ROOT) !in setOf("http", "https") ->
+            scheme !in setOf("http", "https") ->
                 SourceUrlClassification.Malformed(MalformedReason.UNSUPPORTED_SCHEME)
             uri.rawUserInfo != null ->
                 SourceUrlClassification.Malformed(MalformedReason.CREDENTIALS_NOT_ALLOWED)
-            uri.port != -1 && uri.port != 80 && uri.port != 443 ->
+            uri.port != -1 && uri.port != if (scheme == "http") 80 else 443 ->
                 SourceUrlClassification.Malformed(MalformedReason.INVALID_PORT)
             else -> SourceUrlClassification.Malformed(MalformedReason.INVALID_URL)
         }
