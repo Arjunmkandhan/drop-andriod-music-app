@@ -18,6 +18,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.musicplayer.data.local.AppDatabase
 import com.example.musicplayer.data.local.MediaLibraryRepository
 import com.example.musicplayer.data.youtube.YouTubeRepository
+import com.example.musicplayer.data.source.SpotifyTrackMetadataRepository
 import com.example.musicplayer.download.DownloadRepository
 import com.example.musicplayer.player.PlayerController
 import com.example.musicplayer.ui.components.PermissionGate
@@ -29,6 +30,7 @@ import com.example.musicplayer.ui.theme.MusicPlayerTheme
 import com.example.musicplayer.ui.settings.AppSettingsRepository
 import com.example.musicplayer.ui.settings.AppThemeMode
 import com.example.musicplayer.ui.youtube.YouTubeViewModel
+import com.example.musicplayer.ui.linkimport.LinkImportViewModel
 
 /**
  * Single-Activity Jetpack Compose host wiring Room repositories, Media3 [PlayerController],
@@ -45,6 +47,7 @@ class MainActivity : ComponentActivity() {
         val database = AppDatabase.getInstance(appContext)
         val mediaRepository = MediaLibraryRepository.create(appContext)
         val youTubeRepository = YouTubeRepository()
+        val spotifyTrackMetadataRepository = SpotifyTrackMetadataRepository()
         val downloadRepository = DownloadRepository.create(appContext)
         playerController = PlayerController(appContext)
         val settingsRepository = AppSettingsRepository(appContext)
@@ -103,6 +106,13 @@ class MainActivity : ComponentActivity() {
                         playerController = playerController,
                     ),
                 )
+                val linkImportViewModel: LinkImportViewModel = viewModel(
+                    factory = LinkImportViewModel.factory(
+                        youTubeRepository = youTubeRepository,
+                        downloadRepository = downloadRepository,
+                        spotifyMetadataRepository = spotifyTrackMetadataRepository,
+                    ),
+                )
                 val youTubeViewModel: YouTubeViewModel = viewModel(
                     factory = YouTubeViewModel.factory(
                         youTubeRepository = youTubeRepository,
@@ -122,6 +132,7 @@ class MainActivity : ComponentActivity() {
                         videosViewModel = videosViewModel,
                         playlistViewModel = playlistViewModel,
                         youTubeViewModel = youTubeViewModel,
+                        linkImportViewModel = linkImportViewModel,
                         playerController = playerController,
                         settingsRepository = settingsRepository,
                     )
