@@ -1,0 +1,487 @@
+package com.example.musicplayer.download
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.pm.ServiceInfo
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.work.CoroutineWorker
+import androidx.work.ForegroundInfo
+import androidx.work.WorkerParameters
+import com.example.musicplayer.R
+import com.example.musicplayer.data.local.AppDatabase
+import com.example.musicplayer.data.local.StorageScanner
+import com.example.musicplayer.data.local.entity.BatchJobItemEntity
+import com.example.musicplayer.data.local.entity.BatchJobItemStatus
+import com.example.musicplayer.data.local.entity.BatchJobStatus
+import com.example.musicplayer.data.source.SourceProvider
+import com.example.musicplayer.data.youtube.OkHttpDownloader
+import com.example.musicplayer.data.youtube.StreamKind
+import com.example.musicplayer.data.youtube.YouTubeMatchSnapshotCodec
+import com.example.musicplayer.data.youtube.YouTubeTrackMatchInput
+import com.example.musicplayer.data.youtube.YouTubeTrackMatcher
+import com.example.musicplayer.data.youtube.YouTubeRepository
+import com.example.musicplayer.data.youtube.YouTubeStreamOption
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.util.concurrent.CancellationException
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import okhttp3.Request
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
+
+/**
+ * One durable worker per playlist job. Room owns item state; this worker only receives a job ID.
+ * NewPipe extraction is serialized while byte transfers are bounded by the job's concurrency limit.
+ */
+class PlaylistBatchWorker(
+    appContext: Context,
+    params: WorkerParameters,
+) : CoroutineWorker(appContext, params) {
+    private val database by lazy { AppDatabase.getInstance(applicationContext) }
+    private val youtube by lazy { YouTubeRepository() }
+    private val matcher by lazy { YouTubeTrackMatcher.using(youtube) }
+    private val snapshotCodec by lazy { YouTubeMatchSnapshotCodec() }
+    private val extractionMutex = Mutex()
+    private val rateLimited = AtomicBoolean(false)
+    private val retryRequired = AtomicBoolean(false)
+
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val jobId = inputData.getString(KEY_JOB_ID)?.takeIf(String::isNotBlank)
+            ?: return@withContext Result.failure()
+        val jobs = database.batchJobDao()
+        val playlists = database.dynamicPlaylistDao()
+
+        try {
+            val job = jobs.getJob(jobId) ?: return@withContext Result.failure()
+            if (job.status == BatchJobStatus.CANCELLED) return@withContext Result.success()
+
+            ensureNotificationChannel()
+            setForeground(createForegroundInfo(jobId, job.status, 0))
+            jobs.recoverInterruptedItems(jobId)
+            jobs.recoverInterruptedMatches(jobId)
+            jobs.updateJobStatus(jobId, BatchJobStatus.RUNNING, System.currentTimeMillis(), null)
+
+            val playlist = playlists.getPlaylist(job.dynamicPlaylistId)
+                ?: throw IOException("The dynamic playlist no longer exists.")
+            val directory = File(playlist.directoryPath).canonicalFile
+            if (!directory.exists() && !directory.mkdirs()) {
+                throw IOException("The playlist download folder is unavailable.")
+            }
+            if (!directory.isDirectory || !directory.canWrite()) {
+                throw IOException("The playlist download folder is not writable.")
+            }
+            DownloadFilePublisher.cleanupAbandonedTemporaryFiles(directory)
+
+            val allItems = jobs.getJobItems(jobId)
+            val pending = allItems.filter {
+                it.status == BatchJobItemStatus.PENDING ||
+                    it.status == BatchJobItemStatus.QUEUED ||
+                    it.status == BatchJobItemStatus.RETRY_WAIT
+            }
+            val transferSlots = Semaphore(job.concurrencyLimit.coerceIn(1, 5))
+
+            coroutineScope {
+                pending.map { item ->
+                    async {
+                        transferSlots.withPermit {
+                            if (rateLimited.get()) return@withPermit
+                            processItem(job, item, directory)
+                        }
+                    }
+                }.awaitAll()
+            }
+
+            if (rateLimited.get()) {
+                jobs.updateJobStatus(
+                    jobId,
+                    BatchJobStatus.PAUSED_RATE_LIMITED,
+                    System.currentTimeMillis(),
+                    "The provider rate-limited playlist extraction or download.",
+                )
+                return@withContext Result.retry()
+            }
+            if (retryRequired.get()) {
+                jobs.updateJobStatus(jobId, BatchJobStatus.QUEUED, System.currentTimeMillis(), null)
+                return@withContext Result.retry()
+            }
+
+            val latest = jobs.getJobItems(jobId)
+            val waiting = latest.any {
+                it.status == BatchJobItemStatus.PENDING ||
+                    it.status == BatchJobItemStatus.QUEUED ||
+                    it.status == BatchJobItemStatus.RETRY_WAIT ||
+                    it.status == BatchJobItemStatus.DOWNLOADING ||
+                    it.status == BatchJobItemStatus.MATCHING
+            }
+            if (waiting) {
+                jobs.updateJobStatus(jobId, BatchJobStatus.QUEUED, System.currentTimeMillis(), null)
+                return@withContext Result.retry()
+            }
+
+            val needsSelection = latest.any { it.status == BatchJobItemStatus.AWAITING_SELECTION }
+            val failed = latest.any {
+                it.status == BatchJobItemStatus.FAILED || it.status == BatchJobItemStatus.CANCELLED
+            }
+            val finalStatus = if (needsSelection || failed) {
+                BatchJobStatus.COMPLETED_WITH_ERRORS
+            } else {
+                BatchJobStatus.COMPLETED
+            }
+            jobs.updateJobStatus(jobId, finalStatus, System.currentTimeMillis(), null)
+            Result.success()
+        } catch (cancelled: CancellationException) {
+            jobs.recoverInterruptedItems(jobId)
+            jobs.recoverInterruptedMatches(jobId)
+            jobs.updateJobStatus(jobId, BatchJobStatus.QUEUED, System.currentTimeMillis(), null)
+            throw cancelled
+        } catch (error: Exception) {
+            jobs.updateJobStatus(
+                jobId,
+                BatchJobStatus.FAILED,
+                System.currentTimeMillis(),
+                error.message ?: "Batch job failed.",
+            )
+            Result.failure()
+        }
+    }
+
+    private suspend fun processItem(
+        job: com.example.musicplayer.data.local.entity.BatchJobEntity,
+        originalItem: BatchJobItemEntity,
+        directory: File,
+    ) {
+        val jobs = database.batchJobDao()
+        val now = System.currentTimeMillis()
+        if (jobs.claimItem(originalItem.itemId, now) != 1) {
+            val current = jobs.getJobItem(job.jobId, originalItem.entryId)
+            if (current?.status == BatchJobItemStatus.RETRY_WAIT) retryRequired.set(true)
+            return
+        }
+        val item = jobs.getJobItem(job.jobId, originalItem.entryId) ?: return
+        val entry = database.dynamicPlaylistDao().getEntry(item.entryId)
+            ?: return failItem(item, "MISSING_ENTRY", "Playlist occurrence no longer exists.")
+        val attempt = item.attemptCount
+
+        try {
+            // A previous process may have published the file and died before the Room transaction.
+            val existingPath = item.outputPath?.let(::File)?.takeIf { it.isFile && it.length() > 0L }
+                ?: entry.mediaId?.let { database.mediaDao().findById(it)?.filePath?.let(::File) }
+                    ?.takeIf { it.isFile && it.length() > 0L }
+            if (existingPath != null) {
+                BatchMediaRegistrationRepository(database, StorageScanner(applicationContext))
+                    .registerPublishedOutput(job.jobId, job.dynamicPlaylistId, entry.entryId, existingPath)
+                jobs.updateItemProgress(
+                    item.itemId, BatchJobItemStatus.SUCCEEDED, attempt, null, null, null,
+                )
+                return
+            }
+
+            val sourceUrl = resolveVideoUrl(job, item, entry)
+            if (sourceUrl == null) return
+
+            // NewPipe is not treated as a concurrent metadata API. Only the actual file transfers
+            // run in parallel; stream URLs are extracted immediately before each item download.
+            val streamBundle = extractionMutex.withLock {
+                youtube.getStreamOptions(sourceUrl).getOrElse { throw it }
+            }
+            val format = item.formatPreference ?: job.formatPreference
+            val selected = selectStream(streamBundle.streams, format)
+                ?: throw IOException("No compatible stream is available for the requested format.")
+
+            val identity = "${job.dynamicPlaylistId}:${entry.providerTrackId ?: entry.canonicalTrackUrl ?: entry.occurrenceKey}"
+            val published = downloadAndPublish(
+                directory = directory,
+                title = entry.title,
+                identity = identity,
+                option = selected,
+                workId = "${job.jobId}-${item.itemId}",
+            )
+            BatchMediaRegistrationRepository(database, StorageScanner(applicationContext))
+                .registerPublishedOutput(job.jobId, job.dynamicPlaylistId, entry.entryId, published)
+            jobs.updateItemProgress(
+                item.itemId, BatchJobItemStatus.SUCCEEDED, attempt, null, null, null,
+            )
+        } catch (cancelled: CancellationException) {
+            jobs.updateItemProgress(
+                item.itemId, BatchJobItemStatus.QUEUED, attempt, null, null, null,
+            )
+            throw cancelled
+        } catch (error: Exception) {
+            val message = error.message ?: "Item download failed."
+            if (isRateLimited(error)) {
+                rateLimited.set(true)
+                jobs.updateItemProgress(
+                    item.itemId,
+                    BatchJobItemStatus.RETRY_WAIT,
+                    attempt,
+                    "RATE_LIMITED",
+                    message,
+                    System.currentTimeMillis() + RATE_LIMIT_RETRY_MS,
+                )
+            } else if (isTransient(error) && attempt < job.maxItemAttempts) {
+                retryRequired.set(true)
+                jobs.updateItemProgress(
+                    item.itemId,
+                    BatchJobItemStatus.RETRY_WAIT,
+                    attempt,
+                    "TRANSIENT",
+                    message,
+                    System.currentTimeMillis() + retryDelay(attempt),
+                )
+            } else {
+                failItem(item, if (isTransient(error)) "ATTEMPTS_EXHAUSTED" else "PERMANENT", message)
+            }
+        }
+    }
+
+    private suspend fun resolveVideoUrl(
+        job: com.example.musicplayer.data.local.entity.BatchJobEntity,
+        item: BatchJobItemEntity,
+        entry: com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity,
+    ): String? {
+        item.selectedVideoCanonicalUrl?.takeIf(String::isNotBlank)?.let { return it }
+        val playlist = database.dynamicPlaylistDao().getPlaylist(job.dynamicPlaylistId)
+            ?: throw IOException("Dynamic playlist was removed.")
+        if (playlist.provider != SourceProvider.SPOTIFY) {
+            return entry.canonicalTrackUrl?.takeIf(String::isNotBlank)
+                ?: throw IOException("The source track has no canonical URL.")
+        }
+
+        database.batchJobDao().updateItemProgress(
+            item.itemId,
+            BatchJobItemStatus.MATCHING,
+            item.attemptCount,
+            null,
+            null,
+            null,
+        )
+        val snapshot = extractionMutex.withLock {
+            matcher.findCandidates(
+                YouTubeTrackMatchInput(
+                    sourceTrackId = entry.providerTrackId,
+                    title = entry.title,
+                    artist = entry.creator,
+                    durationMs = entry.durationMs,
+                ),
+            ).getOrElse { throw it }
+        }
+        database.dynamicPlaylistDao().updateEntry(
+            entry.copy(matchSnapshotJson = snapshotCodec.encode(snapshot)),
+        )
+        val best = snapshot.candidates.firstOrNull()
+            ?: throw IOException("No YouTube candidates were found for this Spotify track.")
+
+        if (best.score < MIN_AUTO_MATCH_SCORE) {
+            database.batchJobDao().updateItemProgress(
+                item.itemId,
+                BatchJobItemStatus.AWAITING_SELECTION,
+                item.attemptCount,
+                "MATCH_REVIEW_REQUIRED",
+                "Choose the correct YouTube result before downloading this track.",
+                null,
+            )
+            return null
+        }
+
+        database.batchJobDao().setItemSelection(
+            item.itemId,
+            best.video.videoId,
+            best.video.url,
+            BatchJobItemStatus.DOWNLOADING,
+        )
+        return best.video.url
+    }
+
+    private fun selectStream(
+        options: List<YouTubeStreamOption>,
+        preference: String,
+    ): YouTubeStreamOption? {
+        options.firstOrNull { it.id == preference }?.let { return it }
+        val audio = options.filter { it.kind == StreamKind.AUDIO_ONLY }
+            .sortedByDescending { it.bitrateKbps }
+        val video = options.filter { it.kind == StreamKind.VIDEO_ONLY && !it.pairedAudioUrl.isNullOrBlank() }
+            .sortedByDescending { it.resolution?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
+        return when {
+            preference.startsWith("video", ignoreCase = true) -> video.firstOrNull()
+                ?: options.filter { it.kind == StreamKind.MUXED_VIDEO }
+                    .maxByOrNull { it.resolution?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
+            preference.equals("m4a", ignoreCase = true) -> audio.firstOrNull { it.extension == "m4a" }
+                ?: audio.firstOrNull()
+            else -> audio.firstOrNull() ?: options.filter { it.kind == StreamKind.MUXED_VIDEO }
+                .maxByOrNull { it.bitrateKbps }
+        }
+    }
+
+    private suspend fun downloadAndPublish(
+        directory: File,
+        title: String,
+        identity: String,
+        option: YouTubeStreamOption,
+        workId: String,
+    ): File {
+        val safeTitle = DownloadFilePublisher.sanitizeFileName(title)
+        if (option.kind == StreamKind.VIDEO_ONLY && !option.pairedAudioUrl.isNullOrBlank()) {
+            val videoTemp = DownloadFilePublisher.createTemporaryFile(directory, "${workId}-video")
+            val audioTemp = DownloadFilePublisher.createTemporaryFile(directory, "${workId}-audio")
+            val muxTemp = DownloadFilePublisher.createTemporaryFile(directory, "${workId}-mux")
+            try {
+                downloadToFile(option.streamUrl, videoTemp)
+                downloadToFile(option.pairedAudioUrl, audioTemp)
+                if (!NativeMediaMuxer.mux(videoTemp, audioTemp, muxTemp)) {
+                    throw IOException("The selected video/audio streams could not be muxed into MP4.")
+                }
+                return DownloadFilePublisher.publish(
+                    muxTemp, directory, safeTitle, "mp4",
+                    identityKey = identity, requireSupportedExtension = true,
+                )
+            } finally {
+                videoTemp.delete()
+                audioTemp.delete()
+                muxTemp.delete()
+            }
+        }
+
+        val temp = DownloadFilePublisher.createTemporaryFile(directory, workId)
+        try {
+            downloadToFile(option.streamUrl, temp)
+            return DownloadFilePublisher.publish(
+                temp,
+                directory,
+                safeTitle,
+                option.extension,
+                identityKey = identity,
+                requireSupportedExtension = true,
+            )
+        } finally {
+            temp.delete()
+        }
+    }
+
+    private suspend fun downloadToFile(url: String, target: File) {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", OkHttpDownloader.DESKTOP_USER_AGENT)
+            .build()
+        val response = OkHttpDownloader.sharedClient.newCall(request).execute()
+        response.use {
+            if (it.code == 429) throw RateLimitedDownloadException("HTTP 429 from media host.")
+            if (it.code == 408 || it.code in 500..599) {
+                throw TransientBatchDownloadException("HTTP ${it.code} while downloading media.")
+            }
+            if (!it.isSuccessful) throw IOException("HTTP ${it.code} while downloading media.")
+            val body = it.body ?: throw IOException("Media host returned an empty response.")
+            val expectedLength = body.contentLength()
+            var downloaded = 0L
+            var completed = false
+            try {
+                body.byteStream().use { input ->
+                    FileOutputStream(target).use { output ->
+                        val buffer = ByteArray(IO_BUFFER_BYTES)
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            if (isStopped) throw CancellationException("Batch download was stopped.")
+                            val count = try {
+                                input.read(buffer)
+                            } catch (error: IOException) {
+                                throw TransientBatchDownloadException("Media stream was interrupted.", error)
+                            }
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                            downloaded += count
+                        }
+                        output.flush()
+                        output.fd.sync()
+                    }
+                }
+                if (downloaded <= 0L) throw IOException("Downloaded media was empty.")
+                if (expectedLength > 0L && downloaded != expectedLength) {
+                    throw TransientBatchDownloadException("Media transfer ended before all bytes arrived.")
+                }
+                completed = true
+            } finally {
+                if (!completed) target.delete()
+            }
+        }
+    }
+
+    private suspend fun failItem(item: BatchJobItemEntity, code: String, message: String) {
+        database.batchJobDao().updateItemProgress(
+            item.itemId,
+            BatchJobItemStatus.FAILED,
+            item.attemptCount,
+            code,
+            message,
+            null,
+        )
+    }
+
+    private fun isRateLimited(error: Throwable): Boolean =
+        generateSequence(error) { it.cause }.any {
+            it is ReCaptchaException ||
+                it is RateLimitedDownloadException ||
+                it.message.orEmpty().contains("429") ||
+                it.message.orEmpty().contains("captcha", ignoreCase = true) ||
+                it.message.orEmpty().contains("rate limit", ignoreCase = true)
+        }
+
+    private fun isTransient(error: Throwable): Boolean =
+        error is TransientBatchDownloadException ||
+            generateSequence(error) { it.cause }.any { it is java.net.SocketTimeoutException }
+
+    private fun retryDelay(attempt: Int): Long =
+        (BASE_RETRY_MS * (1L shl (attempt - 1).coerceIn(0, 8))).coerceAtMost(MAX_RETRY_MS)
+
+    private fun ensureNotificationChannel() {
+        val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (manager.getNotificationChannel(CHANNEL_ID) == null) {
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "Playlist downloads", NotificationManager.IMPORTANCE_LOW),
+            )
+        }
+    }
+
+    private fun createForegroundInfo(jobId: String, status: BatchJobStatus, progress: Int): ForegroundInfo {
+        val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle("Playlist download")
+            .setContentText(status.name.lowercase().replace('_', ' '))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setProgress(100, progress, progress == 0)
+            .build()
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ForegroundInfo(jobId.hashCode(), notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            ForegroundInfo(jobId.hashCode(), notification)
+        }
+    }
+
+    private class TransientBatchDownloadException(message: String, cause: Throwable? = null) :
+        IOException(message, cause)
+
+    private class RateLimitedDownloadException(message: String) : IOException(message)
+
+    companion object {
+        const val KEY_JOB_ID = "batch_job_id"
+        const val WORK_TAG = "musicplayer_playlist_batch"
+        const val CHANNEL_ID = "playlist_batch_channel"
+        private const val MIN_AUTO_MATCH_SCORE = 0.72
+        private const val IO_BUFFER_BYTES = 64 * 1024
+        private const val BASE_RETRY_MS = 30_000L
+        private const val MAX_RETRY_MS = 30 * 60 * 1_000L
+        private const val RATE_LIMIT_RETRY_MS = 60_000L
+    }
+}
