@@ -75,7 +75,10 @@ class SpotifyEmbedPlaylistParser(
         }
 
         val entity = findEntity(root)
-            ?: return failure(PlaylistSourceErrorType.PRIVATE_OR_UNAVAILABLE, "Spotify playlist data was not available.")
+            ?: return failure(
+                PlaylistSourceErrorType.MALFORMED_RESPONSE,
+                "Spotify embed page did not contain a recognizable playlist entity.",
+            )
         val title = entity.firstString("name", "title").orEmpty()
         if (title.isBlank()) {
             return failure(PlaylistSourceErrorType.MALFORMED_RESPONSE, "Spotify playlist title was missing.")
