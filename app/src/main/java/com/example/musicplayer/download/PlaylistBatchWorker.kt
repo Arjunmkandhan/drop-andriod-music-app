@@ -362,16 +362,38 @@ class PlaylistBatchWorker(
         options: List<YouTubeStreamOption>,
         preference: String,
     ): YouTubeStreamOption? {
-        options.firstOrNull { it.id == preference }?.let { return it }
+        options.firstOrNull { it.id == preference }?.let { exact ->
+            if (exact.kind != StreamKind.VIDEO_ONLY || !exact.pairedAudioUrl.isNullOrBlank()) {
+                return exact
+            }
+        }
+
         val audio = options.filter { it.kind == StreamKind.AUDIO_ONLY }
             .sortedByDescending { it.bitrateKbps }
-        val video = options.filter { it.kind == StreamKind.VIDEO_ONLY && !it.pairedAudioUrl.isNullOrBlank() }
-            .sortedByDescending { it.resolution?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
+        val video = options.filter {
+            it.kind == StreamKind.VIDEO_ONLY && !it.pairedAudioUrl.isNullOrBlank()
+        }.sortedByDescending {
+            it.resolution?.filter(Char::isDigit)?.toIntOrNull() ?: 0
+        }
+        val requestedHeight = Regex("(\\d{3,4})p", RegexOption.IGNORE_CASE)
+            .find(preference)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        val wantsVideo = preference.startsWith("video", ignoreCase = true) ||
+            requestedHeight != null || preference.equals("mp4", ignoreCase = true)
+        val wantsM4a = preference.equals("m4a", ignoreCase = true) ||
+            preference.startsWith("audio_m4a", ignoreCase = true)
+        val wantsOpus = preference.equals("opus", ignoreCase = true) ||
+            preference.startsWith("audio_opus", ignoreCase = true)
+
         return when {
-            preference.startsWith("video", ignoreCase = true) -> video.firstOrNull()
-                ?: options.filter { it.kind == StreamKind.MUXED_VIDEO }
-                    .maxByOrNull { it.resolution?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
-            preference.equals("m4a", ignoreCase = true) -> audio.firstOrNull { it.extension == "m4a" }
+            wantsVideo -> requestedHeight?.let { height ->
+                video.firstOrNull { option ->
+                    option.resolution?.filter(Char::isDigit)?.toIntOrNull() == height
+                }
+            } ?: video.firstOrNull() ?: options.filter { it.kind == StreamKind.MUXED_VIDEO }
+                .maxByOrNull { it.resolution?.filter(Char::isDigit)?.toIntOrNull() ?: 0 }
+            wantsM4a -> audio.firstOrNull { it.extension.equals("m4a", ignoreCase = true) }
+                ?: audio.firstOrNull()
+            wantsOpus -> audio.firstOrNull { it.extension.equals("opus", ignoreCase = true) }
                 ?: audio.firstOrNull()
             else -> audio.firstOrNull() ?: options.filter { it.kind == StreamKind.MUXED_VIDEO }
                 .maxByOrNull { it.bitrateKbps }
