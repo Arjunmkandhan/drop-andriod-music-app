@@ -345,6 +345,7 @@ fun DynamicPlaylistDetailScreen(
     val detail by viewModel.observeJobDetail(playlistId).collectAsState(initial = PlaylistJobDetailState())
     val syncingPlaylistIds by viewModel.syncingPlaylistIds.collectAsState()
     val isSyncing = playlistId in syncingPlaylistIds
+    val syncPhase = viewModel.syncPhases.collectAsState().value[playlistId]
     val playlist = detail.playlist
     val latestJob = detail.jobs.maxByOrNull { it.createdAt }
     val items by (latestJob?.let { viewModel.observeItems(it.jobId) }
@@ -405,10 +406,13 @@ fun DynamicPlaylistDetailScreen(
                             Spacer(Modifier.size(8.dp))
                         }
                         Text(
-                            when {
-                                isSyncing -> "Syncing remote playlist…"
-                                playlist.dynamicSyncEnabled -> "Sync now"
-                                else -> "Enable Dynamic Sync to sync"
+                            when (syncPhase) {
+                                com.example.musicplayer.download.DynamicPlaylistSyncPhase.CHECKING_LOCAL_STATE -> "Checking playlist…"
+                                com.example.musicplayer.download.DynamicPlaylistSyncPhase.FETCHING_MANIFEST -> "Fetching complete playlist…"
+                                com.example.musicplayer.download.DynamicPlaylistSyncPhase.VALIDATING_MANIFEST -> "Validating playlist…"
+                                com.example.musicplayer.download.DynamicPlaylistSyncPhase.RECONCILING -> "Updating playlist…"
+                                com.example.musicplayer.download.DynamicPlaylistSyncPhase.ENQUEUING_DOWNLOADS -> "Queueing new tracks…"
+                                else -> if (playlist.dynamicSyncEnabled) "Sync now" else "Enable Dynamic Sync to sync"
                             },
                         )
                     }
