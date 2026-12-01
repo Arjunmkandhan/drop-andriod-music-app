@@ -85,9 +85,13 @@ internal object DownloadFilePublisher {
         extension: String,
         identityKey: String? = null,
         requireSupportedExtension: Boolean = false,
+        expectedLength: Long? = null,
     ): File = synchronized(publishLock) {
         if (!tempFile.isFile || tempFile.length() <= 0L) {
             throw IOException("Downloaded media is empty or missing")
+        }
+        if (expectedLength != null && (expectedLength <= 0L || tempFile.length() != expectedLength)) {
+            throw IOException("Downloaded media length does not match the expected complete output")
         }
         val targetDirectory = directory.canonicalFile
         if (!targetDirectory.isDirectory) {
