@@ -168,7 +168,19 @@ class BatchJobRepository(
                 }
             }
 
-            run {
+            val activeEntries = playlistDao.getActiveEntries(playlist.playlistId)
+            val latestJob = database.batchJobDao().findLatestJob(playlist.playlistId, kind)
+            if (latestJob != null &&
+                latestJob.status in setOf(
+                    BatchJobStatus.COMPLETED,
+                    BatchJobStatus.COMPLETED_WITH_ERRORS,
+                    BatchJobStatus.FAILED,
+                ) &&
+                database.batchJobDao().getJobItems(latestJob.jobId).map { it.entryId }.toSet() ==
+                    activeEntries.map { it.entryId }.toSet()
+            ) {
+                latestJob
+            } else {
                 val jobId = UUID.randomUUID().toString()
                 val newJob = BatchJobEntity(
                     jobId = jobId,
@@ -182,7 +194,6 @@ class BatchJobRepository(
                     updatedAt = now,
                     lastError = null,
                 )
-                val activeEntries = playlistDao.getActiveEntries(playlist.playlistId)
                 if (entryIds != null) {
                     require(activeEntries.count { it.entryId in entryIds } == entryIds.size) {
                         "One or more selected occurrences do not belong to this playlist."
@@ -212,7 +223,12 @@ class BatchJobRepository(
             }
         }
 
-        enqueue(job.jobId)
+        if (job.status == BatchJobStatus.QUEUED ||
+            job.status == BatchJobStatus.RUNNING ||
+            job.status == BatchJobStatus.PAUSED_RATE_LIMITED
+        ) {
+            enqueue(job.jobId)
+        }
         return job
     }
 
