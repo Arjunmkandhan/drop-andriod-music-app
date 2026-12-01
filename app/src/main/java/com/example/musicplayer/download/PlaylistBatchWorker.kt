@@ -54,16 +54,29 @@ private object BatchProviderExtractionGate {
     @Volatile
     private var cooldownUntilMillis: Long = 0L
 
-    fun remainingCooldownMillis(now: Long = System.currentTimeMillis()): Long =
-        (cooldownUntilMillis - now).coerceAtLeast(0L)
+    @Synchronized
+    fun remainingCooldownMillis(context: Context): Long {
+        val persistedUntil = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+            .getLong(KEY_COOLDOWN_UNTIL, 0L)
+        cooldownUntilMillis = maxOf(cooldownUntilMillis, persistedUntil)
+        return (cooldownUntilMillis - System.currentTimeMillis()).coerceAtLeast(0L)
+    }
 
     @Synchronized
-    fun pauseFor(durationMillis: Long) {
+    fun pauseFor(context: Context, durationMillis: Long) {
+        val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+        val persistedUntil = preferences.getLong(KEY_COOLDOWN_UNTIL, 0L)
         cooldownUntilMillis = maxOf(
             cooldownUntilMillis,
+            persistedUntil,
             System.currentTimeMillis() + durationMillis.coerceAtLeast(1_000L),
         )
+        // The timestamp is a global provider cooldown, not job state or a secret.
+        preferences.edit().putLong(KEY_COOLDOWN_UNTIL, cooldownUntilMillis).commit()
     }
+
+    private const val PREFERENCES_NAME = "batch_provider_state"
+    private const val KEY_COOLDOWN_UNTIL = "provider_cooldown_until"
 }
 
 /**
@@ -274,7 +287,7 @@ class PlaylistBatchWorker(
             val streamBundle = extractionMutex.withLock {
                 ensureJobActive(job.jobId)
                 if (rateLimited.get()) throw RateLimitedDownloadException("Playlist extraction is paused after a provider rate limit.")
-                BatchProviderExtractionGate.remainingCooldownMillis().takeIf { it > 0L }?.let { remaining ->
+                BatchProviderExtractionGate.remainingCooldownMillis(applicationContext).takeIf { it > 0L }?.let { remaining ->
                     throw RateLimitedDownloadException("Provider cooldown is active.", remaining)
                 }
                 youtube.getStreamOptions(sourceUrl).getOrElse { throw it }
@@ -308,7 +321,7 @@ class PlaylistBatchWorker(
                 rateLimited.set(true)
                 val cooldownMs = (error as? RateLimitedDownloadException)?.retryAfterMs
                     ?.coerceAtLeast(MIN_RATE_LIMIT_RETRY_MS) ?: RATE_LIMIT_RETRY_MS
-                BatchProviderExtractionGate.pauseFor(cooldownMs)
+                BatchProviderExtractionGate.pauseFor(applicationContext, cooldownMs)
                 jobs.updateItemProgress(
                     item.itemId,
                     BatchJobItemStatus.RETRY_WAIT,
