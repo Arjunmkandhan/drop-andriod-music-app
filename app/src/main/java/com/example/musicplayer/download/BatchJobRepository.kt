@@ -62,6 +62,21 @@ class BatchJobRepository(
             "An incomplete playlist manifest cannot create or update a batch job."
         }
         require(manifest.tracks.isNotEmpty()) { "The playlist contains no downloadable tracks." }
+        require(manifest.metadata.title.isNotBlank() && manifest.identity.playlistId.isNotBlank()) {
+            "Playlist identity and title must not be blank."
+        }
+        require(manifest.observedTrackCount == manifest.tracks.size) {
+            "The manifest track count does not match its occurrence list."
+        }
+        require(manifest.declaredTrackCount == null || manifest.declaredTrackCount == manifest.tracks.size) {
+            "The manifest does not match the provider's declared track count."
+        }
+        require(manifest.tracks.all { it.occurrenceKey.isNotBlank() && it.title.isNotBlank() } &&
+            manifest.tracks.map { it.occurrenceKey }.distinct().size == manifest.tracks.size
+        ) { "The manifest contains blank or duplicate occurrence identities." }
+        require(manifest.tracks.map { it.sourcePosition }.sorted() == manifest.tracks.indices.toList()) {
+            "Manifest source positions must be a complete zero-based ordering."
+        }
         require(entryIds == null || entryIds.isNotEmpty()) { "A batch job must contain at least one selected occurrence." }
         require(concurrencyLimit in 1..5) { "Concurrency must be between 1 and 5." }
         require(maxItemAttempts in 1..10) { "Maximum item attempts must be between 1 and 10." }
@@ -117,11 +132,17 @@ class BatchJobRepository(
             // in the same transaction as job creation and must remain stable for this execution.
             val activeJob = database.batchJobDao().findActiveJob(playlist.playlistId)
             if (activeJob != null) {
+                val activeEntryIds = database.batchJobDao().getJobItems(activeJob.jobId)
+                    .map { it.entryId }.toSet()
                 if (entryIds != null) {
-                    val activeEntryIds = database.batchJobDao().getJobItems(activeJob.jobId)
-                        .map { it.entryId }.toSet()
                     require(entryIds.all { it in activeEntryIds }) {
                         "Another job is already active for this playlist and does not contain all requested occurrences."
+                    }
+                } else {
+                    val existingIdsByKey = playlistDao.getEntriesIncludingArchived(playlist.playlistId)
+                        .associate { it.occurrenceKey to it.entryId }
+                    require(manifest.tracks.all { existingIdsByKey[it.occurrenceKey] in activeEntryIds }) {
+                        "A batch job is already active. Wait for it to finish before adding new occurrences."
                     }
                 }
                 return@withTransaction activeJob
@@ -129,6 +150,7 @@ class BatchJobRepository(
 
             val previousEntries = playlistDao.getEntriesIncludingArchived(playlist.playlistId)
                 .associateBy { it.occurrenceKey }
+            var nextCustomPosition = (previousEntries.values.maxOfOrNull { it.customPosition } ?: -1) + 1
             manifest.tracks.forEach { track ->
                 val previous = previousEntries[track.occurrenceKey]
                 if (previous == null) {
@@ -139,7 +161,7 @@ class BatchJobRepository(
                             providerTrackId = track.providerTrackId,
                             duplicateOrdinal = duplicateOrdinal(track.occurrenceKey),
                             sourcePosition = track.sourcePosition,
-                            customPosition = track.sourcePosition,
+                            customPosition = if (previousEntries.isEmpty()) track.sourcePosition else nextCustomPosition++,
                             title = track.title,
                             creator = track.creator,
                             durationMs = track.durationMs,
