@@ -49,7 +49,7 @@ jobs:
 
       - name: Run unit tests, lint, and debug/release assembly
         # --continue lets independent verification tasks run even if one task fails.
-        run: gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease --continue
+        run: gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease --continue --stacktrace
 
       - name: Upload reports
         if: always()
