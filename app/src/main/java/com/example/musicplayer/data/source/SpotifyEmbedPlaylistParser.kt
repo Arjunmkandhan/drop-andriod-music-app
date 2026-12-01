@@ -105,10 +105,11 @@ class SpotifyEmbedPlaylistParser(
         }
 
         val occurrences = mutableListOf<PlaylistTrackOccurrence>()
+        val duplicateOrdinals = mutableMapOf<String, Int>()
         var invalidTrack = false
         rawItems.forEachIndexed { index, element ->
             val track = unwrapTrack(element)
-            val mapped = track.toOccurrence(source.playlistId, index)
+            val mapped = track.toOccurrence(source.playlistId, index, duplicateOrdinals)
             if (mapped == null) {
                 invalidTrack = true
             } else {
@@ -290,6 +291,7 @@ class SpotifyEmbedPlaylistParser(
     private fun JsonObject.toOccurrence(
         playlistId: String,
         position: Int,
+        duplicateOrdinals: MutableMap<String, Int>,
     ): PlaylistTrackOccurrence? {
         val title = firstString("title", "name") ?: return null
         val uri = firstString("uri", "trackUri")
@@ -304,8 +306,10 @@ class SpotifyEmbedPlaylistParser(
             ?: artistsText(get("artists"))
         val duration = firstDurationMs()
         val identity = trackId ?: canonicalUrl.orEmpty()
+        val duplicateOrdinal = duplicateOrdinals.getOrDefault(identity, 0)
+        duplicateOrdinals[identity] = duplicateOrdinal + 1
         return PlaylistTrackOccurrence(
-            occurrenceKey = "spotify:$playlistId:$position:$identity",
+            occurrenceKey = "spotify:$playlistId:$identity:$duplicateOrdinal",
             sourcePosition = position,
             providerTrackId = trackId,
             title = title,
