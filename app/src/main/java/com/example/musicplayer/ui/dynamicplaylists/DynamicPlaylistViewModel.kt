@@ -21,6 +21,8 @@ import com.example.musicplayer.data.source.SourceUrlClassification
 import com.example.musicplayer.data.source.SourceUrlClassifier
 import com.example.musicplayer.data.youtube.YouTubeMatchSnapshotCodec
 import com.example.musicplayer.download.BatchJobRepository
+import com.example.musicplayer.download.DynamicPlaylistSyncRepository
+import com.example.musicplayer.download.DynamicPlaylistSyncResult
 import com.example.musicplayer.data.local.entity.BatchJobStatus
 import com.example.musicplayer.data.local.entity.BatchJobItemStatus
 import kotlinx.coroutines.flow.Flow
@@ -61,6 +63,9 @@ class DynamicPlaylistViewModel(
     private val parsers: List<PlaylistSourceParser>,
 ) : ViewModel() {
     private var previewJob: Job? = null
+    private val syncRepository = DynamicPlaylistSyncRepository(database, jobsRepository, parsers)
+    private val _syncingPlaylistIds = MutableStateFlow<Set<Long>>(emptySet())
+    val syncingPlaylistIds: StateFlow<Set<Long>> = _syncingPlaylistIds.asStateFlow()
     private val _preview = MutableStateFlow(PlaylistPreviewState())
     val preview: StateFlow<PlaylistPreviewState> = _preview.asStateFlow()
 
@@ -196,6 +201,31 @@ class DynamicPlaylistViewModel(
                 state.copy(entries = entries)
             }
         }
+
+    fun syncPlaylist(playlistId: Long) {
+        if (playlistId in _syncingPlaylistIds.value) return
+        viewModelScope.launch {
+            _syncingPlaylistIds.value = _syncingPlaylistIds.value + playlistId
+            try {
+                when (val result = syncRepository.sync(playlistId)) {
+                    is DynamicPlaylistSyncResult.Success -> {
+                        val commit = result.commit
+                        _message.value = buildString {
+                            append("Sync complete: ${commit.addedOccurrences} added, ")
+                            append("${commit.reactivatedOccurrences} restored, ")
+                            append("${commit.archivedOccurrences} archived.")
+                            if (commit.downloadJob != null) append(" New downloads queued.")
+                            else append(" No downloads needed.")
+                        }
+                    }
+                    is DynamicPlaylistSyncResult.Rejected -> _message.value = result.reason
+                    is DynamicPlaylistSyncResult.Failed -> _message.value = result.reason
+                }
+            } finally {
+                _syncingPlaylistIds.value = _syncingPlaylistIds.value - playlistId
+            }
+        }
+    }
 
     fun updatePlaylistPreferences(
         playlistId: Long,
