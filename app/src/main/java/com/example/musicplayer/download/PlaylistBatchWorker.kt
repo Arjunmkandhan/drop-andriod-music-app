@@ -34,6 +34,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -152,7 +153,9 @@ class PlaylistBatchWorker(
         } catch (cancelled: CancellationException) {
             jobs.recoverInterruptedItems(jobId)
             jobs.recoverInterruptedMatches(jobId)
-            jobs.updateJobStatus(jobId, BatchJobStatus.QUEUED, System.currentTimeMillis(), null)
+            if (jobs.getJob(jobId)?.status != BatchJobStatus.CANCELLED) {
+                jobs.updateJobStatus(jobId, BatchJobStatus.QUEUED, System.currentTimeMillis(), null)
+            }
             throw cancelled
         } catch (error: Exception) {
             jobs.updateJobStatus(
@@ -223,9 +226,7 @@ class PlaylistBatchWorker(
                 item.itemId, BatchJobItemStatus.SUCCEEDED, attempt, null, null, null,
             )
         } catch (cancelled: CancellationException) {
-            jobs.updateItemProgress(
-                item.itemId, BatchJobItemStatus.QUEUED, attempt, null, null, null,
-            )
+            jobs.releaseItemAfterCancellation(item.itemId)
             throw cancelled
         } catch (error: Exception) {
             val message = error.message ?: "Item download failed."
