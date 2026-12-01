@@ -1,0 +1,300 @@
+package com.example.musicplayer.download
+
+import android.content.Context
+import android.os.Environment
+import androidx.room.withTransaction
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
+import com.example.musicplayer.data.local.AppDatabase
+import com.example.musicplayer.data.local.entity.BatchJobEntity
+import com.example.musicplayer.data.local.entity.BatchJobItemEntity
+import com.example.musicplayer.data.local.entity.BatchJobItemStatus
+import com.example.musicplayer.data.local.entity.BatchJobKind
+import com.example.musicplayer.data.local.entity.BatchJobStatus
+import com.example.musicplayer.data.local.entity.DynamicPlaylistEntity
+import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity
+import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryState
+import com.example.musicplayer.data.source.ManifestCompleteness
+import com.example.musicplayer.data.source.PlaylistManifest
+import com.example.musicplayer.data.youtube.YouTubeMatchSnapshotCodec
+import com.example.musicplayer.data.youtube.YouTubeMatchSelectionMode
+import java.io.File
+import java.nio.charset.StandardCharsets
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Owns durable batch state and its unique WorkManager request.
+ *
+ * Room is committed before work is enqueued. [enqueuePendingJobs] repairs the small crash window
+ * between those operations; WorkManager input contains only the stable job ID.
+ */
+class BatchJobRepository(
+    private val context: Context,
+    private val database: AppDatabase = AppDatabase.getInstance(context),
+    private val workManager: WorkManager = WorkManager.getInstance(context),
+) {
+    private val matchCodec = YouTubeMatchSnapshotCodec()
+
+    fun observeJobs(): Flow<List<BatchJobEntity>> = database.batchJobDao().observeJobs()
+
+    fun observeItems(jobId: String): Flow<List<BatchJobItemEntity>> =
+        database.batchJobDao().observeJobItems(jobId)
+
+    /**
+     * Imports only a proven-complete manifest. Repeated calls for an existing active job return
+     * that job instead of creating duplicate item work.
+     */
+    suspend fun createJob(
+        manifest: PlaylistManifest,
+        kind: BatchJobKind = BatchJobKind.INITIAL_IMPORT,
+        concurrencyLimit: Int = DEFAULT_CONCURRENCY,
+        maxItemAttempts: Int = DEFAULT_MAX_ATTEMPTS,
+        formatPreference: String = DEFAULT_FORMAT_PREFERENCE,
+    ): BatchJobEntity {
+        require(manifest.completeness == ManifestCompleteness.COMPLETE && manifest.paginationComplete) {
+            "An incomplete playlist manifest cannot create or update a batch job."
+        }
+        require(manifest.tracks.isNotEmpty()) { "The playlist contains no downloadable tracks." }
+        require(concurrencyLimit in 1..5) { "Concurrency must be between 1 and 5." }
+        require(maxItemAttempts in 1..10) { "Maximum item attempts must be between 1 and 10." }
+        require(formatPreference.isNotBlank()) { "Format preference must not be blank." }
+
+        val now = System.currentTimeMillis()
+        val playlistDao = database.dynamicPlaylistDao()
+        val job = database.withTransaction {
+            val existing = playlistDao.findBySource(
+                manifest.identity.provider,
+                manifest.identity.playlistId,
+            )
+            val playlist = if (existing == null) {
+                val root = File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
+                    "${MediaDownloadWorker.APP_SUBFOLDER}/DynamicPlaylists",
+                )
+                val suffix = UUID.nameUUIDFromBytes(
+                    "${manifest.identity.provider}:${manifest.identity.playlistId}"
+                        .toByteArray(StandardCharsets.UTF_8),
+                ).toString().take(8)
+                val directory = DownloadFilePublisher.resolveTargetDirectory(
+                    root,
+                    "${manifest.metadata.title}-$suffix",
+                )
+                val id = playlistDao.insertPlaylist(
+                    DynamicPlaylistEntity(
+                        provider = manifest.identity.provider,
+                        remotePlaylistId = manifest.identity.playlistId,
+                        canonicalUrl = manifest.identity.canonicalUrl,
+                        displayName = manifest.metadata.title,
+                        directoryPath = directory.canonicalPath,
+                        orderedEnabled = true,
+                        dynamicSyncEnabled = false,
+                        createdAt = now,
+                        updatedAt = now,
+                        lastSuccessfulSyncAt = null,
+                    ),
+                )
+                playlistDao.getPlaylist(id)
+                    ?: error("New dynamic playlist could not be read back.")
+            } else {
+                val updated = existing.copy(
+                    canonicalUrl = manifest.identity.canonicalUrl,
+                    displayName = manifest.metadata.title,
+                    updatedAt = now,
+                )
+                playlistDao.updatePlaylist(updated)
+                updated
+            }
+
+            val previousEntries = playlistDao.getEntriesIncludingArchived(playlist.playlistId)
+                .associateBy { it.occurrenceKey }
+            manifest.tracks.forEach { track ->
+                val previous = previousEntries[track.occurrenceKey]
+                if (previous == null) {
+                    playlistDao.insertEntry(
+                        DynamicPlaylistEntryEntity(
+                            playlistId = playlist.playlistId,
+                            occurrenceKey = track.occurrenceKey,
+                            providerTrackId = track.providerTrackId,
+                            duplicateOrdinal = duplicateOrdinal(track.occurrenceKey),
+                            sourcePosition = track.sourcePosition,
+                            customPosition = track.sourcePosition,
+                            title = track.title,
+                            creator = track.creator,
+                            durationMs = track.durationMs,
+                            canonicalTrackUrl = track.canonicalTrackUrl,
+                            matchSnapshotJson = null,
+                            mediaId = null,
+                            state = DynamicPlaylistEntryState.ACTIVE,
+                            archivedAt = null,
+                            lastSeenInRemoteAt = now,
+                        ),
+                    )
+                } else {
+                    playlistDao.updateEntry(
+                        previous.copy(
+                            providerTrackId = track.providerTrackId,
+                            sourcePosition = track.sourcePosition,
+                            title = track.title,
+                            creator = track.creator,
+                            durationMs = track.durationMs,
+                            canonicalTrackUrl = track.canonicalTrackUrl,
+                            state = DynamicPlaylistEntryState.ACTIVE,
+                            archivedAt = null,
+                            lastSeenInRemoteAt = now,
+                        ),
+                    )
+                }
+            }
+
+            val activeJob = database.batchJobDao().findActiveJob(playlist.playlistId, kind)
+            if (activeJob != null) {
+                activeJob
+            } else {
+                val jobId = UUID.randomUUID().toString()
+                val newJob = BatchJobEntity(
+                    jobId = jobId,
+                    dynamicPlaylistId = playlist.playlistId,
+                    kind = kind,
+                    status = BatchJobStatus.QUEUED,
+                    concurrencyLimit = concurrencyLimit,
+                    maxItemAttempts = maxItemAttempts,
+                    formatPreference = formatPreference,
+                    createdAt = now,
+                    updatedAt = now,
+                    lastError = null,
+                )
+                val entries = playlistDao.getActiveEntries(playlist.playlistId)
+                val items = entries.map { entry ->
+                    BatchJobItemEntity(
+                        jobId = jobId,
+                        entryId = entry.entryId,
+                        status = BatchJobItemStatus.PENDING,
+                        attemptCount = 0,
+                        lastErrorCode = null,
+                        lastErrorMessage = null,
+                        nextRetryAt = null,
+                        selectedVideoId = null,
+                        selectedVideoCanonicalUrl = null,
+                        formatPreference = null,
+                        outputMediaId = null,
+                        outputPath = null,
+                    )
+                }
+                check(database.batchJobDao().createJobWithItems(newJob, items)) {
+                    "Batch job could not be created; playlist occurrence ownership was invalid."
+                }
+                newJob
+            }
+        }
+
+        enqueue(job.jobId)
+        return job
+    }
+
+    /** Explicitly chooses one of the candidates saved for a Spotify occurrence. */
+    suspend fun selectCandidate(jobId: String, entryId: Long, candidateId: String) {
+        database.withTransaction {
+            val entry = database.dynamicPlaylistDao().getEntry(entryId)
+                ?: throw IllegalArgumentException("Playlist occurrence does not exist.")
+            val item = database.batchJobDao().getJobItem(jobId, entryId)
+                ?: throw IllegalArgumentException("Batch job does not contain this occurrence.")
+            val snapshotJson = entry.matchSnapshotJson
+                ?: throw IllegalStateException("No candidate results are available for this occurrence.")
+            val snapshot = matchCodec.decode(snapshotJson).selectCandidate(candidateId)
+            val selected = snapshot.candidates.first { it.candidateId == candidateId }
+            database.dynamicPlaylistDao().updateEntry(entry.copy(matchSnapshotJson = matchCodec.encode(snapshot)))
+            database.batchJobDao().setItemSelection(
+                item.itemId,
+                selected.video.videoId,
+                selected.video.url,
+                BatchJobItemStatus.QUEUED,
+            )
+            database.batchJobDao().updateJobStatus(
+                jobId,
+                BatchJobStatus.QUEUED,
+                System.currentTimeMillis(),
+                null,
+            )
+        }
+        enqueue(jobId)
+    }
+
+    /** Retries only one failed item; successful siblings and their output files remain untouched. */
+    suspend fun retryItem(jobId: String, entryId: Long) {
+        database.withTransaction {
+            val item = database.batchJobDao().getJobItem(jobId, entryId)
+                ?: throw IllegalArgumentException("Batch job item does not exist.")
+            require(item.status == BatchJobItemStatus.FAILED) {
+                "Only a failed item can be manually retried."
+            }
+            database.batchJobDao().updateItemProgress(
+                item.itemId,
+                BatchJobItemStatus.QUEUED,
+                0,
+                null,
+                null,
+                null,
+            )
+            database.batchJobDao().updateJobStatus(
+                jobId,
+                BatchJobStatus.QUEUED,
+                System.currentTimeMillis(),
+                null,
+            )
+        }
+        enqueue(jobId)
+    }
+
+    suspend fun cancelJob(jobId: String) {
+        workManager.cancelUniqueWork(uniqueWorkName(jobId))
+        database.withTransaction {
+            database.batchJobDao().cancelNonTerminalItems(jobId)
+            database.batchJobDao().updateJobStatus(
+                jobId,
+                BatchJobStatus.CANCELLED,
+                System.currentTimeMillis(),
+                null,
+            )
+        }
+    }
+
+    /** Re-enqueues jobs committed to Room before a process crash interrupted WorkManager enqueue. */
+    suspend fun enqueuePendingJobs() {
+        database.batchJobDao().getJobsInStates(
+            listOf(BatchJobStatus.QUEUED, BatchJobStatus.PAUSED_RATE_LIMITED),
+        ).forEach { enqueue(it.jobId) }
+    }
+
+    private fun enqueue(jobId: String) {
+        val request = OneTimeWorkRequestBuilder<PlaylistBatchWorker>()
+            .setInputData(workDataOf(PlaylistBatchWorker.KEY_JOB_ID to jobId))
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build(),
+            )
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, RATE_LIMIT_BACKOFF_SECONDS, TimeUnit.SECONDS)
+            .addTag(PlaylistBatchWorker.WORK_TAG)
+            .build()
+        workManager.enqueueUniqueWork(uniqueWorkName(jobId), ExistingWorkPolicy.KEEP, request)
+    }
+
+    private fun uniqueWorkName(jobId: String) = "dynamic-playlist-batch-$jobId"
+
+    private fun duplicateOrdinal(occurrenceKey: String): Int =
+        occurrenceKey.substringAfterLast(':').toIntOrNull()?.coerceAtLeast(0) ?: 0
+
+    companion object {
+        const val DEFAULT_CONCURRENCY = 2
+        const val DEFAULT_MAX_ATTEMPTS = 3
+        const val DEFAULT_FORMAT_PREFERENCE = "audio_best"
+        private const val RATE_LIMIT_BACKOFF_SECONDS = 30L
+    }
+}
