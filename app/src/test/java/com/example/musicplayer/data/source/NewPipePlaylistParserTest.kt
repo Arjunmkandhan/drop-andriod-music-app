@@ -13,13 +13,13 @@ class NewPipePlaylistParserTest {
 
     @Test
     fun paginatesAllPagesAndPreservesDuplicateTracksAsSeparateOccurrences() = runBlocking {
-        val first = SourcePlaylistPage(
+        val first = SourcePlaylistPage<String>(
             metadata = PlaylistMetadata("YT Playlist", "Creator", null),
             tracks = listOf(track("video000001", "First"), track("video000002", "Second")),
             declaredTrackCount = 3,
             nextCursor = "page-2",
         )
-        val second = SourcePlaylistPage(
+        val second = SourcePlaylistPage<String>(
             tracks = listOf(track("video000001", "First again")),
             nextCursor = null,
         )
@@ -45,7 +45,7 @@ class NewPipePlaylistParserTest {
         val before = parser(
             SourceProvider.YOUTUBE,
             FakePageSource(
-                SourcePlaylistPage(
+                SourcePlaylistPage<String>(
                     metadata = PlaylistMetadata("Playlist", null, null),
                     tracks = listOf(a, b, a),
                     declaredTrackCount = 3,
@@ -56,7 +56,7 @@ class NewPipePlaylistParserTest {
         val after = parser(
             SourceProvider.YOUTUBE,
             FakePageSource(
-                SourcePlaylistPage(
+                SourcePlaylistPage<String>(
                     metadata = PlaylistMetadata("Playlist", null, null),
                     tracks = listOf(b, a, a),
                     declaredTrackCount = 3,
@@ -77,7 +77,7 @@ class NewPipePlaylistParserTest {
 
     @Test
     fun supportsYoutubeMusicProviderIdentity() = runBlocking {
-        val first = SourcePlaylistPage(
+        val first = SourcePlaylistPage<String>(
             metadata = PlaylistMetadata("Music playlist", "Music creator", null),
             tracks = listOf(track("music000001", "Song")),
             declaredTrackCount = 1,
@@ -94,7 +94,7 @@ class NewPipePlaylistParserTest {
 
     @Test
     fun incompleteWhenDeclaredCountDoesNotMatchFetchedTracks() = runBlocking {
-        val first = SourcePlaylistPage(
+        val first = SourcePlaylistPage<String>(
             metadata = PlaylistMetadata("Playlist", null, null),
             tracks = listOf(track("video000001", "Only one")),
             declaredTrackCount = 2,
@@ -112,7 +112,7 @@ class NewPipePlaylistParserTest {
 
     @Test
     fun incompleteWhenAnyPageReportsExtractionErrors() = runBlocking {
-        val first = SourcePlaylistPage(
+        val first = SourcePlaylistPage<String>(
             metadata = PlaylistMetadata("Playlist", null, null),
             tracks = listOf(track("video000001", "First")),
             declaredTrackCount = 2,
@@ -134,7 +134,7 @@ class NewPipePlaylistParserTest {
 
     @Test
     fun incompleteWhenPageIsEmptyButAdvertisesAnotherCursor() = runBlocking {
-        val first = SourcePlaylistPage(
+        val first = SourcePlaylistPage<String>(
             metadata = PlaylistMetadata("Playlist", null, null),
             tracks = emptyList(),
             declaredTrackCount = 2,
@@ -154,7 +154,7 @@ class NewPipePlaylistParserTest {
 
     @Test
     fun detectsRepeatedCursorsAndPageLimit() = runBlocking {
-        val first = SourcePlaylistPage(
+        val first = SourcePlaylistPage<String>(
             metadata = PlaylistMetadata("Playlist", null, null),
             tracks = listOf(track("video000001", "First")),
             nextCursor = "same",
@@ -182,12 +182,12 @@ class NewPipePlaylistParserTest {
 
     @Test
     fun rejectsEmptyPlaylistAndInvalidTrackEntries() = runBlocking {
-        val empty = SourcePlaylistPage(
+        val empty = SourcePlaylistPage<String>(
             metadata = PlaylistMetadata("Empty", null, null),
             tracks = emptyList(),
             declaredTrackCount = 0,
         )
-        val invalid = SourcePlaylistPage(
+        val invalid = SourcePlaylistPage<String>(
             metadata = PlaylistMetadata("Invalid", null, null),
             tracks = listOf(SourceTrackMetadata(null, "Title without URL or ID", null, null, null)),
             declaredTrackCount = 1,
