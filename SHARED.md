@@ -109,7 +109,7 @@ data class YouTubeStreamOption(
 
 | Module / Package | Assigned Agent | Status | Locked File Paths | Last Updated |
 | :--- | :--- | :--- | :--- | :--- |
-| Batch & Dynamic Playlist baseline (BATCH-00) | GPT-6 | IN_PROGRESS | `BATCH_ARCHITECTURE.md`, `BATCH_DYNAMIC_PLAYLIST_TASKS.md`, `TASKS.md`, `LOGS.md` | 2026-12-01 |
+| Batch & Dynamic Playlist baseline (BATCH-00) | GPT-6 | DONE | `BATCH_ARCHITECTURE.md`, `BATCH_DYNAMIC_PLAYLIST_TASKS.md`, `TASKS.md`, `LOGS.md` | 2026-12-01 |
 
 No implementation file locks are active. Before starting any BATCH ticket, claim its exact source/test paths here. Prefer sequential implementation for Room, repository, worker, and playlist UI integration because their contracts overlap.
 
@@ -155,3 +155,5 @@ No implementation file locks are active. Before starting any BATCH ticket, claim
 * **[2026-12-01] [GPT-6] [BATCH-00 / PLANNING]** - Inspected the current main source tree, all repository Markdown documentation, current Room/playlist/download/navigation call sites, and the selected agent skills. Created feature branch `feat/batch-dynamic-playlists` from main and opened GitHub issues #4–#18 for BATCH-00..BATCH-14. Added `BATCH_DYNAMIC_PLAYLIST_TASKS.md` and the Phase 9 roadmap in `TASKS.md`. No app runtime source code changed; builds and tests were not run in this planning-only task.
 
 * **[2026-12-01] [GPT-6] [BATCH-00 / BASELINE]** - Inspected Room v1 schema/DAOs, media entity ownership, NewPipe repository/downloader, single-download repository/worker, atomic publisher, scanner, More navigation and CI/build configuration. Added `BATCH_ARCHITECTURE.md` with provider capability hypotheses, data contracts, state transitions, sync/order/archive semantics and failure register. Opened draft PR #19 to trigger baseline CI; run #19 is in progress. Runtime source is unchanged. Next: record CI result, finalize BATCH-00 and unblock BATCH-01/BATCH-04/BATCH-05.
+
+* **[2026-12-01] [GPT-6] [BATCH-00 / VERIFIED]** - Completed the baseline/contract task. Existing full Android CI run #17 passed all configured checks on release commit b1ef5ba; GitHub compare reported no changed files between that release branch and main, so the application source tree is equivalent. Fresh docs-only PR #19 CI remains in progress at closeout. Closed issue #4. No runtime code or dependencies changed. Next eligible work: BATCH-01, BATCH-04 and BATCH-05 (respect file locks and dependencies).
