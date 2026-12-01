@@ -17,6 +17,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -27,6 +30,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -45,12 +49,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.musicplayer.data.local.entity.MediaItemModel
+import kotlinx.coroutines.launch
 import com.example.musicplayer.data.local.entity.BatchJobEntity
 import com.example.musicplayer.data.local.entity.BatchJobItemEntity
 import com.example.musicplayer.data.local.entity.BatchJobItemStatus
@@ -333,15 +340,28 @@ fun DynamicPlaylistDetailScreen(
     playlistId: Long,
     viewModel: DynamicPlaylistViewModel,
     onBack: () -> Unit,
+    onPlayTracks: (List<MediaItemModel>, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val detail by viewModel.observeJobDetail(playlistId).collectAsState(
-        initial = PlaylistJobDetailState(),
-    )
+    val detail by viewModel.observeJobDetail(playlistId).collectAsState(initial = PlaylistJobDetailState())
     val playlist = detail.playlist
     val latestJob = detail.jobs.maxByOrNull { it.createdAt }
     val items by (latestJob?.let { viewModel.observeItems(it.jobId) }
         ?: kotlinx.coroutines.flow.flowOf(emptyList<BatchJobItemEntity>())).collectAsState(initial = emptyList())
+    var selectedSort by remember(playlistId) { mutableStateOf(DynamicPlaylistSort.PLAYLIST) }
+    val displayedEntries = remember(detail.entries, playlist?.orderedEnabled, selectedSort) {
+        sortDynamicPlaylistEntries(detail.entries, playlist?.orderedEnabled ?: true, selectedSort)
+    }
+    val scope = rememberCoroutineScope()
+
+    val playFrom: (Long?) -> Unit = { startEntryId ->
+        scope.launch {
+            val queue = viewModel.loadPlaybackQueue(playlistId, displayedEntries, startEntryId)
+            if (queue.tracks.isNotEmpty()) {
+                onPlayTracks(queue.tracks, queue.startIndex)
+            }
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -365,23 +385,53 @@ fun DynamicPlaylistDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item {
-                    PlaylistPreferences(playlist, viewModel)
+                    PlaylistPreferences(
+                        playlist = playlist,
+                        viewModel = viewModel,
+                        selectedSort = selectedSort,
+                        onSortChange = { selectedSort = it },
+                    )
+                    if (displayedEntries.any { it.mediaId != null }) {
+                        Button(
+                            onClick = { playFrom(null) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                            Spacer(Modifier.size(8.dp))
+                            Text("Play downloaded tracks")
+                        }
+                    }
                     if (latestJob != null) {
                         JobSummary(latestJob, items)
                         JobActions(latestJob, viewModel)
                     }
                 }
-                items(detail.entries, key = { it.entryId }) { entry ->
+                items(displayedEntries, key = { it.entryId }) { entry ->
                     val jobItem = items.firstOrNull { it.entryId == entry.entryId }
+                    val customReorderEnabled = !playlist.orderedEnabled && selectedSort == DynamicPlaylistSort.PLAYLIST
+                    val index = displayedEntries.indexOfFirst { it.entryId == entry.entryId }
                     BatchEntryRow(
                         entry = entry,
                         jobItem = jobItem,
                         viewModel = viewModel,
                         jobId = latestJob?.jobId,
                         canRetry = latestJob?.status in setOf(BatchJobStatus.COMPLETED_WITH_ERRORS, BatchJobStatus.FAILED),
+                        onPlay = { playFrom(entry.entryId) },
+                        canMoveUp = customReorderEnabled && index > 0,
+                        canMoveDown = customReorderEnabled && index < displayedEntries.lastIndex,
+                        onMoveUp = {
+                            val reordered = displayedEntries.toMutableList()
+                            reordered.add(index - 1, reordered.removeAt(index))
+                            viewModel.reorderCustomEntries(playlistId, reordered.map { it.entryId })
+                        },
+                        onMoveDown = {
+                            val reordered = displayedEntries.toMutableList()
+                            reordered.add(index + 1, reordered.removeAt(index))
+                            viewModel.reorderCustomEntries(playlistId, reordered.map { it.entryId })
+                        },
                     )
                 }
-                if (detail.entries.isEmpty()) {
+                if (displayedEntries.isEmpty()) {
                     item { Text("No playlist tracks have been imported yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
@@ -390,23 +440,56 @@ fun DynamicPlaylistDetailScreen(
 }
 
 @Composable
-private fun PlaylistPreferences(playlist: DynamicPlaylistEntity, viewModel: DynamicPlaylistViewModel) {
-    var ordered by remember(playlist.playlistId, playlist.orderedEnabled) { mutableStateOf(playlist.orderedEnabled) }
-    var dynamic by remember(playlist.playlistId, playlist.dynamicSyncEnabled) { mutableStateOf(playlist.dynamicSyncEnabled) }
+private fun PlaylistPreferences(
+    playlist: DynamicPlaylistEntity,
+    viewModel: DynamicPlaylistViewModel,
+    selectedSort: DynamicPlaylistSort,
+    onSortChange: (DynamicPlaylistSort) -> Unit,
+) {
+    var dynamic by remember(playlist.playlistId, playlist.dynamicSyncEnabled) {
+        mutableStateOf(playlist.dynamicSyncEnabled)
+    }
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Playlist settings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            SettingSwitch("Keep source order", ordered) {
-                ordered = it
-                viewModel.updatePlaylistPreferences(playlist.playlistId, it, dynamic)
+            Text("Playback order", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TextButton(onClick = {
+                    viewModel.updatePlaylistPreferences(playlist.playlistId, true, dynamic)
+                    onSortChange(DynamicPlaylistSort.PLAYLIST)
+                }) { Text(if (playlist.orderedEnabled) "✓ Source" else "Source") }
+                TextButton(onClick = {
+                    viewModel.updatePlaylistPreferences(playlist.playlistId, false, dynamic)
+                    onSortChange(DynamicPlaylistSort.PLAYLIST)
+                }) { Text(if (!playlist.orderedEnabled) "✓ Custom" else "Custom") }
             }
+            Text("Temporary sort", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                listOf(
+                    "Title" to DynamicPlaylistSort.TITLE,
+                    "Artist" to DynamicPlaylistSort.CREATOR,
+                    "Duration" to DynamicPlaylistSort.DURATION,
+                ).forEach { (label, sort) ->
+                    TextButton(onClick = { onSortChange(sort) }) {
+                        Text(if (selectedSort == sort) "✓ $label" else label)
+                    }
+                }
+            }
+            Text(
+                if (selectedSort == DynamicPlaylistSort.PLAYLIST) {
+                    if (playlist.orderedEnabled) "Tracks follow the provider's original order."
+                    else "Use the arrows on tracks to save your custom order."
+                } else {
+                    "This sort only changes the current view and Play queue. It does not overwrite source or custom order.",
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             SettingSwitch("Enable dynamic sync", dynamic) {
                 dynamic = it
-                viewModel.updatePlaylistPreferences(playlist.playlistId, ordered, it)
+                viewModel.updatePlaylistPreferences(playlist.playlistId, playlist.orderedEnabled, it)
             }
-            Text("Order preference is saved; playback/display ordering is handled in BATCH-10.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (dynamic) Text(
-                "Saved for the upcoming sync engine. Automatic reconciliation is not active until BATCH-11.",
+                "Automatic reconciliation is not active until BATCH-11.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -456,11 +539,36 @@ private fun BatchEntryRow(
     viewModel: DynamicPlaylistViewModel,
     jobId: String?,
     canRetry: Boolean,
+    onPlay: () -> Unit,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
 ) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(entry.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            entry.creator?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(entry.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    entry.creator?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+                if (entry.mediaId != null) {
+                    TextButton(onClick = onPlay) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                        Text("Play")
+                    }
+                }
+                if (canMoveUp || canMoveDown) {
+                    Column {
+                        IconButton(onClick = onMoveUp, enabled = canMoveUp) {
+                            Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Move track up")
+                        }
+                        IconButton(onClick = onMoveDown, enabled = canMoveDown) {
+                            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Move track down")
+                        }
+                    }
+                }
+            }
             Text(
                 jobItem?.let { "${it.status.displayName()} • attempt ${it.attemptCount}" } ?: "Not included in latest job",
                 style = MaterialTheme.typography.labelMedium,
