@@ -68,13 +68,13 @@ class PlayerController(context: Context) : AutoCloseable {
         )
     }
 
-    fun playQueue(items: List<MediaItemModel>, startIndex: Int = 0) {
+    fun playQueue(items: List<MediaItemModel>, startIndex: Int = 0, shuffle: Boolean? = null) {
         if (items.isEmpty()) return
         val safeIndex = startIndex.coerceIn(0, items.lastIndex)
         queuedModels = items
         _activeQueue.value = items
         controller?.apply {
-            shuffleModeEnabled = defaultShuffleEnabled
+            shuffleModeEnabled = shuffle ?: defaultShuffleEnabled
             repeatMode = defaultRepeatMode
             setMediaItems(items.map { it.toPlayableMediaItem() }, safeIndex, 0L)
             prepare()
