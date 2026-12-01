@@ -46,6 +46,15 @@ interface BatchJobDao {
     suspend fun getJob(jobId: String): BatchJobEntity?
 
     @Query(
+        "SELECT * FROM batch_jobs WHERE dynamic_playlist_id = :playlistId AND kind = :kind " +
+            "ORDER BY created_at DESC LIMIT 1",
+    )
+    suspend fun findLatestJob(
+        playlistId: Long,
+        kind: com.example.musicplayer.data.local.entity.BatchJobKind,
+    ): BatchJobEntity?
+
+    @Query(
         "SELECT * FROM batch_jobs WHERE dynamic_playlist_id = :playlistId " +
             "AND status IN ('QUEUED', 'RUNNING', 'PAUSED_RATE_LIMITED') " +
             "ORDER BY created_at DESC LIMIT 1",
