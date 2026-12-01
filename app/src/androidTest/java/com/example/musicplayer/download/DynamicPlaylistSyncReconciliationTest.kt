@@ -121,6 +121,8 @@ class DynamicPlaylistSyncReconciliationTest {
         assertEquals(1, jobItems.size)
         val addedEntry = entries.values.single { it.occurrenceKey == "youtube:PL-sync-test:track:new" }
         assertEquals(addedEntry.entryId, jobItems.single().entryId)
+        assertEquals(3, addedEntry.customPosition)
+        assertEquals("After sync", database.dynamicPlaylistDao().getPlaylist(playlistId)?.displayName)
         assertNotNull(database.dynamicPlaylistDao().getPlaylist(playlistId)?.lastSuccessfulSyncAt)
     }
 
