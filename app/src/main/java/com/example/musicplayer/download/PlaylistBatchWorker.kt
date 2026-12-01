@@ -69,7 +69,13 @@ class PlaylistBatchWorker(
 
         try {
             val job = jobs.getJob(jobId) ?: return@withContext Result.failure()
-            if (job.status == BatchJobStatus.CANCELLED) return@withContext Result.success()
+            if (job.status == BatchJobStatus.CANCELLED ||
+                job.status == BatchJobStatus.COMPLETED ||
+                job.status == BatchJobStatus.COMPLETED_WITH_ERRORS ||
+                job.status == BatchJobStatus.FAILED
+            ) {
+                return@withContext Result.success()
+            }
 
             ensureNotificationChannel()
             setForeground(createForegroundInfo(jobId, job.status, 0))
