@@ -115,7 +115,7 @@ data class YouTubeStreamOption(
 
 | BATCH-02 playlist manifest adapters | GPT-6 | LOCKED | `app/src/main/java/com/example/musicplayer/data/source/PlaylistSourceParser.kt`, `app/src/main/java/com/example/musicplayer/data/source/SpotifyEmbedPlaylistParser.kt`, `app/src/main/java/com/example/musicplayer/data/source/NewPipePlaylistParser.kt`, `app/src/test/java/com/example/musicplayer/data/source/SpotifyEmbedPlaylistParserTest.kt`, `app/src/test/java/com/example/musicplayer/data/source/NewPipePlaylistParserTest.kt` | 2026-12-01 |
 
-BATCH-01 is complete and verified by Android CI run #49 on commit `0a83b2319ed9e9e986f1d850d0eab4e4b739878b` (unit tests, lint, debug assemble, release assemble all passed). BATCH-02 is active. Its lock covers only the following new files; do not edit the BATCH-01 classifier or the existing `data/youtube/YouTubeRepository.kt`.
+BATCH-01 is complete and verified by Android CI run #49 on commit `0a83b2319ed9e9e986f1d850d0eab4e4b739878b` (unit tests, lint, debug assemble, release assemble all passed). Issue #5 is closed. BATCH-02 is active; its lock covers the following new source/test files plus `gradle/libs.versions.toml` and `app/build.gradle.kts` for the Gson dependency. Do not edit the BATCH-01 classifier or existing `data/youtube/YouTubeRepository.kt`.
 
 ## 4. Agent Communication & Handoff Log
 
