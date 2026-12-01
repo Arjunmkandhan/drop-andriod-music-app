@@ -420,3 +420,14 @@
 
 
 * **[2026-12-01] [GPT-6] [BATCH-10 / PLAYBACK ORDERING]** - Added source-order and custom-order modes to remote playlist detail. Custom order uses the existing transactional, complete-permutation DAO update and exposes move-up/move-down controls; source positions remain unchanged. Added temporary Title/Artist/Duration sorts that do not overwrite persisted ordering. Playback now builds its Media3 queue from the exact visible occurrence sequence, skips entries without local media, and preserves duplicate occurrences that reference one media row. Added JVM ordering tests. CI was skipped as requested; Gradle unit tests/debug assemble and device validation were not run in this environment. Next: user runs `testDebugUnitTest` + `assembleDebug`; fix any failures before releasing BATCH-10 lock. BATCH-11 remains blocked.
+
+
+## [2026-12-01 IST] [GPT-6] — BATCH-11 explicit Dynamic Sync implemented
+**Branch:** feat/batch-dynamic-playlists
+
+- Added `DynamicPlaylistSyncRepository`: explicit user-triggered provider fetch only; no polling. It checks the Dynamic Sync preference, local playlist folder accessibility, existing active jobs, and rejects incomplete/private/unavailable/rate-limited/malformed provider results before local mutation.
+- Added `BatchJobRepository.reconcileSyncManifest`: validates provider/playlist identity, manifest completeness/counts, stable unique occurrence keys and contiguous source positions. In one Room transaction it updates source positions and metadata, preserves custom order, appends new custom positions, reactivates returning occurrences, archives removed occurrences, updates last-successful-sync time, and creates a durable `SYNC_ADDITIONS` job for only new/re-added entries that have no local media mapping.
+- Existing media mappings are retained when an archived occurrence returns; no redundant download job is created for that occurrence. Removed tracks are hidden by archive state only; files are never deleted by Sync. WorkManager enqueue is after commit; a queued job remains recoverable through existing pending-job recovery if enqueue fails.
+- Added a Sync action and progress state to the remote playlist detail screen. It is disabled unless Dynamic Sync is enabled and no sync is in progress.
+- Added `DynamicPlaylistSyncReconciliationTest` for source reorder, add, reactivation, archive, retained media mapping, additions-job contents, and incomplete-manifest no-mutation behavior.
+- Validation: CI skipped as requested. No local Gradle, instrumentation, lint, or device checks were run in this session. BATCH-11 remains IN_PROGRESS; BATCH-12+ not started.
