@@ -330,3 +330,5 @@
 - The user explicitly requested that no further CI run be awaited and will pull the feature branch to run the local build/device checks.
 - BATCH-04 and BATCH-05 are marked IMPLEMENTED with local validation pending. Issues #8 and #9 remain open for validation follow-up. BATCH-06+ remain blocked until the user confirms the local build/device check.
 - PR #19 remains draft/open and unmerged.
+
+- CI pause: the final handoff commit uses GitHub's [skip ci] marker as requested; the user will run the local build/device validation before BATCH-06 begins.
