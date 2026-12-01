@@ -1,9 +1,11 @@
 package com.example.musicplayer.download
 
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -45,6 +47,105 @@ class DownloadFilePublisherTest {
     }
 
     @Test
+    fun resolvesPlaylistFolderAsSafeChildAndSanitizesTrackNames() {
+        val root = Files.createTempDirectory("playlist-root-").toFile()
+        try {
+            val target = DownloadFilePublisher.resolveTargetDirectory(
+                root,
+                "../../Favorite: Mix/../",
+            )
+
+            assertEquals(root.canonicalFile, target.canonicalFile.parentFile)
+            assertTrue(target.isDirectory)
+            val safeName = DownloadFilePublisher.sanitizeFileName("../../Artist/Track?.mp3")
+            assertFalse(safeName.contains('/'))
+            assertFalse(safeName.contains('\\\\'))
+            assertFalse(safeName.endsWith('.'))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun deterministicIdentityMakesRetryReusePublishedFileAndSeparatesDifferentSources() {
+        val directory = Files.createTempDirectory("download-identity-").toFile()
+        try {
+            val firstTemp = DownloadFilePublisher.createTemporaryFile(directory, "first")
+            firstTemp.writeBytes(byteArrayOf(1, 2, 3))
+            val first = DownloadFilePublisher.publish(
+                firstTemp,
+                directory,
+                "Same Title",
+                "m4a",
+                identityKey = "spotify:track:source-a",
+                requireSupportedExtension = true,
+            )
+
+            val retryTemp = DownloadFilePublisher.createTemporaryFile(directory, "retry")
+            retryTemp.writeBytes(byteArrayOf(8, 8))
+            val retry = DownloadFilePublisher.publish(
+                retryTemp,
+                directory,
+                "Same Title",
+                "m4a",
+                identityKey = "spotify:track:source-a",
+                requireSupportedExtension = true,
+            )
+
+            val otherTemp = DownloadFilePublisher.createTemporaryFile(directory, "other")
+            otherTemp.writeBytes(byteArrayOf(4, 5))
+            val otherSource = DownloadFilePublisher.publish(
+                otherTemp,
+                directory,
+                "Same Title",
+                "m4a",
+                identityKey = "spotify:track:source-b",
+                requireSupportedExtension = true,
+            )
+
+            assertEquals(first.canonicalFile, retry.canonicalFile)
+            assertEquals(listOf<Byte>(1, 2, 3), first.readBytes().toList())
+            assertNotEquals(first.name, otherSource.name)
+            assertTrue(retryTemp.exists())
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test(expected = IOException::class)
+    fun rejectsUnsupportedBatchExtensionInsteadOfMislabelingOutput() {
+        val directory = Files.createTempDirectory("download-extension-").toFile()
+        try {
+            val temp = DownloadFilePublisher.createTemporaryFile(directory, "work")
+            temp.writeBytes(byteArrayOf(1))
+            DownloadFilePublisher.publish(
+                temp,
+                directory,
+                "Track",
+                "exe",
+                identityKey = "source-id",
+                requireSupportedExtension = true,
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test(expected = IOException::class)
+    fun refusesToPublishWhenPlaylistDirectoryWasDeleted() {
+        val root = Files.createTempDirectory("download-deleted-").toFile()
+        try {
+            val directory = DownloadFilePublisher.resolveTargetDirectory(root, "Playlist")
+            val temp = DownloadFilePublisher.createTemporaryFile(directory, "work")
+            temp.writeBytes(byteArrayOf(1))
+            directory.deleteRecursively()
+            DownloadFilePublisher.publish(temp, directory, "Track", "mp3")
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun removesOnlyOldTemporaryFiles() {
         val directory = Files.createTempDirectory("download-cleanup-").toFile()
         try {
@@ -65,7 +166,7 @@ class DownloadFilePublisherTest {
         }
     }
 
-    @Test(expected = java.io.IOException::class)
+    @Test(expected = IOException::class)
     fun refusesToPublishAnEmptyFile() {
         val directory = Files.createTempDirectory("download-empty-").toFile()
         try {
