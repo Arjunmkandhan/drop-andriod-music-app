@@ -79,6 +79,7 @@ class DownloadFilePublisherTest {
                 "m4a",
                 identityKey = "spotify:track:source-a",
                 requireSupportedExtension = true,
+                expectedLength = 3L,
             )
 
             val retryTemp = DownloadFilePublisher.createTemporaryFile(directory, "retry")
@@ -90,6 +91,7 @@ class DownloadFilePublisherTest {
                 "m4a",
                 identityKey = "spotify:track:source-a",
                 requireSupportedExtension = true,
+                expectedLength = 3L,
             )
 
             val otherTemp = DownloadFilePublisher.createTemporaryFile(directory, "other")
@@ -125,6 +127,26 @@ class DownloadFilePublisherTest {
                 "exe",
                 identityKey = "source-id",
                 requireSupportedExtension = true,
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test(expected = IOException::class)
+    fun refusesToPublishPartialOutputWhenExpectedLengthIsKnown() {
+        val directory = Files.createTempDirectory("download-partial-").toFile()
+        try {
+            val temp = DownloadFilePublisher.createTemporaryFile(directory, "work")
+            temp.writeBytes(byteArrayOf(1, 2))
+            DownloadFilePublisher.publish(
+                temp,
+                directory,
+                "Track",
+                "mp3",
+                identityKey = "source-id",
+                requireSupportedExtension = true,
+                expectedLength = 3L,
             )
         } finally {
             directory.deleteRecursively()
