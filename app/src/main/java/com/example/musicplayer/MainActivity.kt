@@ -20,6 +20,8 @@ import com.example.musicplayer.data.local.MediaLibraryRepository
 import com.example.musicplayer.data.youtube.YouTubeRepository
 import com.example.musicplayer.data.source.SpotifyTrackMetadataRepository
 import com.example.musicplayer.download.DownloadRepository
+import com.example.musicplayer.download.BatchJobRepository
+import com.example.musicplayer.ui.dynamicplaylists.DynamicPlaylistViewModel
 import com.example.musicplayer.player.PlayerController
 import com.example.musicplayer.ui.components.PermissionGate
 import com.example.musicplayer.ui.navigation.AppNavGraph
@@ -106,6 +108,10 @@ class MainActivity : ComponentActivity() {
                         playerController = playerController,
                     ),
                 )
+                val batchJobRepository = remember { BatchJobRepository(appContext, database) }
+                val dynamicPlaylistViewModel: DynamicPlaylistViewModel = viewModel(
+                    factory = DynamicPlaylistViewModel.factory(database, batchJobRepository),
+                )
                 val linkImportViewModel: LinkImportViewModel = viewModel(
                     factory = LinkImportViewModel.factory(
                         youTubeRepository = youTubeRepository,
@@ -133,6 +139,7 @@ class MainActivity : ComponentActivity() {
                         playlistViewModel = playlistViewModel,
                         youTubeViewModel = youTubeViewModel,
                         linkImportViewModel = linkImportViewModel,
+                        dynamicPlaylistViewModel = dynamicPlaylistViewModel,
                         playerController = playerController,
                         settingsRepository = settingsRepository,
                     )
