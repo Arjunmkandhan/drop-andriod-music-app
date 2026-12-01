@@ -112,6 +112,11 @@ class BatchJobRepository(
                 updated
             }
 
+            // Do not mutate a manifest underneath a running job: its item set was snapshotted
+            // in the same transaction as job creation and must remain stable for this execution.
+            val activeJob = database.batchJobDao().findActiveJob(playlist.playlistId, kind)
+            if (activeJob != null) return@withTransaction activeJob
+
             val previousEntries = playlistDao.getEntriesIncludingArchived(playlist.playlistId)
                 .associateBy { it.occurrenceKey }
             manifest.tracks.forEach { track ->
@@ -153,10 +158,7 @@ class BatchJobRepository(
                 }
             }
 
-            val activeJob = database.batchJobDao().findActiveJob(playlist.playlistId, kind)
-            if (activeJob != null) {
-                activeJob
-            } else {
+            run {
                 val jobId = UUID.randomUUID().toString()
                 val newJob = BatchJobEntity(
                     jobId = jobId,
