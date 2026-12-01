@@ -16,9 +16,9 @@ import okhttp3.Request
  * token or call undocumented/private Spotify APIs. The embed response is capped at about 100 items;
  * a capped or count-unknown response is returned as INCOMPLETE, never as a complete playlist.
  */
-class SpotifyEmbedPlaylistParser(
-    private val client: OkHttpClient = defaultClient,
-) : PlaylistSourceParser {
+class SpotifyEmbedPlaylistParser : PlaylistSourceParser {
+    private val client: OkHttpClient = defaultClient
+
     override val provider: SourceProvider = SourceProvider.SPOTIFY
 
     override suspend fun parse(
