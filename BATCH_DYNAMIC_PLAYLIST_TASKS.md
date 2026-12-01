@@ -14,6 +14,9 @@
 - Use one batch WorkManager job/worker with bounded parallel transfers; serialize/rate-limit NewPipe metadata/search calls independently.
 - Any remote manifest that is private, unavailable, rate-limited, or incomplete must abort reconciliation before local DB/filesystem mutation.
 
+## Implementation status note
+`IMPLEMENTED — local validation pending` means the coding and focused test additions are committed, but CI/build execution was deliberately deferred at the user's request. Do not treat it as a verified device/build pass.
+
 ## Tickets and dependency order
 
 | ID | Work | Depends on | Build gate |
@@ -22,8 +25,8 @@
 | BATCH-01 | Pure URL classification, host validation, share-link normalization contract, single-vs-playlist context decision. | 00 | Unit tests + debug assemble |
 | BATCH-02 | Public Spotify/YT/YT Music playlist manifest adapters, pagination/completeness and typed provider errors; metadata-only. | 01 | Fixture tests + debug assemble |
 | BATCH-03 | Deterministic YouTube candidate ranking and candidate serialization/manual override model. | 01 | Ranking tests + debug assemble |
-| BATCH-04 | Room v1→v2 additive migration; dynamic playlist, occurrence manifest, job/item entities and DAOs; archive/order model finalized. | 00, 01 | Migration + DAO tests; schema v2 exported |
-| BATCH-05 | Safe publisher target directory support and batch media registration; preserve current single download destination. | 00 | Publisher tests + debug assemble |
+| BATCH-04 | Room v1→v2 additive migration; dynamic playlist, occurrence manifest, job/item entities and DAOs; archive/order model finalized. | 00, 01 | Migration + DAO tests added; schema v2 committed — IMPLEMENTED, local validation pending |
+| BATCH-05 | Safe publisher target directory support and batch media registration; preserve current single download destination. | 00 | Publisher + Room registration tests added — IMPLEMENTED, local validation pending |
 | BATCH-06 | Batch repository and durable job/item state machine, idempotence and restart semantics. | 02, 03, 04, 05 | State/DAO tests + debug assemble |
 | BATCH-07 | Dedicated batch WorkManager worker: bounded downloads, serialized extraction, retries/backoff, rate-limit pause, aggregate notification. | 02, 03, 05, 06 | Worker tests + debug assemble |
 | BATCH-08 | More hub route and single-song link flow (YT/YT Music existing format sheet; Spotify metadata→ranked YT candidates). | 01, 03 | ViewModel/navigation tests + debug assemble |
@@ -35,7 +38,21 @@
 | BATCH-14 | End-to-end regression, API/device matrix, 200-track resilience; post-feature read-only audit delta. | 01..13 | Unit tests, lint, assemble, device acceptance, audit |
 
 ## Ticket status
-BATCH-00 through BATCH-03 are DONE. BATCH-01 passed Android CI run #49; BATCH-02 passed run [#75](https://github.com/Arjunmkandhan/drop-andriod-music-app/actions/runs/46597617235) (57 JVM tests, lint 0 errors, debug/release assembly); BATCH-03 passed run [#86](https://github.com/Arjunmkandhan/drop-andriod-music-app/actions/runs/46600054811) (72 JVM tests, lint 0 errors, debug/release assembly). Issues #4–#7 are closed. BATCH-04 is IN_PROGRESS and owns the Room migration/schema/DAO/test files listed in SHARED.md. BATCH-05 remains independently eligible but is not being started in parallel. BATCH-08 is unblocked by BATCH-03 but remains unstarted. All later tasks follow the dependency table above.
+BATCH-00 through BATCH-03 are DONE and CI-verified as recorded above. BATCH-04 and BATCH-05 implementation is complete; focused migration/DAO, publisher and registration tests are committed, and Room schema v2 is checked in. The user explicitly requested that we skip waiting for another CI run and will perform the local build/device test after pulling the branch. Therefore these two tickets are marked IMPLEMENTED with local validation pending, not represented as CI-verified. Issues #8 and #9 remain open for validation follow-up. BATCH-06 and later tickets remain blocked until local validation is confirmed. BATCH-08 is independently unblocked by BATCH-03 but remains unstarted.
+
+
+## BATCH-04 implementation handoff
+- Added the additive Room v1→v2 migration and committed schema v2. Existing local media, ordinary playlists and playlist-track rows remain unchanged by migration.
+- Added dynamic playlist, per-occurrence entry, batch job and batch item entities/DAOs. Duplicate remote occurrences remain separate rows; archive state and custom/source order are independent; job creation validates entry ownership and commits parent/items transactionally.
+- Added Android instrumentation coverage for populated-v1 migration, occurrence duplicates, archive filtering, custom reorder validation, foreign keys and job/item rollback.
+- Source review corrected the batch item unique-index schema definition. A media upsert defect was also fixed: scanner/download updates now UPDATE an existing media row instead of SQLite REPLACE, which could trigger ON DELETE SET NULL and detach dynamic-playlist references.
+
+## BATCH-05 implementation handoff
+- Extended DownloadFilePublisher with safe child-directory resolution, portable filename sanitization, same-directory temporary files, collision-safe naming, deterministic source-identity names for retry recovery, strict batch extension validation and optional expected-length validation. Legacy single-download defaults and output directories remain unchanged.
+- Added BatchMediaRegistrationRepository. It validates the published file is directly inside the owning playlist directory, then inserts/updates the media row, maps the exact occurrence and records the batch-item output in one Room transaction. Ownership mismatch rolls the transaction back.
+- Added publisher unit tests and Android instrumentation tests for registration idempotence, transaction rollback and preservation of the occurrence→media link when an existing media row is updated.
+
+**Validation boundary:** No new CI run was initiated or awaited for these two tickets, as explicitly requested. The tests are added but have not been executed in this coding pass. Pull \`feat/batch-dynamic-playlists\` and run the app/build tests locally before starting BATCH-06.
 
 ## BATCH-00 current evidence\n- Verified source tree and app/runtime entry points against main.\n- Confirmed Room v1 schema and duplicate limitation in playlist_tracks.\n- Confirmed existing single-download worker and same-directory atomic publisher.\n- Confirmed machine-local Gradle wrapper URL and CI's portable Gradle 9.5.0 setup.\n- Prior complete CI run #17 passed all steps (unit tests, lint, debug assembly and release assembly) on release/v2.0-stabilization commit b1ef5ba. GitHub compare between main and that release branch reported no changed files, establishing an equivalent app source tree for the baseline.\n- Opened draft PR #19 for a fresh docs-branch run; latest run at closeout was still in progress. It contains documentation-only commits, so runtime sources are unchanged from the verified baseline.\n\n## Per-ticket completion requirements
 1. Inspect only the ticket's declared file surface plus necessary call sites.
