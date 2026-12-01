@@ -127,24 +127,24 @@ class YouTubeRepository {
                     bestByResolution.forEach { (height, candidates) ->
                         if (height < 480) return@forEach
                         val preferred = selectBestAdaptiveVideo(candidates) ?: return@forEach
-                    val resLabel = preferred.getResolution().orEmpty().ifBlank { "${height}p" }
-                    val friendlyTag = when {
-                        height >= 2160 -> "$resLabel (4K)"
-                        height >= 1440 -> "$resLabel (2K)"
-                        else -> resLabel
-                    }
-                    val ext = preferred.format?.suffix ?: "mp4"
-                    options += YouTubeStreamOption(
-                        id = "video_${preferred.itag}_$height",
-                        kind = StreamKind.VIDEO_ONLY,
-                        label = "$friendlyTag ${ext.uppercase()}",
-                        resolution = resLabel,
-                        bitrateKbps = (preferred.bitrate / 1000).coerceAtLeast(0),
-                        extension = ext,
-                        sizeBytes = preferred.itagItem?.contentLength?.coerceAtLeast(0L) ?: 0L,
-                        streamUrl = preferred.content,
-                        pairedAudioUrl = bestM4aAudioUrl,
-                    )
+                        val resLabel = preferred.getResolution().orEmpty().ifBlank { "${height}p" }
+                        val friendlyTag = when {
+                            height >= 2160 -> "$resLabel (4K)"
+                            height >= 1440 -> "$resLabel (2K)"
+                            else -> resLabel
+                        }
+                        val ext = preferred.format?.suffix ?: "mp4"
+                        options += YouTubeStreamOption(
+                            id = "video_${preferred.itag}_$height",
+                            kind = StreamKind.VIDEO_ONLY,
+                            label = "$friendlyTag ${ext.uppercase()}",
+                            resolution = resLabel,
+                            bitrateKbps = (preferred.bitrate / 1000).coerceAtLeast(0),
+                            extension = ext,
+                            sizeBytes = preferred.itagItem?.contentLength?.coerceAtLeast(0L) ?: 0L,
+                            streamUrl = preferred.content,
+                            pairedAudioUrl = bestM4aAudioUrl,
+                        )
                     }
                 }
 
