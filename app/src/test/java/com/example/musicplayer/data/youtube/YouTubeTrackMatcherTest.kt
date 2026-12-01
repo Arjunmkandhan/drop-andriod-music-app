@@ -109,11 +109,12 @@ class YouTubeTrackMatcherTest {
     @Test
     fun officialAudioAndTopicSignalsAddPositiveEvidence() {
         val source = input(title = "Ocean Eyes", artist = "Billie Eilish")
-        val ordinary = video(id = "ordinary", title = "Ocean Eyes", uploader = "Billie Eilish")
+        val ordinary = video(id = "ordinary", title = "Ocean Eyes", uploader = "Billie Eilish", durationSec = 210L)
         val officialTopic = video(
             id = "official-topic",
             title = "Ocean Eyes (Official Audio)",
             uploader = "Billie Eilish - Topic",
+            durationSec = 210L,
         )
 
         val ranked = matcher().rankCandidates(source, listOf(ordinary, officialTopic))
