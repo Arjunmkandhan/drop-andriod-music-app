@@ -9,7 +9,6 @@ import com.example.musicplayer.data.local.entity.BatchJobItemEntity
 import com.example.musicplayer.data.local.entity.BatchJobKind
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntity
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity
-import com.example.musicplayer.data.local.entity.MediaItemModel
 import com.example.musicplayer.data.local.entity.toModel
 import com.example.musicplayer.data.source.NewPipePlaylistPageSource
 import com.example.musicplayer.data.source.NewPipePlaylistParser
@@ -54,11 +53,6 @@ data class PlaylistJobDetailState(
     val playlist: DynamicPlaylistEntity? = null,
     val jobs: List<BatchJobEntity> = emptyList(),
     val entries: List<DynamicPlaylistEntryEntity> = emptyList(),
-)
-
-data class DynamicPlaylistPlaybackQueue(
-    val tracks: List<MediaItemModel>,
-    val startIndex: Int,
 )
 
 class DynamicPlaylistViewModel(
