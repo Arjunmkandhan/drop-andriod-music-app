@@ -214,7 +214,8 @@ class DynamicPlaylistViewModel(
                             append("Sync complete: ${commit.addedOccurrences} added, ")
                             append("${commit.reactivatedOccurrences} restored, ")
                             append("${commit.archivedOccurrences} archived.")
-                            if (commit.downloadJob != null) append(" New downloads queued.")
+                            if (commit.downloadJob != null && result.enqueueWarning == null) append(" New downloads queued.")
+                            else if (commit.downloadJob != null) append(" The additions job is saved; WorkManager will recover it when pending jobs are reconciled.")
                             else append(" No downloads needed.")
                         }
                     }
