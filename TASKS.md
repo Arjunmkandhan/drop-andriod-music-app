@@ -105,3 +105,30 @@
 | V2-06 | Resolve user-specific release decisions. REL-001 intentionally deferred; Play policy checks out of scope for private-use distribution. | REMEDIATION_DECISIONS.md | DECIDED |
 
 **Release gate:** Do not merge into main or call v2.0.0 stable until CI passes and the user confirms local build/device acceptance. The Room v1 schema baseline is committed.
+
+
+---
+
+## Phase 9: Batch & Dynamic Playlist Downloader (branch: feat/batch-dynamic-playlists)
+
+> Feature guardrails: Preserve local playback, standard playlists, scanner, YouTube browsing, and the existing single-download worker. Keep Ordered sorting, Custom drag order, explicit Dynamic Sync, and archive purge independent. Every implementation ticket must land as a buildable/runnable checkpoint with tests and a Conventional Commit.
+
+| ID | Ticket | Scope | Depends On | Status |
+|---|---|---|---|---|
+| BATCH-00 | Baseline verification and contract review; no feature code | None | — | OPEN |
+| BATCH-01 | URL classification and provider-neutral source models | BATCH-00 | BLOCKED |
+| BATCH-02 | Public Spotify/YT/YT Music manifest resolvers with completeness/pagination guard | BATCH-01 | BLOCKED |
+| BATCH-03 | Deterministic YouTube track matcher and candidate override contract | BATCH-01 | BLOCKED |
+| BATCH-04 | Room v1→v2 migration; dynamic playlist, occurrence manifest, batch job/item schema and DAOs | BATCH-00, BATCH-01 | BLOCKED |
+| BATCH-05 | Atomic playlist-folder publisher and batch media-library registration | BATCH-00 | BLOCKED |
+| BATCH-06 | Durable batch job repository/state machine, idempotence and restart recovery | BATCH-02..BATCH-05 | BLOCKED |
+| BATCH-07 | Dedicated bounded PlaylistBatchWorker, rate limiting, retry and aggregated notification | BATCH-02, BATCH-03, BATCH-05, BATCH-06 | BLOCKED |
+| BATCH-08 | More hub entry and single-song link flow | BATCH-01, BATCH-03 | BLOCKED |
+| BATCH-09 | Playlist configuration and batch job detail UI | BATCH-04, BATCH-06, BATCH-07, BATCH-08 | BLOCKED |
+| BATCH-10 | ORDERED vs CUSTOM vs ordinary sort/queue semantics | BATCH-04, BATCH-09 | BLOCKED |
+| BATCH-11 | Explicit Dynamic Sync reconciliation and atomic privacy/incomplete-manifest abort | BATCH-02, BATCH-04, BATCH-06, BATCH-07, BATCH-10 | BLOCKED |
+| BATCH-12 | Archive stats and confirmation-based safe file purge | BATCH-04, BATCH-10, BATCH-11 | BLOCKED |
+| BATCH-13 | External folder deletion recovery and data integrity checks | BATCH-04, BATCH-05, BATCH-11, BATCH-12 | BLOCKED |
+| BATCH-14 | End-to-end regression, resilience/device matrix and post-feature read-only audit | BATCH-01..BATCH-13 | BLOCKED |
+
+Detailed scopes and acceptance criteria: BATCH_DYNAMIC_PLAYLIST_TASKS.md and GitHub issues #4–#18. Only BATCH-00 is initially ready. Claim file locks in SHARED.md before implementation.
