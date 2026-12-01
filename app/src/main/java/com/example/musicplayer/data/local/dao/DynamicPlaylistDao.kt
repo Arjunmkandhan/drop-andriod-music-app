@@ -124,6 +124,18 @@ interface DynamicPlaylistDao {
     )
     suspend fun updateLastSuccessfulSync(playlistId: Long, syncedAt: Long)
 
+    @Query(
+        "UPDATE dynamic_playlists SET ordered_enabled = :orderedEnabled, " +
+            "dynamic_sync_enabled = :dynamicSyncEnabled, updated_at = :updatedAt " +
+            "WHERE playlist_id = :playlistId",
+    )
+    suspend fun updatePlaylistPreferences(
+        playlistId: Long,
+        orderedEnabled: Boolean,
+        dynamicSyncEnabled: Boolean,
+        updatedAt: Long,
+    ): Int
+
     @Query("SELECT COUNT(*) FROM dynamic_playlists")
     suspend fun countPlaylists(): Int
 
