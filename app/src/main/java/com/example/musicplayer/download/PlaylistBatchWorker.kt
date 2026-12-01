@@ -371,7 +371,9 @@ class PlaylistBatchWorker(
         val audio = options.filter { it.kind == StreamKind.AUDIO_ONLY }
             .sortedByDescending { it.bitrateKbps }
         val video = options.filter {
-            it.kind == StreamKind.VIDEO_ONLY && !it.pairedAudioUrl.isNullOrBlank()
+            it.kind == StreamKind.VIDEO_ONLY &&
+                it.extension.equals("mp4", ignoreCase = true) &&
+                !it.pairedAudioUrl.isNullOrBlank()
         }.sortedByDescending {
             it.resolution?.filter(Char::isDigit)?.toIntOrNull() ?: 0
         }
