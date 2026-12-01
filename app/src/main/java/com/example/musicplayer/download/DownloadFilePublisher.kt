@@ -2,7 +2,9 @@ package com.example.musicplayer.download
 
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
+import java.util.Locale
 
 /**
  * Publishes completed downloads by renaming a same-directory temporary file.
@@ -11,11 +13,52 @@ import java.util.concurrent.TimeUnit
 internal object DownloadFilePublisher {
     private val publishLock = Any()
 
+    private val supportedExtensions = setOf(
+        "mp3", "flac", "m4a", "wav", "ogg", "opus", "aac", "wma",
+        "mp4", "mkv", "webm", "avi", "mov", "3gp", "m4v",
+    )
+
+    /**
+     * Creates a dedicated child folder below [baseDirectory].
+     *
+     * [directoryName] is treated as one path component, never as a relative path. Canonical
+     * containment is checked after sanitization so traversal and symlink escapes are rejected.
+     */
+    fun resolveTargetDirectory(baseDirectory: File, directoryName: String): File {
+        if (!baseDirectory.exists() && !baseDirectory.mkdirs()) {
+            throw IOException("Could not create base media directory")
+        }
+        if (!baseDirectory.isDirectory) throw IOException("Base media path is not a directory")
+
+        val root = baseDirectory.canonicalFile
+        val safeName = sanitizePathComponent(directoryName)
+        val target = File(root, safeName).canonicalFile
+        if (target.parentFile != root) throw IOException("Playlist directory escapes its media root")
+        if (target.exists() && !target.isDirectory) throw IOException("Playlist path is not a directory")
+        if (!target.exists() && !target.mkdirs()) throw IOException("Could not create playlist directory")
+        return target
+    }
+
+    /** Converts a user/provider title into a portable single filename component. */
+    fun sanitizeFileName(raw: String, fallback: String = "download"): String =
+        sanitizePathComponent(raw).take(MAX_FILENAME_LENGTH).ifBlank { fallback }
+
+    private fun sanitizePathComponent(raw: String): String {
+        val cleaned = raw
+            .replace(Regex("[\\\\/:*?\\"<>|\\u0000-\\u001F]"), "_")
+            .trim()
+            .trimEnd('.', ' ')
+            .replace(Regex("\\s+"), " ")
+        return if (cleaned == "." || cleaned == "..") "_" else cleaned
+    }
+
     fun createTemporaryFile(directory: File, workId: String): File {
         if (!directory.exists() && !directory.mkdirs()) {
             throw IOException("Could not create download directory")
         }
-        return File.createTempFile(".musicplayer-" + workId.take(12) + "-", ".part", directory)
+        if (!directory.isDirectory) throw IOException("Download target is not a directory")
+        val safeWorkId = workId.filter(Char::isLetterOrDigit).take(24).ifBlank { "work" }
+        return File.createTempFile(".musicplayer-$safeWorkId-", ".part", directory)
     }
 
     fun cleanupAbandonedTemporaryFiles(directory: File, nowMillis: Long = System.currentTimeMillis()) {
@@ -25,28 +68,77 @@ internal object DownloadFilePublisher {
             ?.forEach { it.delete() }
     }
 
-    fun publish(tempFile: File, directory: File, baseName: String, extension: String): File =
-        synchronized(publishLock) {
-            if (!tempFile.isFile || tempFile.length() <= 0L) {
-                throw IOException("Downloaded media is empty or missing")
-            }
-            if (tempFile.parentFile?.canonicalFile != directory.canonicalFile) {
-                throw IOException("Temporary media must be on the destination filesystem")
-            }
-
-            val safeExtension = extension.trimStart('.')
-                .filter { it.isLetterOrDigit() }
-                .take(8)
-                .ifBlank { "mp4" }
-            var destination = File(directory, baseName + "." + safeExtension)
-            var suffix = 1
-            while (destination.exists()) {
-                destination = File(directory, baseName + "_" + suffix + "." + safeExtension)
-                suffix++
-            }
-            if (!tempFile.renameTo(destination)) {
-                throw IOException("Could not atomically publish completed download")
-            }
-            destination
+    /**
+     * Atomically publishes a non-empty temporary file in [directory].
+     *
+     * Legacy callers retain the previous collision suffix and invalid-extension fallback. Batch
+     * callers may provide [identityKey] for deterministic, retry-safe names and set
+     * [requireSupportedExtension] to reject unknown containers rather than mislabeling the bytes.
+     */
+    fun publish(
+        tempFile: File,
+        directory: File,
+        baseName: String,
+        extension: String,
+        identityKey: String? = null,
+        requireSupportedExtension: Boolean = false,
+    ): File = synchronized(publishLock) {
+        if (!tempFile.isFile || tempFile.length() <= 0L) {
+            throw IOException("Downloaded media is empty or missing")
         }
+        val targetDirectory = directory.canonicalFile
+        if (!targetDirectory.isDirectory) {
+            throw IOException("Download target directory is missing")
+        }
+        if (tempFile.canonicalFile.parentFile != targetDirectory) {
+            throw IOException("Temporary media must be in the destination directory")
+        }
+
+        val safeExtension = normalizeExtension(extension, requireSupportedExtension)
+        val safeBaseName = sanitizeFileName(baseName)
+        val stableIdentity = identityKey?.let {
+            if (it.isBlank()) throw IOException("Batch output identity must not be blank")
+            sha256(it).take(12)
+        }
+        var destination = File(
+            targetDirectory,
+            if (stableIdentity == null) "$safeBaseName.$safeExtension"
+            else "$safeBaseName-$stableIdentity.$safeExtension",
+        )
+
+        // A previous attempt may have published the file and crashed before Room registration.
+        // Reuse that exact non-empty output rather than creating a second copy on retry.
+        if (stableIdentity != null && destination.exists()) {
+            if (!destination.isFile || destination.length() <= 0L) {
+                throw IOException("Existing batch output is not a valid media file")
+            }
+            return@synchronized destination
+        }
+
+        var suffix = 1
+        while (destination.exists()) {
+            destination = File(targetDirectory, "$safeBaseName_$suffix.$safeExtension")
+            suffix++
+        }
+        if (!tempFile.renameTo(destination)) {
+            throw IOException("Could not atomically publish completed download")
+        }
+        destination
+    }
+
+    private fun normalizeExtension(extension: String, strict: Boolean): String {
+        val raw = extension.trim().removePrefix(".")
+        val validSyntax = raw.matches(Regex("[A-Za-z0-9]{1,8}"))
+        val normalized = raw.lowercase(Locale.ROOT)
+        if (validSyntax && normalized in supportedExtensions) return normalized
+        if (strict) throw IOException("Unsupported media extension")
+        return "mp4"
+    }
+
+    private fun sha256(value: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+    private const val MAX_FILENAME_LENGTH = 80
 }
