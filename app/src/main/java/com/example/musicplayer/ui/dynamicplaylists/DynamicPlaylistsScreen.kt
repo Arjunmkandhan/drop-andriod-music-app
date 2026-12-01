@@ -1,0 +1,508 @@
+package com.example.musicplayer.ui.dynamicplaylists
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AddLink
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Divider
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.musicplayer.data.local.entity.BatchJobEntity
+import com.example.musicplayer.data.local.entity.BatchJobItemEntity
+import com.example.musicplayer.data.local.entity.BatchJobItemStatus
+import com.example.musicplayer.data.local.entity.BatchJobStatus
+import com.example.musicplayer.data.local.entity.DynamicPlaylistEntity
+import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity
+import com.example.musicplayer.data.source.ManifestCompleteness
+import com.example.musicplayer.data.source.PlaylistManifest
+import com.example.musicplayer.data.source.SourceProvider
+import java.text.DateFormat
+import java.util.Date
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DynamicPlaylistsScreen(
+    viewModel: DynamicPlaylistViewModel,
+    onBack: () -> Unit,
+    onPlaylistClick: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val playlists by viewModel.playlists.collectAsState()
+    val jobs by viewModel.jobs.collectAsState()
+    val preview by viewModel.preview.collectAsState()
+    val message by viewModel.message.collectAsState()
+    var showImport by remember { mutableStateOf(false) }
+
+    LaunchedEffect(message) {
+        if (message != null) viewModel.clearMessage()
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = { Text("Remote playlists") },
+                navigationIcon = {
+                    TextButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showImport = true }) {
+                        Icon(Icons.Rounded.AddLink, contentDescription = "Import remote playlist")
+                    }
+                },
+            )
+        },
+        floatingActionButton = {
+            Button(onClick = { showImport = true }) { Text("Import playlist") }
+        },
+    ) { padding ->
+        if (playlists.isEmpty()) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(padding).padding(28.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(Icons.Rounded.AddLink, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(12.dp))
+                Text("No remote playlists yet", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Import a public Spotify, YouTube, or YouTube Music playlist. Tracks are previewed before any download is queued.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(18.dp))
+                Button(onClick = { showImport = true }) { Text("Import playlist") }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 88.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item {
+                    Text(
+                        "Your remote playlists",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                items(playlists, key = { it.playlistId }) { playlist ->
+                    val latest = jobs.filter { it.dynamicPlaylistId == playlist.playlistId }.maxByOrNull { it.createdAt }
+                    DynamicPlaylistCard(playlist, latest) { onPlaylistClick(playlist.playlistId) }
+                }
+            }
+        }
+    }
+
+    if (showImport) {
+        PlaylistImportDialog(
+            viewModel = viewModel,
+            preview = preview,
+            onDismiss = {
+                showImport = false
+                viewModel.onUrlChange("")
+            },
+            onImported = { showImport = false },
+        )
+    }
+}
+
+@Composable
+private fun DynamicPlaylistCard(
+    playlist: DynamicPlaylistEntity,
+    latestJob: BatchJobEntity?,
+    onClick: () -> Unit,
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(playlist.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                "${providerLabel(playlist.provider)} • ${latestJob?.status?.displayName() ?: "Not imported yet"}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(playlist.canonicalUrl, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(if (playlist.orderedEnabled) "Source order" else "Custom order", style = MaterialTheme.typography.labelMedium)
+                Text(if (playlist.dynamicSyncEnabled) "Dynamic sync enabled" else "Manual import", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlaylistImportDialog(
+    viewModel: DynamicPlaylistViewModel,
+    preview: PlaylistPreviewState,
+    onDismiss: () -> Unit,
+    onImported: () -> Unit,
+) {
+    val options by viewModel.options.collectAsState()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Import a remote playlist") },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().height(560.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("Paste a public playlist link. The app reads metadata first; no download starts until you confirm.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedTextField(
+                    value = preview.url,
+                    onValueChange = viewModel::onUrlChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Playlist URL") },
+                    placeholder = { Text("Spotify / YouTube / YouTube Music") },
+                    singleLine = true,
+                    enabled = !preview.isLoading,
+                )
+                OutlinedButton(
+                    onClick = viewModel::previewPlaylist,
+                    enabled = preview.url.isNotBlank() && !preview.isLoading,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (preview.isLoading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    else Icon(Icons.Rounded.Refresh, contentDescription = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text(if (preview.isLoading) "Reading playlist…" else "Preview playlist")
+                }
+                preview.error?.let {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                preview.message?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
+                preview.manifest?.let { manifest ->
+                    ManifestPreview(manifest)
+                    Divider()
+                    Text("Download settings", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text("Format", style = MaterialTheme.typography.labelMedium)
+                    listOf("audio_best" to "Best audio", "m4a" to "M4A audio", "opus" to "Opus audio", "mp4" to "Best MP4 video").forEach { (value, label) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(label, style = MaterialTheme.typography.bodyMedium)
+                            androidx.compose.material3.RadioButton(
+                                selected = options.formatPreference == value,
+                                onClick = { viewModel.updateOptions(options.copy(formatPreference = value)) },
+                            )
+                        }
+                    }
+                    Text("Parallel downloads: ${options.concurrency}", style = MaterialTheme.typography.labelMedium)
+                    Slider(
+                        value = options.concurrency.toFloat(),
+                        onValueChange = { viewModel.updateOptions(options.copy(concurrency = it.toInt().coerceIn(1, 5))) },
+                        valueRange = 1f..5f,
+                        steps = 3,
+                    )
+                    SettingSwitch(
+                        title = "Keep source order",
+                        checked = options.orderedEnabled,
+                        onCheckedChange = { viewModel.updateOptions(options.copy(orderedEnabled = it)) },
+                    )
+                    SettingSwitch(
+                        title = "Enable dynamic sync",
+                        checked = options.dynamicSyncEnabled,
+                        onCheckedChange = { viewModel.updateOptions(options.copy(dynamicSyncEnabled = it)) },
+                    )
+                    if (options.dynamicSyncEnabled) {
+                        Text(
+                            "The preference is saved, but automatic remote reconciliation is not active yet. It will be implemented in BATCH-11.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    viewModel.importPreview()
+                    onImported()
+                },
+                enabled = preview.manifest?.completeness == ManifestCompleteness.COMPLETE &&
+                    !preview.isLoading,
+            ) { Text("Start import") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun ManifestPreview(manifest: PlaylistManifest) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(manifest.metadata.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(
+            "${providerLabel(manifest.identity.provider)} • ${manifest.tracks.size} tracks" +
+                (manifest.metadata.creator?.let { " • $it" } ?: ""),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        manifest.tracks.take(30).forEachIndexed { index, track ->
+            Text(
+                "${index + 1}. ${track.title}" + (track.creator?.let { " — $it" } ?: ""),
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (manifest.tracks.size > 30) {
+            Text("And ${manifest.tracks.size - 30} more tracks…", style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+private fun SettingSwitch(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(title, style = MaterialTheme.typography.bodyMedium)
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DynamicPlaylistDetailScreen(
+    playlistId: Long,
+    viewModel: DynamicPlaylistViewModel,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val detail by viewModel.observeJobDetail(playlistId).collectAsState(
+        initial = PlaylistJobDetailState(),
+    )
+    val playlist = detail.playlist
+    val latestJob = detail.jobs.maxByOrNull { it.createdAt }
+    val items by (latestJob?.let { viewModel.observeItems(it.jobId) }
+        ?: kotlinx.coroutines.flow.flowOf(emptyList())).collectAsState(initial = emptyList())
+    val entryById = detail.entries.associateBy { it.entryId }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = { Text(playlist?.displayName ?: "Playlist details", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = {
+                    TextButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        if (playlist == null) {
+            Text("Playlist not found.", modifier = Modifier.padding(padding).padding(24.dp))
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item {
+                    PlaylistPreferences(playlist, viewModel)
+                    if (latestJob != null) {
+                        JobSummary(latestJob, items)
+                        JobActions(latestJob, viewModel)
+                    }
+                }
+                items(detail.entries, key = { it.entryId }) { entry ->
+                    val jobItem = items.firstOrNull { it.entryId == entry.entryId }
+                    BatchEntryRow(
+                        entry = entry,
+                        jobItem = jobItem,
+                        viewModel = viewModel,
+                        jobId = latestJob?.jobId,
+                    )
+                }
+                if (detail.entries.isEmpty()) {
+                    item { Text("No playlist tracks have been imported yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaylistPreferences(playlist: DynamicPlaylistEntity, viewModel: DynamicPlaylistViewModel) {
+    var ordered by remember(playlist.playlistId, playlist.orderedEnabled) { mutableStateOf(playlist.orderedEnabled) }
+    var dynamic by remember(playlist.playlistId, playlist.dynamicSyncEnabled) { mutableStateOf(playlist.dynamicSyncEnabled) }
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Playlist settings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            SettingSwitch("Keep source order", ordered) {
+                ordered = it
+                viewModel.updatePlaylistPreferences(playlist.playlistId, it, dynamic)
+            }
+            SettingSwitch("Enable dynamic sync", dynamic) {
+                dynamic = it
+                viewModel.updatePlaylistPreferences(playlist.playlistId, ordered, it)
+            }
+            if (dynamic) Text(
+                "Saved for the upcoming sync engine. Automatic reconciliation is not active until BATCH-11.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun JobSummary(job: BatchJobEntity, items: List<BatchJobItemEntity>) {
+    val completed = items.count { it.status == BatchJobItemStatus.SUCCEEDED }
+    val failed = items.count { it.status == BatchJobItemStatus.FAILED }
+    val total = items.size
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Latest import", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(job.status.displayName(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            Text("$completed of $total tracks downloaded • $failed failed", style = MaterialTheme.typography.bodySmall)
+            androidx.compose.material3.LinearProgressIndicator(
+                progress = { if (total == 0) 0f else completed.toFloat() / total },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text("Parallel downloads: ${job.concurrencyLimit} • Format: ${job.formatPreference}", style = MaterialTheme.typography.labelSmall)
+            job.lastError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+}
+
+@Composable
+private fun JobActions(job: BatchJobEntity, viewModel: DynamicPlaylistViewModel) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (job.status in setOf(BatchJobStatus.QUEUED, BatchJobStatus.RUNNING, BatchJobStatus.PAUSED_RATE_LIMITED)) {
+            OutlinedButton(onClick = { viewModel.cancelJob(job.jobId) }) { Text("Cancel job") }
+        }
+        if (job.status in setOf(BatchJobStatus.FAILED, BatchJobStatus.COMPLETED_WITH_ERRORS)) {
+            Button(onClick = { viewModel.restartJob(job.jobId) }) { Text("Retry remaining") }
+        }
+    }
+}
+
+@Composable
+private fun BatchEntryRow(
+    entry: DynamicPlaylistEntryEntity,
+    jobItem: BatchJobItemEntity?,
+    viewModel: DynamicPlaylistViewModel,
+    jobId: String?,
+) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(entry.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            entry.creator?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(
+                jobItem?.let { "${it.status.displayName()} • attempt ${it.attemptCount}" } ?: "Not included in latest job",
+                style = MaterialTheme.typography.labelMedium,
+                color = when (jobItem?.status) {
+                    BatchJobItemStatus.FAILED -> MaterialTheme.colorScheme.error
+                    BatchJobItemStatus.SUCCEEDED -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            jobItem?.lastErrorMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            if (jobItem?.status == BatchJobItemStatus.FAILED && jobId != null) {
+                OutlinedButton(onClick = { viewModel.retryItem(jobId, entry.entryId) }) { Text("Retry this track") }
+            }
+            if (jobItem?.status == BatchJobItemStatus.AWAITING_SELECTION && jobId != null) {
+                val snapshot = viewModel.decodeCandidates(entry)
+                snapshot?.candidates?.forEach { candidate ->
+                    OutlinedButton(
+                        onClick = { viewModel.selectCandidate(jobId, entry.entryId, candidate.candidateId) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            "Choose: ${candidate.video.title} • ${(candidate.score * 100).toInt()}%",
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun providerLabel(provider: SourceProvider): String = when (provider) {
+    SourceProvider.SPOTIFY -> "Spotify"
+    SourceProvider.YOUTUBE -> "YouTube"
+    SourceProvider.YOUTUBE_MUSIC -> "YouTube Music"
+}
+
+private fun BatchJobStatus.displayName(): String = when (this) {
+    BatchJobStatus.QUEUED -> "Queued"
+    BatchJobStatus.RUNNING -> "Downloading"
+    BatchJobStatus.PAUSED_RATE_LIMITED -> "Paused by provider rate limit"
+    BatchJobStatus.COMPLETED -> "Completed"
+    BatchJobStatus.COMPLETED_WITH_ERRORS -> "Completed with issues"
+    BatchJobStatus.FAILED -> "Failed"
+    BatchJobStatus.CANCELLED -> "Cancelled"
+}
+
+private fun BatchJobItemStatus.displayName(): String = when (this) {
+    BatchJobItemStatus.PENDING -> "Waiting"
+    BatchJobItemStatus.MATCHING -> "Finding YouTube match"
+    BatchJobItemStatus.AWAITING_SELECTION -> "Choose a YouTube match"
+    BatchJobItemStatus.QUEUED -> "Queued"
+    BatchJobItemStatus.DOWNLOADING -> "Downloading"
+    BatchJobItemStatus.RETRY_WAIT -> "Waiting to retry"
+    BatchJobItemStatus.SUCCEEDED -> "Downloaded"
+    BatchJobItemStatus.FAILED -> "Failed"
+    BatchJobItemStatus.SKIPPED -> "Skipped"
+    BatchJobItemStatus.CANCELLED -> "Cancelled"
+}
