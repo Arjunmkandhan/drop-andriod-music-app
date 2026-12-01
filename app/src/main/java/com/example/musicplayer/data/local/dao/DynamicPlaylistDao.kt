@@ -48,6 +48,9 @@ interface DynamicPlaylistDao {
     @Update
     suspend fun updateEntry(entry: DynamicPlaylistEntryEntity)
 
+    @Query("SELECT * FROM dynamic_playlist_entries WHERE entry_id = :entryId LIMIT 1")
+    suspend fun getEntry(entryId: Long): DynamicPlaylistEntryEntity?
+
     @Query(
         "SELECT * FROM dynamic_playlist_entries " +
             "WHERE playlist_id = :playlistId AND state = 'ACTIVE' " +
