@@ -254,3 +254,11 @@
 - Opened draft PR #19 to run the existing Android CI baseline. Run #19 was in progress at time of this log entry; it checks unit tests, lint, debug assembly and release assembly. Its head SHA is d1200ca9 (before the later docs-only BATCH_ARCHITECTURE commit); runtime source tree is unchanged.
 - Validation: source/configuration review completed. Build/test result pending GitHub Actions. No local Gradle execution was performed.
 - Next: record CI completion accurately, then mark BATCH-00 done or log blockers. BATCH-01, BATCH-04 and BATCH-05 remain blocked until BATCH-00 closes.
+
+
+### BATCH-00 closeout
+- Verified complete prior Android CI run #17: unit tests, lint, debug assembly and release assembly all succeeded on commit b1ef5ba900d705acecdb9d1210e62307a0f5927c.
+- GitHub compare between main (ad51f167) and release/v2.0-stabilization reported no changed files; the app source tree used by the successful CI run is therefore equivalent to the current main baseline.
+- Fresh PR #19 workflow on the documentation-only feature branch remained in progress at closeout. No application runtime files or dependencies changed after the verified app baseline.
+- BATCH-00 marked DONE; GitHub issue #4 closed. BATCH-01, BATCH-04 and BATCH-05 are the next eligible tasks. All other tickets remain dependency-blocked.
+- PR #19 remains draft/open for review of the feature plan and architecture documentation; it has not been merged.
