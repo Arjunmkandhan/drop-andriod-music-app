@@ -139,11 +139,18 @@ internal object DownloadFilePublisher {
 
     private fun normalizeExtension(extension: String, strict: Boolean): String {
         val raw = extension.trim().removePrefix(".")
-        val validSyntax = raw.matches(Regex("[A-Za-z0-9]{1,8}"))
         val normalized = raw.lowercase(Locale.ROOT)
-        if (validSyntax && normalized in supportedExtensions) return normalized
-        if (strict) throw IOException("Unsupported media extension")
-        return "mp4"
+        val valid = raw.matches(Regex("[A-Za-z0-9]{1,8}")) &&
+            normalized in supportedExtensions
+        if (strict) {
+            if (!valid) throw IOException("Unsupported media extension")
+            return normalized
+        }
+        // Preserve the legacy single-download extension sanitization and blank fallback.
+        return extension.trimStart('.')
+            .filter(Char::isLetterOrDigit)
+            .take(8)
+            .ifBlank { "mp4" }
     }
 
     private fun sha256(value: String): String =
