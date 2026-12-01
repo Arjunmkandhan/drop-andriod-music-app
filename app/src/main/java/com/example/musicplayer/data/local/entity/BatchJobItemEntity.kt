@@ -72,8 +72,8 @@ data class BatchJobItemEntity(
     val nextRetryAt: Long?,
     @ColumnInfo(name = "selected_video_id")
     val selectedVideoId: String?,
-    @ColumnInfo(name = "selected_video_url")
-    val selectedVideoUrl: String?,
+    @ColumnInfo(name = "selected_video_canonical_url")
+    val selectedVideoCanonicalUrl: String?,
     @ColumnInfo(name = "format_preference")
     val formatPreference: String?,
     @ColumnInfo(name = "output_media_id")
