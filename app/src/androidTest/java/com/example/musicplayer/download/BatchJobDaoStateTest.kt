@@ -103,7 +103,7 @@ class BatchJobDaoStateTest {
             outputPath = null,
         )
         assertTrue(database.batchJobDao().createJobWithItems(job, listOf(item)))
-        assertNotNull(database.batchJobDao().findActiveJob(playlistId, BatchJobKind.INITIAL_IMPORT))
+        assertNotNull(database.batchJobDao().findActiveJob(playlistId))
         val persistedItem = database.batchJobDao().getJobItem(job.jobId, entryId)!!
 
         assertEquals(1, database.batchJobDao().claimItem(persistedItem.itemId, now))
@@ -117,7 +117,7 @@ class BatchJobDaoStateTest {
         assertEquals(2, database.batchJobDao().getJobItem(job.jobId, entryId)?.attemptCount)
 
         database.batchJobDao().updateItemProgress(
-            item.itemId,
+            persistedItem.itemId,
             BatchJobItemStatus.RETRY_WAIT,
             2,
             "TRANSIENT",
