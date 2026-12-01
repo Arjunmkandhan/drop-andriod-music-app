@@ -345,7 +345,8 @@ fun DynamicPlaylistDetailScreen(
     val detail by viewModel.observeJobDetail(playlistId).collectAsState(initial = PlaylistJobDetailState())
     val syncingPlaylistIds by viewModel.syncingPlaylistIds.collectAsState()
     val isSyncing = playlistId in syncingPlaylistIds
-    val syncPhase = viewModel.syncPhases.collectAsState().value[playlistId]
+    val syncPhases by viewModel.syncPhases.collectAsState()
+    val syncPhase = syncPhases[playlistId]
     val playlist = detail.playlist
     val latestJob = detail.jobs.maxByOrNull { it.createdAt }
     val items by (latestJob?.let { viewModel.observeItems(it.jobId) }
