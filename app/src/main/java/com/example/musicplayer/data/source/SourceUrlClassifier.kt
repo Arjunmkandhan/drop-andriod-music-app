@@ -4,6 +4,7 @@ import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 
 /**
  * A provider-neutral description of a supported public media source.
@@ -71,7 +72,6 @@ sealed interface SourceUrlClassification {
 
 enum class UnsupportedReason {
     UNSUPPORTED_RESOURCE_TYPE,
-    SYSTEM_OR_PERSONAL_LIST,
     SHORT_LINK_REQUIRES_RESOLUTION,
     REDIRECT_LIMIT_EXCEEDED,
     REDIRECT_TARGET_NOT_ALLOWED,
@@ -154,6 +154,8 @@ object SourceUrlClassifier {
         repeat(redirectLimit) {
             val nextUri = try {
                 redirectResolver.resolveNext(current.uri)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 null
             }
@@ -209,8 +211,7 @@ object SourceUrlClassifier {
     ): SourceUrlClassification = when (provider) {
         SourceProvider.SPOTIFY -> classifySpotify(parsed)
         SourceProvider.YOUTUBE,
-        SourceProvider.YOUTUBE_MUSIC,
-        -> classifyYouTube(parsed, provider)
+        SourceProvider.YOUTUBE_MUSIC -> classifyYouTube(parsed, provider)
     }
 
     private fun classifySpotify(parsed: ParsedUrl): SourceUrlClassification {
@@ -264,7 +265,7 @@ object SourceUrlClassifier {
 
         val videoId = when {
             parsed.host == "youtu.be" -> segments.firstOrNull()
-            segments.firstOrNull() == "watch" -> videoIdFromQuery
+            !videoIdFromQuery.isNullOrBlank() -> videoIdFromQuery
             segments.firstOrNull() in setOf("shorts", "live", "embed", "v") -> segments.getOrNull(1)
             else -> null
         }
