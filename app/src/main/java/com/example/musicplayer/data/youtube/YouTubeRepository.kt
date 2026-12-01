@@ -155,13 +155,22 @@ class YouTubeRepository {
         }
 
     private fun selectBestAdaptiveVideo(candidates: List<VideoStream>): VideoStream? {
-        // Prefer MPEG_4 / AVC1 (H.264) because Android's MediaMuxer MUXER_OUTPUT_MPEG_4 handles it reliably.
-        return candidates.sortedWith(
-            compareByDescending<VideoStream> { it.format == MediaFormat.MPEG_4 }
-                .thenByDescending { it.codec?.contains("avc", ignoreCase = true) == true }
-                .thenByDescending { it.fps }
-                .thenByDescending { it.bitrate },
-        ).firstOrNull()
+        // Android's MP4 MediaMuxer cannot reliably remux VP9/AV1 or WebM tracks without
+        // re-encoding. Offer adaptive video only when the container and codec are compatible.
+        return candidates
+            .filter { stream ->
+                val codec = stream.codec.orEmpty()
+                stream.format == MediaFormat.MPEG_4 &&
+                    (codec.contains("avc", ignoreCase = true) ||
+                        codec.contains("h264", ignoreCase = true) ||
+                        codec.contains("hevc", ignoreCase = true))
+            }
+            .sortedWith(
+                compareByDescending<VideoStream> { it.codec?.contains("avc", ignoreCase = true) == true }
+                    .thenByDescending { it.fps }
+                    .thenByDescending { it.bitrate },
+            )
+            .firstOrNull()
     }
 
     private fun AudioStream.toAudioOption(index: Int): YouTubeStreamOption {
