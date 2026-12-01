@@ -115,7 +115,7 @@
 
 | ID | Ticket | Scope | Depends On | Status |
 |---|---|---|---|---|
-| BATCH-00 | Baseline verification and contract review; no feature code | None | — | OPEN |
+| BATCH-00 | Baseline verification and contract review; no feature code | None | — | IN_PROGRESS (CI pending) |
 | BATCH-01 | URL classification and provider-neutral source models | BATCH-00 | BLOCKED |
 | BATCH-02 | Public Spotify/YT/YT Music manifest resolvers with completeness/pagination guard | BATCH-01 | BLOCKED |
 | BATCH-03 | Deterministic YouTube track matcher and candidate override contract | BATCH-01 | BLOCKED |
@@ -131,4 +131,4 @@
 | BATCH-13 | External folder deletion recovery and data integrity checks | BATCH-04, BATCH-05, BATCH-11, BATCH-12 | BLOCKED |
 | BATCH-14 | End-to-end regression, resilience/device matrix and post-feature read-only audit | BATCH-01..BATCH-13 | BLOCKED |
 
-Detailed scopes and acceptance criteria: BATCH_DYNAMIC_PLAYLIST_TASKS.md and GitHub issues #4–#18. Only BATCH-00 is initially ready. Claim file locks in SHARED.md before implementation.
+Detailed scopes and acceptance criteria: BATCH_DYNAMIC_PLAYLIST_TASKS.md and GitHub issues #4–#18. Architecture/data/state contracts and verified baseline findings: BATCH_ARCHITECTURE.md. BATCH-00 is awaiting CI completion; all other tickets remain blocked. Only BATCH-00 is initially ready. Claim file locks in SHARED.md before implementation.
