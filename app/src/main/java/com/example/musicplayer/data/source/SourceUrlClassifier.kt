@@ -299,7 +299,7 @@ object SourceUrlClassifier {
             )
         }
 
-        val pathHead = segments.firstOrNull()
+        val pathHead = segments.firstOrNull().orEmpty()
         val queryRoute = pathHead in setOf("watch", "playlist")
         val shortLinkPath = parsed.host == "youtu.be" && segments.size == 1
         val pathVideoRoute = pathHead in setOf("shorts", "live", "embed", "v") && segments.size == 2
