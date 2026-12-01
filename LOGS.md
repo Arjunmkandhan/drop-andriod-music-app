@@ -388,3 +388,16 @@
 - Added unit coverage for Spotify oEmbed parsing and a Compose test that exercises the More-hub link-import callback. Existing URL-classifier and matcher tests cover the reused classification/ranking contracts.
 - Static review corrected stale-result retention when the input URL changes and made the video/playlist ambiguity require an explicit selection.
 - Validation: Android CI run #173 was triggered for source/test commit `3a1851324c4fc7f02e92fbbe62c8444cdafdb966`; at log time it was pending/in progress. No local Gradle build or physical-device verification is claimed. BATCH-08 remains IN_PROGRESS until CI completes; BATCH-09 has not been started.
+
+
+## [2026-12-01 IST] [GPT-6] — BATCH-09 remote playlist configuration and job UI implemented
+**Branch:** feat/batch-dynamic-playlists
+
+- Added a Remote playlists route accessible from the existing Playlists tab.
+- Added public URL classification and provider parser orchestration for Spotify, YouTube and YouTube Music. The import dialog previews playlist metadata and up to 30 track rows before creating a job.
+- The Start import action is enabled only for a COMPLETE manifest. Incomplete/private/rate-limited/malformed responses cannot create a job through this UI.
+- Added concurrency 1–5, best audio/M4A/Opus/MP4 format selection, source-order preference and dynamic-sync preference. Preferences are persisted per remote playlist. UI copy makes clear that actual playback ordering is BATCH-10 and automatic reconciliation is BATCH-11.
+- Added playlist detail/job progress UI with status counts, per-item progress/status/attempt/error, low-confidence Spotify candidate choices, failed-item retry, retry remaining, cancellation and rate-limit resume.
+- Reused BatchJobRepository, PlaylistBatchWorker, existing Room DAOs, NewPipe/Spotify public parsers and YouTubeTrackMatcher; no alternate download pipeline added.
+- Added DynamicPlaylistPreferencesTest to verify independent persistence of order and dynamic-sync preferences.
+- Validation: user explicitly requested skipping CI. No Gradle build, unit/instrumentation test, lint, APK assembly or physical-device test was run. BATCH-09 is IMPLEMENTED with local verification pending; BATCH-10+ remain unstarted.
