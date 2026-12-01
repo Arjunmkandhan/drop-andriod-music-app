@@ -49,7 +49,20 @@ class LinkImportViewModel(
     val uiState: StateFlow<LinkImportUiState> = _uiState.asStateFlow()
 
     fun onUrlChange(value: String) {
-        _uiState.update { it.copy(inputUrl = value, error = null, message = null) }
+        _uiState.update {
+            it.copy(
+                inputUrl = value,
+                sourceTitle = "",
+                sourceArtist = "",
+                sourceUrl = null,
+                candidates = emptyList(),
+                selectedCandidateId = null,
+                formatSheetBundle = null,
+                contextChoice = null,
+                error = null,
+                message = null,
+            )
+        }
     }
 
     fun resolveLink() {
