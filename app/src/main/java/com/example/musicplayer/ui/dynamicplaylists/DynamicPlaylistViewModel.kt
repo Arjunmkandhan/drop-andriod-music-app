@@ -223,6 +223,14 @@ class DynamicPlaylistViewModel(
         }
     }
 
+    fun resumePausedJob(jobId: String) {
+        viewModelScope.launch {
+            runCatching { jobsRepository.resumePausedJob(jobId) }
+                .onSuccess { _message.value = "Playlist job resumed." }
+                .onFailure { _message.value = it.message ?: "Could not resume this job." }
+        }
+    }
+
     fun cancelJob(jobId: String) {
         viewModelScope.launch {
             runCatching { jobsRepository.cancelJob(jobId) }
