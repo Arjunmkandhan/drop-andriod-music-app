@@ -165,7 +165,8 @@ interface BatchJobDao {
     suspend fun recoverInterruptedItems(jobId: String)
 
     @Query(
-        "UPDATE batch_job_items SET status = 'PENDING' " +
+        "UPDATE batch_job_items SET status = 'PENDING', " +
+            "attempt_count = CASE WHEN attempt_count > 0 THEN attempt_count - 1 ELSE 0 END " +
             "WHERE job_id = :jobId AND status = 'MATCHING'",
     )
     suspend fun recoverInterruptedMatches(jobId: String)
@@ -174,8 +175,9 @@ interface BatchJobDao {
     @Query(
         "UPDATE batch_job_items SET status = CASE " +
             "WHEN status = 'DOWNLOADING' THEN 'QUEUED' " +
-            "WHEN status = 'MATCHING' THEN 'PENDING' ELSE status END " +
-            "WHERE item_id = :itemId",
+            "WHEN status = 'MATCHING' THEN 'PENDING' ELSE status END, " +
+            "attempt_count = CASE WHEN status = 'MATCHING' AND attempt_count > 0 " +
+            "THEN attempt_count - 1 ELSE attempt_count END WHERE item_id = :itemId",
     )
     suspend fun releaseItemAfterCancellation(itemId: Long)
 
