@@ -55,6 +55,7 @@ class PlaylistBatchWorker(
     private val matcher by lazy { YouTubeTrackMatcher.using(youtube) }
     private val snapshotCodec by lazy { YouTubeMatchSnapshotCodec() }
     private val extractionMutex = Mutex()
+    private val notificationMutex = Mutex()
     private val rateLimited = AtomicBoolean(false)
     private val retryRequired = AtomicBoolean(false)
 
@@ -195,6 +196,7 @@ class PlaylistBatchWorker(
             // NewPipe is not treated as a concurrent metadata API. Only the actual file transfers
             // run in parallel; stream URLs are extracted immediately before each item download.
             val streamBundle = extractionMutex.withLock {
+                if (rateLimited.get()) throw RateLimitedDownloadException("Playlist extraction is paused after a provider rate limit.")
                 youtube.getStreamOptions(sourceUrl).getOrElse { throw it }
             }
             val format = item.formatPreference ?: job.formatPreference
@@ -244,6 +246,24 @@ class PlaylistBatchWorker(
             } else {
                 failItem(item, if (isTransient(error)) "ATTEMPTS_EXHAUSTED" else "PERMANENT", message)
             }
+        } finally {
+            if (currentCoroutineContext().isActive) updateAggregateProgress(job.jobId)
+        }
+    }
+
+    private suspend fun updateAggregateProgress(jobId: String) {
+        notificationMutex.withLock {
+            val items = database.batchJobDao().getJobItems(jobId)
+            if (items.isEmpty()) return
+            val finished = items.count {
+                it.status == BatchJobItemStatus.SUCCEEDED ||
+                    it.status == BatchJobItemStatus.FAILED ||
+                    it.status == BatchJobItemStatus.SKIPPED ||
+                    it.status == BatchJobItemStatus.AWAITING_SELECTION
+            }
+            val percent = (finished * 100 / items.size).coerceIn(0, 100)
+            setProgress(androidx.work.workDataOf(KEY_PROGRESS to percent, KEY_FINISHED to finished, KEY_TOTAL to items.size))
+            setForeground(createForegroundInfo(jobId, BatchJobStatus.RUNNING, percent))
         }
     }
 
@@ -375,7 +395,11 @@ class PlaylistBatchWorker(
             .url(url)
             .header("User-Agent", OkHttpDownloader.DESKTOP_USER_AGENT)
             .build()
-        val response = OkHttpDownloader.sharedClient.newCall(request).execute()
+        val response = try {
+            OkHttpDownloader.sharedClient.newCall(request).execute()
+        } catch (error: IOException) {
+            throw TransientBatchDownloadException("Network request failed during batch download.", error)
+        }
         response.use {
             if (it.code == 429) throw RateLimitedDownloadException("HTTP 429 from media host.")
             if (it.code == 408 || it.code in 500..599) {
@@ -478,6 +502,9 @@ class PlaylistBatchWorker(
         const val KEY_JOB_ID = "batch_job_id"
         const val WORK_TAG = "musicplayer_playlist_batch"
         const val CHANNEL_ID = "playlist_batch_channel"
+        const val KEY_PROGRESS = "batch_progress"
+        const val KEY_FINISHED = "batch_finished_items"
+        const val KEY_TOTAL = "batch_total_items"
         private const val MIN_AUTO_MATCH_SCORE = 0.72
         private const val IO_BUFFER_BYTES = 64 * 1024
         private const val BASE_RETRY_MS = 30_000L
