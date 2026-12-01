@@ -39,6 +39,43 @@ class NewPipePlaylistParserTest {
     }
 
     @Test
+    fun occurrenceKeysRemainStableWhenPlaylistOrderChanges() = runBlocking {
+        val a = track("video000001", "A")
+        val b = track("video000002", "B")
+        val before = parser(
+            SourceProvider.YOUTUBE,
+            FakePageSource(
+                SourcePlaylistPage(
+                    metadata = PlaylistMetadata("Playlist", null, null),
+                    tracks = listOf(a, b, a),
+                    declaredTrackCount = 3,
+                ),
+                emptyMap(),
+            ),
+        ).parse(youtubePlaylist()) as PlaylistParseResult.Complete
+        val after = parser(
+            SourceProvider.YOUTUBE,
+            FakePageSource(
+                SourcePlaylistPage(
+                    metadata = PlaylistMetadata("Playlist", null, null),
+                    tracks = listOf(b, a, a),
+                    declaredTrackCount = 3,
+                ),
+                emptyMap(),
+            ),
+        ).parse(youtubePlaylist()) as PlaylistParseResult.Complete
+
+        assertEquals(
+            before.manifest.tracks.filter { it.providerTrackId == "video000001" }.map { it.occurrenceKey },
+            after.manifest.tracks.filter { it.providerTrackId == "video000001" }.map { it.occurrenceKey },
+        )
+        assertEquals(
+            listOf(1, 2),
+            after.manifest.tracks.filter { it.providerTrackId == "video000001" }.map { it.sourcePosition },
+        )
+    }
+
+    @Test
     fun supportsYoutubeMusicProviderIdentity() = runBlocking {
         val first = SourcePlaylistPage(
             metadata = PlaylistMetadata("Music playlist", "Music creator", null),
