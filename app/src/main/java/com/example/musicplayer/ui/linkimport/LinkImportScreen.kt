@@ -25,7 +25,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -164,9 +163,9 @@ fun LinkImportScreen(
         }
     }
 
-    state.contextChoice?.let { context ->
+    state.contextChoice?.let {
         AlertDialog(
-            onDismissRequest = viewModel::chooseVideoFromContext,
+            onDismissRequest = {},
             title = { Text("Video or playlist?") },
             text = { Text("This YouTube link includes both a video and a playlist. Which one should this link refer to?") },
             confirmButton = {
