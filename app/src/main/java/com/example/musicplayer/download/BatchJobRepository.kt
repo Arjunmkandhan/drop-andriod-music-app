@@ -22,7 +22,6 @@ import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryState
 import com.example.musicplayer.data.source.ManifestCompleteness
 import com.example.musicplayer.data.source.PlaylistManifest
 import com.example.musicplayer.data.youtube.YouTubeMatchSnapshotCodec
-import com.example.musicplayer.data.youtube.YouTubeMatchSelectionMode
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.util.UUID
@@ -57,11 +56,13 @@ class BatchJobRepository(
         concurrencyLimit: Int = DEFAULT_CONCURRENCY,
         maxItemAttempts: Int = DEFAULT_MAX_ATTEMPTS,
         formatPreference: String = DEFAULT_FORMAT_PREFERENCE,
+        entryIds: Set<Long>? = null,
     ): BatchJobEntity {
         require(manifest.completeness == ManifestCompleteness.COMPLETE && manifest.paginationComplete) {
             "An incomplete playlist manifest cannot create or update a batch job."
         }
         require(manifest.tracks.isNotEmpty()) { "The playlist contains no downloadable tracks." }
+        require(entryIds == null || entryIds.isNotEmpty()) { "A batch job must contain at least one selected occurrence." }
         require(concurrencyLimit in 1..5) { "Concurrency must be between 1 and 5." }
         require(maxItemAttempts in 1..10) { "Maximum item attempts must be between 1 and 10." }
         require(formatPreference.isNotBlank()) { "Format preference must not be blank." }
@@ -114,7 +115,7 @@ class BatchJobRepository(
 
             // Do not mutate a manifest underneath a running job: its item set was snapshotted
             // in the same transaction as job creation and must remain stable for this execution.
-            val activeJob = database.batchJobDao().findActiveJob(playlist.playlistId, kind)
+            val activeJob = database.batchJobDao().findActiveJob(playlist.playlistId)
             if (activeJob != null) return@withTransaction activeJob
 
             val previousEntries = playlistDao.getEntriesIncludingArchived(playlist.playlistId)
@@ -173,6 +174,7 @@ class BatchJobRepository(
                     lastError = null,
                 )
                 val entries = playlistDao.getActiveEntries(playlist.playlistId)
+                    .filter { entryIds == null || it.entryId in entryIds }
                 val items = entries.map { entry ->
                     BatchJobItemEntity(
                         jobId = jobId,
