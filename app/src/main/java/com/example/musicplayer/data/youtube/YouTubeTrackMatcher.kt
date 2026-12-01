@@ -148,8 +148,11 @@ class YouTubeTrackMatcher(
         val titleSimilarity = jaccard(sourceTitleTokens, candidateTitleTokens)
 
         val sourceArtistTokens = tokens(source.artist.orEmpty())
-        val artistSimilarity = sourceArtistTokens.takeIf { it.isNotEmpty() }?.let {
-            jaccard(it, tokens(video.title + " " + video.uploaderName))
+        val artistSimilarity = sourceArtistTokens.takeIf { it.isNotEmpty() }?.let { artistTokens ->
+            maxOf(
+                jaccard(artistTokens, tokens(video.uploaderName)),
+                jaccard(artistTokens, tokens(video.title)),
+            )
         }
 
         val sourceDuration = source.durationMs?.takeIf { it > 0L }
@@ -168,7 +171,7 @@ class YouTubeTrackMatcher(
         val positiveSignals = buildList {
             val title = normalizeText(video.title)
             val uploader = normalizeText(video.uploaderName)
-            if ("official audio" in title || "official song" in title) {
+            if (Regex("\\bofficial\\s+(audio|song)\\b").containsMatchIn(title)) {
                 add(YouTubeMatchSignal.OFFICIAL_AUDIO)
             }
             if (uploader.endsWith(" topic") || uploader == "topic") {
