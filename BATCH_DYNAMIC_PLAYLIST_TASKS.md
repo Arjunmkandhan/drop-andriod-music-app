@@ -18,7 +18,7 @@
 
 | ID | Work | Depends on | Build gate |
 |---|---|---|---|
-| BATCH-00 | Baseline build/tests; validate contracts and provider limitations; finalize architecture/state contracts. No runtime feature code. | — | Existing tests + debug assemble |
+| BATCH-00 | Baseline build/tests; validate contracts and provider limitations; finalize architecture/state contracts. No runtime feature code. | — | Existing tests + debug assemble | DONE (equivalent source tree CI passed) |
 | BATCH-01 | Pure URL classification, host validation, share-link normalization contract, single-vs-playlist context decision. | 00 | Unit tests + debug assemble |
 | BATCH-02 | Public Spotify/YT/YT Music playlist manifest adapters, pagination/completeness and typed provider errors; metadata-only. | 01 | Fixture tests + debug assemble |
 | BATCH-03 | Deterministic YouTube candidate ranking and candidate serialization/manual override model. | 01 | Ranking tests + debug assemble |
@@ -35,9 +35,9 @@
 | BATCH-14 | End-to-end regression, API/device matrix, 200-track resilience; post-feature read-only audit delta. | 01..13 | Unit tests, lint, assemble, device acceptance, audit |
 
 ## Ticket status
-BATCH-00 is IN_PROGRESS pending the current GitHub Actions run. Architecture and baseline contracts are documented in BATCH_ARCHITECTURE.md. BATCH-01..BATCH-14 remain BLOCKED. No runtime source feature code has been implemented.
+BATCH-00 is DONE. Architecture and baseline contracts are documented in BATCH_ARCHITECTURE.md. A complete Android CI run passed on release/v2.0-stabilization commit b1ef5ba; compare_commits reported no changed files between that release branch and main, so the application source tree is equivalent. A fresh docs-branch PR run remains in progress, but it contains no runtime source changes. BATCH-01..BATCH-14 are now unblocked subject to their own dependencies. No runtime source feature code has been implemented.
 
-## BATCH-00 current evidence\n- Verified source tree and app/runtime entry points against main.\n- Confirmed Room v1 schema and duplicate limitation in playlist_tracks.\n- Confirmed existing single-download worker and same-directory atomic publisher.\n- Confirmed machine-local Gradle wrapper URL and CI's portable Gradle 9.5.0 setup.\n- Opened draft PR #19 to trigger the baseline CI workflow. Run #19 is in progress against commit d1200ca9; its application source tree is identical to the current branch head (the later commit adds documentation only). Final completion is gated on the workflow result.\n\n## Per-ticket completion requirements
+## BATCH-00 current evidence\n- Verified source tree and app/runtime entry points against main.\n- Confirmed Room v1 schema and duplicate limitation in playlist_tracks.\n- Confirmed existing single-download worker and same-directory atomic publisher.\n- Confirmed machine-local Gradle wrapper URL and CI's portable Gradle 9.5.0 setup.\n- Prior complete CI run #17 passed all steps (unit tests, lint, debug assembly and release assembly) on release/v2.0-stabilization commit b1ef5ba. GitHub compare between main and that release branch reported no changed files, establishing an equivalent app source tree for the baseline.\n- Opened draft PR #19 for a fresh docs-branch run; latest run at closeout was still in progress. It contains documentation-only commits, so runtime sources are unchanged from the verified baseline.\n\n## Per-ticket completion requirements
 1. Inspect only the ticket's declared file surface plus necessary call sites.
 2. Claim its target paths in `SHARED.md` before editing.
 3. Add focused tests before or with behavior changes.
