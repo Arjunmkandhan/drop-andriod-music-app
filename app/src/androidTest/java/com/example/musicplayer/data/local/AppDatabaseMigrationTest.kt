@@ -1,0 +1,267 @@
+package com.example.musicplayer.data.local
+
+import android.content.Context
+import androidx.room.Room
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.example.musicplayer.data.local.entity.BatchJobEntity
+import com.example.musicplayer.data.local.entity.BatchJobItemEntity
+import com.example.musicplayer.data.local.entity.BatchJobItemStatus
+import com.example.musicplayer.data.local.entity.BatchJobKind
+import com.example.musicplayer.data.local.entity.BatchJobStatus
+import com.example.musicplayer.data.local.entity.DynamicPlaylistEntity
+import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity
+import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryState
+import com.example.musicplayer.data.local.entity.MediaItemEntity
+import com.example.musicplayer.data.local.entity.MediaType
+import com.example.musicplayer.data.source.SourceProvider
+import java.io.IOException
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class AppDatabaseMigrationTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val migrationHelper = MigrationTestHelper(instrumentation, AppDatabase::class.java)
+    private lateinit var database: AppDatabase
+
+    @Before
+    fun createDatabase() {
+        database = Room.inMemoryDatabaseBuilder(
+            instrumentation.targetContext,
+            AppDatabase::class.java,
+        ).allowMainThreadQueries().build()
+    }
+
+    @After
+    fun closeDatabase() {
+        if (::database.isInitialized) database.close()
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrationFromPopulatedV1PreservesExistingLibraryAndPlaylists() {
+        migrationHelper.createDatabase(LEGACY_DATABASE, 1).apply {
+            execSQL(
+                "INSERT INTO media_items " +
+                    "(media_id, file_path, folder_path, title, artist, album, duration_ms, " +
+                    "size_bytes, date_added_sec, media_type, is_youtube_download) " +
+                    "VALUES (11, '/Music/legacy.mp3', '/Music', 'Legacy Song', 'Legacy Artist', " +
+                    "'Legacy Album', 184000, 4096, 1700000000, 'AUDIO', 0)",
+            )
+            execSQL(
+                "INSERT INTO playlists (playlist_id, name, created_at) " +
+                    "VALUES (21, 'Existing Favorites', 1700000001)",
+            )
+            execSQL(
+                "INSERT INTO playlist_tracks (playlist_id, media_id, position) " +
+                    "VALUES (21, 11, 0)",
+            )
+            close()
+        }
+
+        migrationHelper.runMigrationsAndValidate(
+            LEGACY_DATABASE,
+            2,
+            true,
+            AppDatabase.MIGRATION_1_2,
+        ).apply {
+            query("SELECT title, artist FROM media_items WHERE media_id = 11").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("Legacy Song", cursor.getString(0))
+                assertEquals("Legacy Artist", cursor.getString(1))
+            }
+            query("SELECT name FROM playlists WHERE playlist_id = 21").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("Existing Favorites", cursor.getString(0))
+            }
+            query(
+                "SELECT media_id, position FROM playlist_tracks " +
+                    "WHERE playlist_id = 21",
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(11L, cursor.getLong(0))
+                assertEquals(0, cursor.getInt(1))
+            }
+            assertTableCount("dynamic_playlists", 0)
+            assertTableCount("dynamic_playlist_entries", 0)
+            assertTableCount("batch_jobs", 0)
+            assertTableCount("batch_job_items", 0)
+            close()
+        }
+    }
+
+    @Test
+    fun occurrenceRowsArchiveReorderAndJobCreationRespectTheirContracts() = runBlocking {
+        val playlistDao = database.dynamicPlaylistDao()
+        val jobDao = database.batchJobDao()
+        val media = MediaItemEntity(
+            filePath = "/Music/duplicate.mp3",
+            folderPath = "/Music",
+            title = "Repeated Track",
+            artist = "Example Artist",
+            album = "Example Album",
+            durationMs = 200_000,
+            sizeBytes = 2048,
+            dateAddedSec = 1700000000,
+            mediaType = MediaType.AUDIO,
+        )
+        val mediaId = database.mediaDao().upsert(media)
+        val now = 1700000000L
+        val playlistId = playlistDao.insertPlaylist(
+            DynamicPlaylistEntity(
+                provider = SourceProvider.SPOTIFY,
+                remotePlaylistId = "remote-playlist-1",
+                canonicalUrl = "https://open.spotify.com/playlist/remote-playlist-1",
+                displayName = "Remote Playlist",
+                directoryPath = "/Music/MusicPlayer2/Remote Playlist",
+                orderedEnabled = true,
+                dynamicSyncEnabled = false,
+                createdAt = now,
+                updatedAt = now,
+                lastSuccessfulSyncAt = null,
+            ),
+        )
+        val firstEntryId = playlistDao.insertEntry(
+            occurrence(playlistId, "track:duplicate:0", 0, 0, mediaId, now),
+        )
+        val secondEntryId = playlistDao.insertEntry(
+            occurrence(playlistId, "track:duplicate:1", 1, 1, mediaId, now),
+        )
+
+        assertEquals(2, playlistDao.getActiveEntries(playlistId).size)
+        assertEquals(
+            listOf(firstEntryId, secondEntryId),
+            playlistDao.getActiveEntryIdsInCustomOrder(playlistId),
+        )
+        assertFalse(playlistDao.reorderCustomEntries(playlistId, listOf(firstEntryId)))
+        assertFalse(
+            playlistDao.reorderCustomEntries(
+                playlistId,
+                listOf(firstEntryId, firstEntryId),
+            ),
+        )
+        assertTrue(
+            playlistDao.reorderCustomEntries(
+                playlistId,
+                listOf(secondEntryId, firstEntryId),
+            ),
+        )
+        assertEquals(
+            listOf(secondEntryId, firstEntryId),
+            playlistDao.getActiveEntryIdsInCustomOrder(playlistId),
+        )
+
+        playlistDao.setEntryState(
+            firstEntryId,
+            DynamicPlaylistEntryState.ARCHIVED,
+            now + 10,
+        )
+        assertEquals(1, playlistDao.getActiveEntries(playlistId).size)
+        assertEquals(2, playlistDao.getEntriesIncludingArchived(playlistId).size)
+        assertEquals(
+            DynamicPlaylistEntryState.ARCHIVED,
+            playlistDao.getEntriesIncludingArchived(playlistId).first { it.entryId == firstEntryId }.state,
+        )
+
+        val job = BatchJobEntity(
+            jobId = "job-1",
+            dynamicPlaylistId = playlistId,
+            kind = BatchJobKind.INITIAL_IMPORT,
+            status = BatchJobStatus.QUEUED,
+            concurrencyLimit = 2,
+            maxItemAttempts = 3,
+            formatPreference = "AUDIO",
+            createdAt = now,
+            updatedAt = now,
+            lastError = null,
+        )
+        val items = listOf(firstEntryId, secondEntryId).map { entryId ->
+            BatchJobItemEntity(
+                jobId = job.jobId,
+                entryId = entryId,
+                status = BatchJobItemStatus.PENDING,
+                attemptCount = 0,
+                lastErrorCode = null,
+                lastErrorMessage = null,
+                nextRetryAt = null,
+                selectedVideoId = null,
+                selectedVideoUrl = null,
+                formatPreference = null,
+                outputMediaId = null,
+                outputPath = null,
+            )
+        }
+        assertTrue(jobDao.createJobWithItems(job, items))
+        assertNotNull(jobDao.getJob(job.jobId))
+        assertEquals(2, jobDao.getJobItems(job.jobId).size)
+
+        val rejectedJob = job.copy(jobId = "job-invalid")
+        assertFalse(jobDao.createJobWithItems(rejectedJob, listOf(items.first())))
+        assertEquals(1, jobDao.countJobs())
+        assertEquals(0, jobDao.countJobItems(rejectedJob.jobId))
+
+        val duplicateJob = job.copy(jobId = "job-duplicate")
+        assertFalse(
+            jobDao.createJobWithItems(
+                duplicateJob,
+                listOf(items.first().copy(jobId = duplicateJob.jobId), items.first().copy(jobId = duplicateJob.jobId)),
+            ),
+        )
+        assertEquals(1, jobDao.countJobs())
+
+        database.mediaDao().delete(media.copy(id = mediaId))
+        val remainingEntries = playlistDao.getEntriesIncludingArchived(playlistId)
+        assertTrue(remainingEntries.all { it.mediaId == null })
+        assertEquals(2, remainingEntries.size)
+        assertEquals(2, jobDao.getJobItems(job.jobId).size)
+    }
+
+    private fun occurrence(
+        playlistId: Long,
+        key: String,
+        sourcePosition: Int,
+        customPosition: Int,
+        mediaId: Long,
+        now: Long,
+    ) = DynamicPlaylistEntryEntity(
+        playlistId = playlistId,
+        occurrenceKey = key,
+        providerTrackId = "same-provider-track",
+        duplicateOrdinal = sourcePosition,
+        sourcePosition = sourcePosition,
+        customPosition = customPosition,
+        title = "Repeated Track",
+        creator = "Example Artist",
+        durationMs = 200_000,
+        canonicalTrackUrl = "https://open.spotify.com/track/same-provider-track",
+        matchSnapshotJson = null,
+        mediaId = mediaId,
+        state = DynamicPlaylistEntryState.ACTIVE,
+        archivedAt = null,
+        lastSeenInRemoteAt = now,
+    )
+
+    private fun androidx.sqlite.db.SupportSQLiteDatabase.assertTableCount(
+        table: String,
+        expected: Int,
+    ) {
+        query("SELECT COUNT(*) FROM `$table`").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(expected, cursor.getInt(0))
+        }
+    }
+
+    companion object {
+        private const val LEGACY_DATABASE = "room-v1-to-v2-migration-test"
+    }
+}
