@@ -280,3 +280,12 @@ The provider-neutral classifier lives in `app/src/main/java/com/example/musicpla
 - Spotify short links use an injected one-hop redirect resolver. Automatic HTTP redirects are disabled; each hop is validated against the same provider allowlist, with a default maximum of five (hard maximum ten), loop detection, and cancellation propagation.
 - URL classification cannot determine whether a playlist is private, deleted, or region-restricted. That is a provider-resolution result in BATCH-02, not a URL inference. Such errors must remain typed and must never be converted into an empty manifest.
 - Validation status at implementation handoff: unit tests authored; no fresh CI run is associated with the latest code commit yet. Do not mark BATCH-01 DONE until `testDebugUnitTest` and `assembleDebug` pass.
+
+
+## 14. BATCH-02 implementation note — playlist manifests
+
+- The shared contract is `PlaylistSourceParser`, `PlaylistManifest`, `PlaylistTrackOccurrence`, typed `PlaylistSourceError`, and explicit COMPLETE/INCOMPLETE status. Occurrence identity includes the zero-based source position, so the same remote track appearing twice is not collapsed.
+- Spotify is read from the public `open.spotify.com/embed/playlist/{id}` HTML page's `__NEXT_DATA__` entity only. No OAuth, cookies, app keys, anonymous access token extraction, or undocumented Spotify API calls are used. Spotify's embed data is treated as capped at 100; when the total is unknown or exceeds fetched entries, the result is INCOMPLETE and cannot be used for reconciliation.
+- YouTube and YouTube Music use NewPipe Extractor 0.26.5 `PlaylistInfo` / `getMoreItems` pagination through the existing initialized downloader. Page cursors are opaque to the shared paginator. Pagination errors, repeated cursors, empty pages with continuation, count mismatches, invalid items and page limits all yield INCOMPLETE.
+- No expiring stream URLs are requested. Only stable track metadata and canonical watch URLs are retained. Private/unavailable, not-found, rate-limit, network and extraction errors are distinct.
+- Tests use fixed Spotify HTML fixtures and fake page sources; live provider availability remains subject to upstream changes and needs a device/network smoke test after CI.
