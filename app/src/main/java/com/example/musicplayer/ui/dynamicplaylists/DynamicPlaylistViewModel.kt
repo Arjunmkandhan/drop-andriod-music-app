@@ -142,7 +142,7 @@ class DynamicPlaylistViewModel(
         }
     }
 
-    fun importPreview(onImported: () -> Unit) {
+    fun importPreview(onImported: (Long) -> Unit) {
         val manifest = _preview.value.manifest ?: return
         if (manifest.completeness.name != "COMPLETE") return
         val selected = _options.value
@@ -166,7 +166,7 @@ class DynamicPlaylistViewModel(
                 }
                 _preview.value = PlaylistPreviewState()
                 _message.value = "Import queued. You can follow each track's progress below."
-                onImported()
+                onImported(job.dynamicPlaylistId)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
