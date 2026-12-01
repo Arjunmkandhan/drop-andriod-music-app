@@ -18,7 +18,7 @@
 
 | ID | Work | Depends on | Build gate |
 |---|---|---|---|
-| BATCH-00 | Baseline build/tests; validate contracts and provider limitations; finalize architecture/state contracts. No runtime feature code. | — | Existing tests + debug assemble | DONE (equivalent source tree CI passed) |
+| BATCH-00 | Baseline build/tests; validate contracts and provider limitations; finalize architecture/state contracts. No runtime feature code. | — | Existing tests + debug assemble — DONE (equivalent source tree CI passed) |
 | BATCH-01 | Pure URL classification, host validation, share-link normalization contract, single-vs-playlist context decision. | 00 | Unit tests + debug assemble |
 | BATCH-02 | Public Spotify/YT/YT Music playlist manifest adapters, pagination/completeness and typed provider errors; metadata-only. | 01 | Fixture tests + debug assemble |
 | BATCH-03 | Deterministic YouTube candidate ranking and candidate serialization/manual override model. | 01 | Ranking tests + debug assemble |
