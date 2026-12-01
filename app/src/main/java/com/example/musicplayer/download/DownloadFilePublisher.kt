@@ -41,7 +41,7 @@ internal object DownloadFilePublisher {
 
     /** Converts a user/provider title into a portable single filename component. */
     fun sanitizeFileName(raw: String, fallback: String = "download"): String =
-        sanitizePathComponent(raw).take(MAX_FILENAME_LENGTH).ifBlank { fallback }
+        sanitizePathComponent(raw).take(MAX_FILENAME_LENGTH).ifBlank { sanitizePathComponent(fallback).ifBlank { "download" } }
 
     private fun sanitizePathComponent(raw: String): String {
         val cleaned = raw
@@ -117,7 +117,7 @@ internal object DownloadFilePublisher {
 
         var suffix = 1
         while (destination.exists()) {
-            destination = File(targetDirectory, "$safeBaseName_$suffix.$safeExtension")
+            destination = File(targetDirectory, "${safeBaseName}_$suffix.$safeExtension")
             suffix++
         }
         if (!tempFile.renameTo(destination)) {
@@ -140,5 +140,6 @@ internal object DownloadFilePublisher {
             .digest(value.toByteArray(Charsets.UTF_8))
             .joinToString("") { "%02x".format(it) }
 
+    private val INVALID_FILENAME_CHARACTERS = setOf('\\\\', '/', ':', '*', '?', '"' , '<', '>', '|')
     private const val MAX_FILENAME_LENGTH = 80
 }
