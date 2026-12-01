@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -172,9 +173,6 @@ class DynamicPlaylistViewModel(
     fun observeEntries(playlistId: Long): Flow<List<DynamicPlaylistEntryEntity>> =
         database.dynamicPlaylistDao().observeActiveEntries(playlistId)
 
-    fun observePlaylist(playlistId: Long): Flow<DynamicPlaylistEntity?> =
-        combine(playlists) { values -> values.firstOrNull { it.playlistId == playlistId } }
-
     fun observeJobDetail(playlistId: Long): Flow<PlaylistJobDetailState> =
         combine(playlists, jobs) { allPlaylists, allJobs ->
             PlaylistJobDetailState(
@@ -186,6 +184,21 @@ class DynamicPlaylistViewModel(
                 state.copy(entries = entries)
             }
         }
+
+    fun updatePlaylistPreferences(
+        playlistId: Long,
+        orderedEnabled: Boolean,
+        dynamicSyncEnabled: Boolean,
+    ) {
+        viewModelScope.launch {
+            database.dynamicPlaylistDao().updatePlaylistPreferences(
+                playlistId = playlistId,
+                orderedEnabled = orderedEnabled,
+                dynamicSyncEnabled = dynamicSyncEnabled,
+                updatedAt = System.currentTimeMillis(),
+            )
+        }
+    }
 
     fun retryItem(jobId: String, entryId: Long) {
         viewModelScope.launch {
