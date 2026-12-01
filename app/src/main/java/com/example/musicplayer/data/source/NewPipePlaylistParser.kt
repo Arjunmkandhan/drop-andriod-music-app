@@ -161,7 +161,7 @@ class NewPipePlaylistPageSource(
     private val service: StreamingService = ServiceList.YouTube,
 ) : PlaylistPageSource<NewPipePageCursor> {
 
-    override suspend fun fetchFirstPage(playlistUrl: String): SourcePlaylistPage<Page> =
+    override suspend fun fetchFirstPage(playlistUrl: String): SourcePlaylistPage<NewPipePageCursor> =
         withContext(Dispatchers.IO) {
             com.example.musicplayer.data.youtube.YouTubeRepository.ensureNewPipeInitialized()
             val info = PlaylistInfo.getInfo(service, playlistUrl)
