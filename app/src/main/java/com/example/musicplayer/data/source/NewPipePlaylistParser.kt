@@ -94,11 +94,14 @@ class NewPipePlaylistParser<Cursor>(
                 incompleteReason = ManifestIncompleteReason.INVALID_TRACK_ENTRY
             }
 
+            val duplicateOrdinals = mutableMapOf<String, Int>()
             val tracks = collected.mapIndexed { index, item ->
                 val stableTrackIdentity = item.providerTrackId?.takeIf(String::isNotBlank)
                     ?: item.canonicalTrackUrl.orEmpty()
+                val duplicateOrdinal = duplicateOrdinals.getOrDefault(stableTrackIdentity, 0)
+                duplicateOrdinals[stableTrackIdentity] = duplicateOrdinal + 1
                 PlaylistTrackOccurrence(
-                    occurrenceKey = "${provider.name.lowercase()}:${source.playlistId}:$index:$stableTrackIdentity",
+                    occurrenceKey = "${provider.name.lowercase()}:${source.playlistId}:$stableTrackIdentity:$duplicateOrdinal",
                     sourcePosition = index,
                     providerTrackId = item.providerTrackId,
                     title = item.title,
