@@ -141,7 +141,9 @@ class BatchJobRepository(
                 } else {
                     val existingIdsByKey = playlistDao.getEntriesIncludingArchived(playlist.playlistId)
                         .associate { it.occurrenceKey to it.entryId }
-                    require(manifest.tracks.all { existingIdsByKey[it.occurrenceKey] in activeEntryIds }) {
+                    require(manifest.tracks.all { track ->
+                        existingIdsByKey[track.occurrenceKey]?.let(activeEntryIds::contains) == true
+                    }) {
                         "A batch job is already active. Wait for it to finish before adding new occurrences."
                     }
                 }
