@@ -45,6 +45,28 @@ import okhttp3.Request
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 
 /**
+ * NewPipe's extractor is process-global. Share one extraction mutex and short-lived provider
+ * cooldown across all playlist workers so concurrent jobs do not amplify a 429/Recaptcha response.
+ */
+private object BatchProviderExtractionGate {
+    val mutex = Mutex()
+
+    @Volatile
+    private var cooldownUntilMillis: Long = 0L
+
+    fun remainingCooldownMillis(now: Long = System.currentTimeMillis()): Long =
+        (cooldownUntilMillis - now).coerceAtLeast(0L)
+
+    @Synchronized
+    fun pauseFor(durationMillis: Long) {
+        cooldownUntilMillis = maxOf(
+            cooldownUntilMillis,
+            System.currentTimeMillis() + durationMillis.coerceAtLeast(1_000L),
+        )
+    }
+}
+
+/**
  * One durable worker per playlist job. Room owns item state; this worker only receives a job ID.
  * NewPipe extraction is serialized while byte transfers are bounded by the job's concurrency limit.
  */
@@ -56,7 +78,7 @@ class PlaylistBatchWorker(
     private val youtube by lazy { YouTubeRepository() }
     private val matcher by lazy { YouTubeTrackMatcher.using(youtube) }
     private val snapshotCodec by lazy { YouTubeMatchSnapshotCodec() }
-    private val extractionMutex = Mutex()
+    private val extractionMutex = BatchProviderExtractionGate.mutex
     private val notificationMutex = Mutex()
     private val rateLimited = AtomicBoolean(false)
     private val retryRequired = AtomicBoolean(false)
@@ -252,6 +274,9 @@ class PlaylistBatchWorker(
             val streamBundle = extractionMutex.withLock {
                 ensureJobActive(job.jobId)
                 if (rateLimited.get()) throw RateLimitedDownloadException("Playlist extraction is paused after a provider rate limit.")
+                BatchProviderExtractionGate.remainingCooldownMillis().takeIf { it > 0L }?.let { remaining ->
+                    throw RateLimitedDownloadException("Provider cooldown is active.", remaining)
+                }
                 youtube.getStreamOptions(sourceUrl).getOrElse { throw it }
             }
             val format = item.formatPreference ?: job.formatPreference
@@ -281,14 +306,16 @@ class PlaylistBatchWorker(
             val message = safeErrorMessage(error)
             if (isRateLimited(error)) {
                 rateLimited.set(true)
+                val cooldownMs = (error as? RateLimitedDownloadException)?.retryAfterMs
+                    ?.coerceAtLeast(MIN_RATE_LIMIT_RETRY_MS) ?: RATE_LIMIT_RETRY_MS
+                BatchProviderExtractionGate.pauseFor(cooldownMs)
                 jobs.updateItemProgress(
                     item.itemId,
                     BatchJobItemStatus.RETRY_WAIT,
                     attempt,
                     "RATE_LIMITED",
                     message,
-                    System.currentTimeMillis() +
-                        ((error as? RateLimitedDownloadException)?.retryAfterMs ?: RATE_LIMIT_RETRY_MS),
+                    System.currentTimeMillis() + cooldownMs,
                 )
             } else if (isTransient(error) && attempt < job.maxItemAttempts) {
                 retryRequired.set(true)
@@ -357,6 +384,9 @@ class PlaylistBatchWorker(
         val snapshot = extractionMutex.withLock {
             ensureJobActive(job.jobId)
             if (rateLimited.get()) throw RateLimitedDownloadException("Playlist matching is paused after a provider rate limit.")
+            BatchProviderExtractionGate.remainingCooldownMillis().takeIf { it > 0L }?.let { remaining ->
+                throw RateLimitedDownloadException("Provider cooldown is active.", remaining)
+            }
             matcher.findCandidates(
                 YouTubeTrackMatchInput(
                     sourceTrackId = entry.providerTrackId,
@@ -644,6 +674,7 @@ class PlaylistBatchWorker(
         private const val BASE_RETRY_MS = 30_000L
         private const val MAX_RETRY_MS = 30 * 60 * 1_000L
         private const val RATE_LIMIT_RETRY_MS = 60_000L
+        private const val MIN_RATE_LIMIT_RETRY_MS = 1_000L
         private const val MAX_RATE_LIMIT_RETRY_SECONDS = 6 * 60 * 60L
         private const val MAX_ERROR_MESSAGE_LENGTH = 400
     }
