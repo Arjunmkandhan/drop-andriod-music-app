@@ -117,7 +117,7 @@ class SpotifyEmbedPlaylistParser : PlaylistSourceParser {
         var invalidTrack = false
         rawItems.forEachIndexed { index, element ->
             val track = unwrapTrack(element)
-            val mapped = track.toOccurrence(source.playlistId, index, duplicateOrdinals)
+            val mapped = track?.toOccurrence(source.playlistId, index, duplicateOrdinals)
             if (mapped == null) {
                 invalidTrack = true
             } else {
