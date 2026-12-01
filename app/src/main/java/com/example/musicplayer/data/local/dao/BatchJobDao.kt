@@ -85,6 +85,25 @@ interface BatchJobDao {
     )
     suspend fun countEntriesBelongingToPlaylist(playlistId: Long, entryIds: List<Long>): Int
 
+    /**
+     * Records a published output only when the job and occurrence belong to the same playlist.
+     * The caller wraps this with media insertion and occurrence mapping in one Room transaction.
+     */
+    @Query(
+        "UPDATE batch_job_items SET output_media_id = :outputMediaId, output_path = :outputPath " +
+            "WHERE job_id = :jobId AND entry_id = :entryId AND EXISTS (" +
+            "SELECT 1 FROM batch_jobs " +
+            "JOIN dynamic_playlist_entries ON dynamic_playlist_entries.entry_id = batch_job_items.entry_id " +
+            "WHERE batch_jobs.job_id = batch_job_items.job_id " +
+            "AND batch_jobs.dynamic_playlist_id = dynamic_playlist_entries.playlist_id)",
+    )
+    suspend fun recordItemOutput(
+        jobId: String,
+        entryId: Long,
+        outputMediaId: Long,
+        outputPath: String,
+    ): Int
+
     @Query("SELECT COUNT(*) FROM batch_jobs")
     suspend fun countJobs(): Int
 
