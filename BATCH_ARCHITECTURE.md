@@ -268,3 +268,15 @@ Rollback must not delete user files or downgrade Room schema. Provider failures 
 - app/src/main/java/com/example/musicplayer/ui/more/MoreScreen.kt
 - app/src/main/java/com/example/musicplayer/ui/navigation/AppNavGraph.kt
 - app/src/main/java/com/example/musicplayer/MainActivity.kt
+
+
+## 13. BATCH-01 implementation note — URL classification
+
+The provider-neutral classifier lives in `app/src/main/java/com/example/musicplayer/data/source/SourceUrlClassifier.kt` with deterministic tests in `app/src/test/java/com/example/musicplayer/data/source/SourceUrlClassifierTest.kt`.
+
+- Recognized providers/hosts: Spotify (`open.spotify.com`, `spotify.com`, `www.spotify.com`, `spotify.link`), YouTube (`youtube.com`, `www.youtube.com`, `m.youtube.com`, `youtu.be`) and YouTube Music (`music.youtube.com`). Matching is exact-host based; lookalike suffixes are not trusted.
+- Only HTTP(S) URLs without embedded credentials and with default ports are accepted. Spotify track/playlist IDs and YouTube video/list IDs are shape-validated. Tracking parameters are ignored when creating canonical URLs.
+- YouTube URLs with both a video ID and a list ID produce a distinct `TrackWithPlaylistContext` result so the caller must ask which intent is desired. System lists beginning `RD`, `LM`, or `WL` are separated from user playlists.
+- Spotify short links use an injected one-hop redirect resolver. Automatic HTTP redirects are disabled; each hop is validated against the same provider allowlist, with a default maximum of five (hard maximum ten), loop detection, and cancellation propagation.
+- URL classification cannot determine whether a playlist is private, deleted, or region-restricted. That is a provider-resolution result in BATCH-02, not a URL inference. Such errors must remain typed and must never be converted into an empty manifest.
+- Validation status at implementation handoff: unit tests authored; no fresh CI run is associated with the latest code commit yet. Do not mark BATCH-01 DONE until `testDebugUnitTest` and `assembleDebug` pass.
