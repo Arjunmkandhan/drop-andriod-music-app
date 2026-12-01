@@ -288,7 +288,7 @@ class BatchJobRepository(
 
     /**
      * Reconciles a fully validated remote manifest and creates any required additions job
-     * in the same Room transaction. WorkManager is enqueued only after the commit succeeds.
+     * in the same Room transaction. The caller enqueues the committed job after this returns.
      */
     suspend fun reconcileSyncManifest(
         playlistId: Long,
