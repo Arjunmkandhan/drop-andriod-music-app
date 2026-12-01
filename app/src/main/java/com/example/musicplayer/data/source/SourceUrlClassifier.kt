@@ -299,11 +299,34 @@ object SourceUrlClassifier {
             )
         }
 
+        val pathHead = segments.firstOrNull()
+        val queryRoute = pathHead in setOf("watch", "playlist")
+        val shortLinkPath = parsed.host == "youtu.be" && segments.size == 1
+        val pathVideoRoute = pathHead in setOf("shorts", "live", "embed", "v") && segments.size == 2
+
+        if ((!videoIdFromQuery.isNullOrBlank() || !listId.isNullOrBlank()) &&
+            parsed.host != "youtu.be" && !queryRoute
+        ) {
+            return SourceUrlClassification.Unsupported(
+                provider = provider,
+                reason = UnsupportedReason.UNSUPPORTED_RESOURCE_TYPE,
+                originalUrl = parsed.uri.toASCIIString(),
+            )
+        }
+
         val videoId = when {
-            parsed.host == "youtu.be" -> segments.firstOrNull()
+            parsed.host == "youtu.be" && shortLinkPath -> segments.firstOrNull()
             !videoIdFromQuery.isNullOrBlank() -> videoIdFromQuery
-            segments.firstOrNull() in setOf("shorts", "live", "embed", "v") -> segments.getOrNull(1)
+            pathVideoRoute -> segments.getOrNull(1)
             else -> null
+        }
+
+        if (parsed.host == "youtu.be" && !shortLinkPath) {
+            return SourceUrlClassification.Unsupported(
+                provider = provider,
+                reason = UnsupportedReason.UNSUPPORTED_RESOURCE_TYPE,
+                originalUrl = parsed.uri.toASCIIString(),
+            )
         }
 
         if (!videoId.isNullOrBlank() && !youtubeVideoIdPattern.matches(videoId)) {
