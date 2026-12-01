@@ -355,3 +355,6 @@
 - Durable error messages redact HTTP URLs and common query-token fields. Signed media URLs remain in memory only.
 - Adaptive video options are now offered only with an MP4-compatible H.264/HEVC video stream and an M4A audio pair. If no safe pair exists, the worker falls back rather than muxing Opus/VP9/AV1 into MP4.
 - Successful job completion and the playlist's last-successful-sync timestamp are written in one Room transaction.
+
+
+- Added a process-wide NewPipe extraction mutex and persisted provider cooldown gate shared across playlist workers, preventing multiple active playlist jobs from amplifying provider rate limits after a 429/Recaptcha response.
