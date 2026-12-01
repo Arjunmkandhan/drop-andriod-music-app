@@ -376,3 +376,15 @@
 - At the final status check, the separate `instrumented` job was still running the Room migration and DAO instrumentation task. No instrumentation pass or physical-device acceptance is claimed.
 - BATCH-06/07 implementation is present. Repository/worker source review covered complete-manifest guards, Room transactional job/item creation, unique work and recovery, atomic claims, retry deadlines, provider cooldown, cancellation-safe state updates, bounded transfer concurrency, output registration and completion.
 - BATCH-06/07 remain implementation-complete but not fully verified pending instrumentation result and user device smoke tests. BATCH-08/09 and later feature work remain untouched and blocked.
+
+
+## [2026-12-01 IST] [GPT-6] — BATCH-08 single-song link import UI implemented
+**Branch:** feat/batch-dynamic-playlists
+
+- Added a More-hub destination, `Add song from link`, and navigation to a dedicated Compose link-import screen.
+- Direct YouTube and YouTube Music track URLs use the existing NewPipe stream extraction, `FormatSelectionSheet`, and `DownloadRepository` path.
+- Spotify track URLs use public oEmbed metadata only (no Spotify OAuth, cookies, private endpoints, or credentials), then the existing deterministic `YouTubeTrackMatcher` to present ranked YouTube candidates. The user chooses a candidate before its stream formats are extracted.
+- YouTube links containing both a video and playlist ask the user which context they intended. Playlist-only URLs are not imported in this single-song ticket; playlist configuration/detail remains BATCH-09.
+- Added unit coverage for Spotify oEmbed parsing and a Compose test that exercises the More-hub link-import callback. Existing URL-classifier and matcher tests cover the reused classification/ranking contracts.
+- Static review corrected stale-result retention when the input URL changes and made the video/playlist ambiguity require an explicit selection.
+- Validation: Android CI run #173 was triggered for source/test commit `3a1851324c4fc7f02e92fbbe62c8444cdafdb966`; at log time it was pending/in progress. No local Gradle build or physical-device verification is claimed. BATCH-08 remains IN_PROGRESS until CI completes; BATCH-09 has not been started.
