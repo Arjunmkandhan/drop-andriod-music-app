@@ -236,18 +236,9 @@ class DynamicPlaylistViewModel(
         displayedEntries: List<DynamicPlaylistEntryEntity>,
         startEntryId: Long? = null,
     ): DynamicPlaylistPlaybackQueue {
-        val mediaById = database.dynamicPlaylistDao().getPlayableMedia(playlistId).associateBy { it.id }
-        val playablePairs = displayedEntries.mapNotNull { entry ->
-            val media = entry.mediaId?.let(mediaById::get) ?: return@mapNotNull null
-            entry.entryId to media.toModel()
-        }
-        val startIndex = startEntryId?.let { requested ->
-            playablePairs.indexOfFirst { it.first == requested }.takeIf { it >= 0 }
-        } ?: 0
-        return DynamicPlaylistPlaybackQueue(
-            tracks = playablePairs.map { it.second },
-            startIndex = startIndex.coerceIn(0, (playablePairs.size - 1).coerceAtLeast(0)),
-        )
+        val mediaById = database.dynamicPlaylistDao().getPlayableMedia(playlistId)
+            .associate { media -> media.id to media.toModel() }
+        return buildDynamicPlaylistPlaybackQueue(displayedEntries, mediaById, startEntryId)
     }
 
     fun retryItem(jobId: String, entryId: Long) {
