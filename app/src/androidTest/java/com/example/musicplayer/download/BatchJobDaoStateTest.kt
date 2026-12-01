@@ -128,7 +128,17 @@ class BatchJobDaoStateTest {
         assertEquals(1, database.batchJobDao().claimItem(persistedItem.itemId, now + 60_001))
         database.batchJobDao().cancelNonTerminalItems(job.jobId)
         database.batchJobDao().releaseItemAfterCancellation(persistedItem.itemId)
+        database.batchJobDao().updateItemProgress(
+            persistedItem.itemId, BatchJobItemStatus.QUEUED, 3, null, null, null,
+        )
+        database.batchJobDao().updateJobStatus(
+            job.jobId, BatchJobStatus.CANCELLED, now + 70_000, null,
+        )
+        database.batchJobDao().updateJobStatus(
+            job.jobId, BatchJobStatus.QUEUED, now + 80_000, null,
+        )
         assertEquals(BatchJobItemStatus.CANCELLED, database.batchJobDao().getJobItem(job.jobId, entryId)?.status)
+        assertEquals(BatchJobStatus.CANCELLED, database.batchJobDao().getJob(job.jobId)?.status)
     }
 
     @Test
