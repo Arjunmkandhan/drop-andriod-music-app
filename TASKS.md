@@ -126,7 +126,7 @@
 | BATCH-08 | More hub entry and single-song link flow | BATCH-01, BATCH-03 | IMPLEMENTED — build/device verification pending |
 | BATCH-09 | Playlist configuration and batch job detail UI | BATCH-04, BATCH-06, BATCH-07, BATCH-08 | IN_PROGRESS — user confirmed debug assemble after icon fix; Compose UI smoke test added; instrumentation/build of new test pending; CI skipped |
 | BATCH-10 | ORDERED vs CUSTOM vs ordinary sort/queue semantics | BATCH-04, BATCH-09 | IN_PROGRESS — source/custom playback ordering, temporary metadata sorts, occurrence-aware queue wiring and unit tests added; local tests/debug assemble pending; CI skipped |
-| BATCH-11 | Explicit Dynamic Sync reconciliation and atomic privacy/incomplete-manifest abort | BATCH-02, BATCH-04, BATCH-06, BATCH-07, BATCH-10 | BLOCKED |
+| BATCH-11 | Explicit Dynamic Sync reconciliation and atomic privacy/incomplete-manifest abort | BATCH-02, BATCH-04, BATCH-06, BATCH-07, BATCH-10 | IN_PROGRESS — user authorized; CI skipped; local tests/debug assemble pending |
 | BATCH-12 | Archive stats and confirmation-based safe file purge | BATCH-04, BATCH-10, BATCH-11 | BLOCKED |
 | BATCH-13 | External folder deletion recovery and data integrity checks | BATCH-04, BATCH-05, BATCH-11, BATCH-12 | BLOCKED |
 | BATCH-14 | End-to-end regression, resilience/device matrix and post-feature read-only audit | BATCH-01..BATCH-13 | BLOCKED |
