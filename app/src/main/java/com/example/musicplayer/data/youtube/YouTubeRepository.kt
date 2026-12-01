@@ -89,10 +89,11 @@ class YouTubeRepository {
                     .filter { it.isUrl && it.content.isNotBlank() }
                     .sortedByDescending { it.averageBitrate }
 
+                // MP4 muxing requires a compatible AAC/M4A audio track. Never pair a WebM/Opus
+                // stream with MP4 video; fall back to a muxed stream if no M4A track exists.
                 val bestM4aAudioUrl = audioStreams
                     .firstOrNull { it.format == MediaFormat.M4A }
                     ?.content
-                    ?: audioStreams.firstOrNull()?.content
 
                 val options = mutableListOf<YouTubeStreamOption>()
 
