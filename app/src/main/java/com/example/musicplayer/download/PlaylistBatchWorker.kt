@@ -407,7 +407,7 @@ class PlaylistBatchWorker(
             OkHttpDownloader.sharedClient.newCall(request).execute()
         } catch (error: IOException) {
             if (isStopped || !currentCoroutineContext().isActive) {
-                throw CancellationException("Batch download was cancelled.", error)
+                throw CancellationException("Batch download was cancelled.").apply { initCause(error) }
             }
             throw TransientBatchDownloadException("Network request failed during batch download.", error)
         }
