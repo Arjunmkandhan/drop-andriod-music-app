@@ -76,7 +76,10 @@ interface BatchJobDao {
     @Query("SELECT * FROM batch_job_items WHERE job_id = :jobId AND entry_id = :entryId LIMIT 1")
     suspend fun getJobItem(jobId: String, entryId: Long): BatchJobItemEntity?
 
-    @Query("UPDATE batch_jobs SET status = :status, updated_at = :updatedAt, last_error = :lastError WHERE job_id = :jobId")
+    @Query(
+        "UPDATE batch_jobs SET status = :status, updated_at = :updatedAt, last_error = :lastError " +
+            "WHERE job_id = :jobId AND (status != 'CANCELLED' OR :status = 'CANCELLED')",
+    )
     suspend fun updateJobStatus(
         jobId: String,
         status: BatchJobStatus,
@@ -87,7 +90,9 @@ interface BatchJobDao {
     @Query(
         "UPDATE batch_job_items SET status = :status, attempt_count = :attemptCount, " +
             "last_error_code = :errorCode, last_error_message = :errorMessage, " +
-            "next_retry_at = :nextRetryAt WHERE item_id = :itemId",
+            "next_retry_at = :nextRetryAt WHERE item_id = :itemId AND EXISTS (" +
+            "SELECT 1 FROM batch_jobs WHERE batch_jobs.job_id = batch_job_items.job_id " +
+            "AND batch_jobs.status != 'CANCELLED')",
     )
     suspend fun updateItemProgress(
         itemId: Long,
@@ -114,7 +119,8 @@ interface BatchJobDao {
             "SELECT 1 FROM batch_jobs " +
             "JOIN dynamic_playlist_entries ON dynamic_playlist_entries.entry_id = batch_job_items.entry_id " +
             "WHERE batch_jobs.job_id = batch_job_items.job_id " +
-            "AND batch_jobs.dynamic_playlist_id = dynamic_playlist_entries.playlist_id)",
+            "AND batch_jobs.dynamic_playlist_id = dynamic_playlist_entries.playlist_id " +
+            "AND batch_jobs.status != 'CANCELLED')",
     )
     suspend fun recordItemOutput(
         jobId: String,
@@ -127,7 +133,9 @@ interface BatchJobDao {
         "UPDATE batch_job_items SET selected_video_id = :videoId, " +
             "selected_video_canonical_url = :canonicalUrl, status = :status, " +
             "last_error_code = NULL, last_error_message = NULL, next_retry_at = NULL " +
-            "WHERE item_id = :itemId",
+            "WHERE item_id = :itemId AND EXISTS (" +
+            "SELECT 1 FROM batch_jobs WHERE batch_jobs.job_id = batch_job_items.job_id " +
+            "AND batch_jobs.status != 'CANCELLED')",
     )
     suspend fun setItemSelection(
         itemId: Long,
