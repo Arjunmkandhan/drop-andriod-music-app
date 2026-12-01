@@ -139,6 +139,20 @@ interface BatchJobDao {
     )
     suspend fun recoverInterruptedItems(jobId: String)
 
+    @Query(
+        "UPDATE batch_job_items SET status = 'PENDING' " +
+            "WHERE job_id = :jobId AND status = 'MATCHING'",
+    )
+    suspend fun recoverInterruptedMatches(jobId: String)
+
+    @Query(
+        "UPDATE batch_job_items SET status = 'DOWNLOADING', attempt_count = attempt_count + 1, " +
+            "next_retry_at = NULL WHERE item_id = :itemId " +
+            "AND status IN ('PENDING', 'QUEUED', 'RETRY_WAIT') " +
+            "AND (next_retry_at IS NULL OR next_retry_at <= :now)",
+    )
+    suspend fun claimItem(itemId: Long, now: Long): Int
+
     @Query("SELECT COUNT(*) FROM batch_jobs")
     suspend fun countJobs(): Int
 
