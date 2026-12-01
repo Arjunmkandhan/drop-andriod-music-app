@@ -158,12 +158,10 @@ class SpotifyEmbedPlaylistParser(
                 ),
             )
             in 500..599 -> failure(PlaylistSourceErrorType.NETWORK, "Spotify returned HTTP $code.")
-            else -> failure(PlaylistSourceErrorType.UNAVAILABLE_OR_UNSUPPORTED(), "Spotify returned HTTP $code.")
+            else -> failure(PlaylistSourceErrorType.EXTRACTION_FAILED, "Spotify returned HTTP $code.")
         }
     }
 
-    private fun PlaylistSourceErrorType.UNAVAILABLE_OR_UNSUPPORTED(): PlaylistSourceErrorType =
-        PlaylistSourceErrorType.EXTRACTION_FAILED
 
     private fun incomplete(
         source: SourceUrlClassification.Playlist,
