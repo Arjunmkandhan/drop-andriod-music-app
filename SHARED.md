@@ -43,7 +43,7 @@
 | `ui/theme/`, `ui/components/`, `ui/songs/`, `ui/playlists/`, `ui/youtube/` (Spotify dark UI refresh) | GPT-6 | `RELEASED` | T-13 changes reviewed and included in user-confirmed working build | 2026-11-30 |
 | BATCH-06/07 durable jobs + batch worker | GPT-6 | `IMPLEMENTED — instrumentation pending` | `download/BatchJobRepository.kt`, `download/PlaylistBatchWorker.kt`, `download/NativeMediaMuxer.kt`, `data/youtube/YouTubeRepository.kt`, `data/local/dao/BatchJobDao.kt`, `DynamicPlaylistDao.kt`, `MusicPlayerApplication.kt`, BATCH-06/07 tests and feature docs | 2026-12-01 |
 | BATCH-08 single-song link import UI | GPT-6 | IMPLEMENTED — build/device verification pending | `ui/more/MoreScreen.kt`, `ui/navigation/AppNavGraph.kt`, new `ui/linkimport/**`, new `data/source/SpotifyTrackMetadata*`, focused tests, `MainActivity.kt` | 2026-12-01 |
-| BATCH-09 playlist job configuration and detail UI | GPT-6 | IMPLEMENTED — CI skipped; local verification pending | `ui/dynamicplaylists/**`, `data/local/dao/DynamicPlaylistDao.kt`, `ui/navigation/AppNavGraph.kt`, `MainActivity.kt`, focused tests, `ui/playlists/PlaylistsScreen.kt` | 2026-12-01 |
+| BATCH-09 UI acceptance-test hardening | GPT-6 | `LOCKED — user-confirmed local debug build; adding Compose UI coverage` | `app/src/androidTest/java/com/example/musicplayer/ui/dynamicplaylists/**`, `SHARED.md`, `TASKS.md`, `LOGS.md` | 2026-12-01 |
 | BATCH-04..07 validation and regression hardening | GPT-6 | `IMPLEMENTED — CI verify passed; instrumentation pending` | `gradle/libs.versions.toml`, `.github/workflows/android-ci.yml`, `data/local/AppDatabase.kt`, migration/DAO instrumentation tests, `download/BatchJobRepository.kt`, `download/PlaylistBatchWorker.kt`, related batch tests and docs | 2026-12-01 |
 
 ---
