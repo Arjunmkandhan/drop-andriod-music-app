@@ -114,9 +114,9 @@ data class YouTubeStreamOption(
 | BATCH-01 URL classification | GPT-6 | DONE | `app/src/main/java/com/example/musicplayer/data/source/SourceUrlClassifier.kt`, `app/src/test/java/com/example/musicplayer/data/source/SourceUrlClassifierTest.kt` | 2026-12-01 |
 
 | BATCH-02 playlist manifest adapters | GPT-6 | DONE | `PlaylistSourceParser.kt`, `SpotifyEmbedPlaylistParser.kt`, `NewPipePlaylistParser.kt`, Spotify/NewPipe parser tests, Gson dependency declaration | 2026-12-01 |
-| BATCH-03 YouTube candidate matcher | GPT-6 | LOCKED | `app/src/main/java/com/example/musicplayer/data/youtube/YouTubeTrackMatcher.kt`, `app/src/test/java/com/example/musicplayer/data/youtube/YouTubeTrackMatcherTest.kt` | 2026-12-01 |
+| BATCH-03 YouTube candidate matcher | GPT-6 | DONE | `YouTubeTrackMatcher.kt`, `YouTubeTrackMatcherTest.kt` | 2026-12-01 |
 
-BATCH-01 is complete and verified by Android CI run #49 on commit `0a83b2319ed9e9e986f1d850d0eab4e4b739878b`. Issue #5 is closed. BATCH-02 is complete and verified by Android CI run #75 (57 unit tests passed, lint 0 errors, debug/release assembly passed); issue #6 is closed and its locks are released. BATCH-03 is now locked to the two new matcher/test files above. Keep existing `data/youtube/YouTubeRepository.kt` and `YouTubeModels.kt` read-only; use the existing search API and model contract without changing browsing or single-download behavior.
+BATCH-01 is complete and verified by Android CI run #49. BATCH-02 is complete and verified by Android CI run #75 (57 unit tests passed, lint 0 errors, debug/release assembly passed); issue #6 is closed and its locks are released. BATCH-03 is complete and verified by Android CI run #86 (72 unit tests passed, lint 0 errors, debug/release assembly passed); issue #7 is closed and its locks are released. Existing `data/youtube/YouTubeRepository.kt` and `YouTubeModels.kt` were kept read-only; the matcher reuses the existing search API and does not change browsing or single-download behavior.
 
 ## 4. Agent Communication & Handoff Log
 
