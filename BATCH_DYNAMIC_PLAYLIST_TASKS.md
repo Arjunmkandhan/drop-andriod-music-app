@@ -27,8 +27,8 @@
 | BATCH-03 | Deterministic YouTube candidate ranking and candidate serialization/manual override model. | 01 | Ranking tests + debug assemble |
 | BATCH-04 | Room v1→v2 additive migration; dynamic playlist, occurrence manifest, job/item entities and DAOs; archive/order model finalized. | 00, 01 | Migration + DAO tests added; schema v2 committed — IMPLEMENTED, local validation pending |
 | BATCH-05 | Safe publisher target directory support and batch media registration; preserve current single download destination. | 00 | Publisher + Room registration tests added — IMPLEMENTED, local validation pending |
-| BATCH-06 | Batch repository and durable job/item state machine, idempotence and restart semantics. | 02, 03, 04, 05 | State/DAO tests + debug assemble |
-| BATCH-07 | Dedicated batch WorkManager worker: bounded downloads, serialized extraction, retries/backoff, rate-limit pause, aggregate notification. | 02, 03, 05, 06 | Worker tests + debug assemble |
+| BATCH-06 | Batch repository and durable job/item state machine, idempotence and restart semantics. | 02, 03, 04, 05 | DAO state/recovery tests added — IMPLEMENTED, local validation pending |
+| BATCH-07 | Dedicated batch WorkManager worker: bounded downloads, serialized extraction, retries/backoff, rate-limit pause, aggregate notification. | 02, 03, 05, 06 | Worker + cancellation/retry state tests added — IMPLEMENTED, local validation pending |
 | BATCH-08 | More hub route and single-song link flow (YT/YT Music existing format sheet; Spotify metadata→ranked YT candidates). | 01, 03 | ViewModel/navigation tests + debug assemble |
 | BATCH-09 | Playlist job configuration and detail UI; manifest preview, format/concurrency/Ordered/Dynamic settings, per-item progress/manual retry. | 04, 06, 07, 08 | UI/ViewModel tests + debug assemble |
 | BATCH-10 | ORDERED vs CUSTOM vs ordinary sort semantics; playback queue reflects selected display order; no file rename/move. | 04, 09 | DAO/repository tests + debug assemble |
@@ -82,3 +82,23 @@ BATCH-00 through BATCH-03 are DONE and CI-verified as recorded above. BATCH-04 a
 - Tests cover normalization, duration boundaries, score components, negative/positive signals, source-term exemptions, missing metadata, deterministic tie-breaking, duplicate IDs, injected search, failure propagation, manual override and Gson round-trip.
 - Android CI run #86 passed: 72 JVM tests (0 failures, 0 skipped), lint 0 errors, debug assembly and release assembly. Issue #7 is closed and BATCH-03 locks are released.
 - No live YouTube provider/device smoke test was run.
+
+
+## BATCH-06 implementation handoff
+
+- Added `BatchJobRepository`: complete-manifest guard, Room-transactional playlist/occurrence/job/item creation, deterministic per-playlist folder identity, duplicate-occurrence preservation, custom-order preservation for later additions, and scoped `entryIds` for future sync-addition jobs.
+- Enforces one active job per playlist; repeated active/finished imports are idempotent when their occurrence set is unchanged. A changed manifest cannot mutate an active job's snapshotted item set.
+- Exposes candidate selection, failed-item retry, whole-job restart, rate-limit resume, cancellation, and observable job/item flows.
+- Added atomic item claiming, retry deadlines, process-interruption recovery, terminal cancellation guards, and startup re-enqueue reconciliation from `MusicPlayerApplication`.
+- WorkManager uses one unique request per job and stores only the stable Room job ID in input data.
+
+## BATCH-07 implementation handoff
+
+- Added `PlaylistBatchWorker`: serializes NewPipe extraction/matching while limiting parallel file transfers to the job's 1–5 configured slots.
+- YouTube and YouTube Music tracks use their canonical track URLs. Spotify tracks are matched against YouTube; scores below 0.72 pause at `AWAITING_SELECTION` rather than silently downloading a weak match. Candidate snapshots are persisted and explicit selection is supported by BATCH-06 repository APIs.
+- Audio is the default format; explicit audio/video format preferences are supported. Adaptive video/audio pairs use the existing native muxer, then the BATCH-05 same-directory atomic publisher and transactional media registration.
+- Implements bounded per-item retries, exponential backoff, HTTP 429/Retry-After and NewPipe ReCaptcha cooldown, aggregate progress notifications, temp-file cleanup, and recovery after process interruption.
+- Cancellation races are guarded in both Room update queries and the worker. Native muxing now propagates coroutine cancellation instead of converting it to a permanent mux failure.
+- Added instrumentation coverage for exclusive claims, retry deadlines, matching recovery, and cancellation state preservation.
+
+**Validation boundary:** per explicit user instruction, CI was not run. Tests were added but not executed; Gradle build, lint, and device behavior remain unverified locally.
