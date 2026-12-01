@@ -76,7 +76,7 @@ class DynamicPlaylistSyncReconciliationTest {
             ),
         )
         val keptId = insertEntry(playlistId, "youtube:PL-sync-test:track:kept", 0, 0, "Kept")
-        val removedId = insertEntry(playlistId, "youtube:PL-sync-test:track:removed", 1, 1, "Removed")
+        val removedId = insertEntry(playlistId, "youtube:PL-sync-test:track:removed", 1, 2, "Removed")
         val archivedId = insertEntry(
             playlistId,
             "youtube:PL-sync-test:track:restored",
