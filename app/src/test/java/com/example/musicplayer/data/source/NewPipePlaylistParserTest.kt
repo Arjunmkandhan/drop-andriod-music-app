@@ -5,6 +5,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlinx.coroutines.runBlocking
+import java.io.IOException
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 
 class NewPipePlaylistParserTest {
 
@@ -162,6 +165,34 @@ class NewPipePlaylistParserTest {
     }
 
     @Test
+    fun mapsPrivateAndRateLimitProviderExceptionsToTypedErrors() = runBlocking {
+        val privateParser = parser(
+            SourceProvider.YOUTUBE,
+            ThrowingPageSource(ContentNotAvailableException("private playlist")),
+        )
+        val rateLimitedParser = parser(
+            SourceProvider.YOUTUBE,
+            ThrowingPageSource(ReCaptchaException("rate limited", "https://youtube.com/playlist")),
+        )
+
+        val privateResult = privateParser.parse(youtubePlaylist()) as PlaylistParseResult.Failure
+        val rateLimitedResult = rateLimitedParser.parse(youtubePlaylist()) as PlaylistParseResult.Failure
+
+        assertEquals(PlaylistSourceErrorType.PRIVATE_OR_UNAVAILABLE, privateResult.error.type)
+        assertEquals(PlaylistSourceErrorType.RATE_LIMITED, rateLimitedResult.error.type)
+    }
+
+    @Test
+    fun mapsNetworkFailureToTypedError() = runBlocking {
+        val result = parser(
+            SourceProvider.YOUTUBE,
+            ThrowingPageSource(IOException("offline")),
+        ).parse(youtubePlaylist())
+
+        assertEquals(PlaylistSourceErrorType.NETWORK, (result as PlaylistParseResult.Failure).error.type)
+    }
+
+    @Test
     fun unknownDeclaredCountCanStillBeCompleteWhenProviderSignalsEndOfPagination() = runBlocking {
         val first = SourcePlaylistPage<String>(
             metadata = PlaylistMetadata("Playlist", null, null),
@@ -201,6 +232,13 @@ class NewPipePlaylistParserTest {
         playlistId = "PL1234567890abcDEF",
         canonicalUrl = "https://music.youtube.com/playlist?list=PL1234567890abcDEF",
     )
+
+    private class ThrowingPageSource(
+        private val error: Exception,
+    ) : PlaylistPageSource<String> {
+        override suspend fun fetchFirstPage(playlistUrl: String): SourcePlaylistPage<String> = throw error
+        override suspend fun fetchNextPage(playlistUrl: String, cursor: String): SourcePlaylistPage<String> = throw error
+    }
 
     private class FakePageSource(
         private val first: SourcePlaylistPage<String>,
