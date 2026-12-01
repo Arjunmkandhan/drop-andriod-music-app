@@ -366,3 +366,13 @@
 **Breaking changes:** [BREAKING CHANGE] Internal Kotlin serialization runtime alignment from the 1.7.3 constraint to BOM 1.8.1; no public app API or Room schema change intended.
 **Validation:** CI run #144 passed JVM tests, lint, debug assembly, and release assembly. Instrumentation did not execute because the GitHub-hosted emulator went offline and APK installation failed with Broken pipe; this is an infrastructure failure, not a test pass. New regression tests are authored but not yet executed.
 **Next agent should:** Run the full CI gate on this branch. Confirm both debug runtime and Android-test runtime resolve kotlinx-serialization-core 1.8.1, confirm the API 35 emulator reaches `sys.boot_completed=1`, and run all Room migration/DAO/publisher instrumentation tests. Fix any actual test failures before releasing the BATCH-04..07 lock. Keep BATCH-08/09 blocked.
+
+
+## [2026-12-01 21:XX IST] [GPT-6] — BATCH-06/07 verification continuation
+**Branch:** `feat/batch-dynamic-playlists`  
+**Evidence:** Android CI run #163 (head `38babb656cc9f6de899f5ee7a7ee7838f9eaf33b`).
+- Read the batch task board, architecture/agent protocol/handoff docs and relevant Android, testing, debugging, code-review and Git workflow skills from the shared skills repository.
+- Verified CI `verify` job passed: JVM unit tests, lint, debug/release assembly, and the instrumentation job's Room/serialization runtime alignment preflight.
+- At the final status check, the separate `instrumented` job was still running the Room migration and DAO instrumentation task. No instrumentation pass or physical-device acceptance is claimed.
+- BATCH-06/07 implementation is present. Repository/worker source review covered complete-manifest guards, Room transactional job/item creation, unique work and recovery, atomic claims, retry deadlines, provider cooldown, cancellation-safe state updates, bounded transfer concurrency, output registration and completion.
+- BATCH-06/07 remain implementation-complete but not fully verified pending instrumentation result and user device smoke tests. BATCH-08/09 and later feature work remain untouched and blocked.
