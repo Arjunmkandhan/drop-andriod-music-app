@@ -46,6 +46,12 @@ class BatchJobRepository(
     fun observeItems(jobId: String): Flow<List<BatchJobItemEntity>> =
         database.batchJobDao().observeJobItems(jobId)
 
+    suspend fun getJob(jobId: String): BatchJobEntity? =
+        database.batchJobDao().getJob(jobId)
+
+    suspend fun getJobItems(jobId: String): List<BatchJobItemEntity> =
+        database.batchJobDao().getJobItems(jobId)
+
     /**
      * Imports only a proven-complete manifest. Repeated calls for an existing active job return
      * that job instead of creating duplicate item work.
