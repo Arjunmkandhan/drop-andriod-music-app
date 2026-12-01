@@ -72,7 +72,8 @@ class DynamicPlaylistSyncRepository(
                                 "Sync was not applied because the provider could not prove the complete playlist.",
                             )
                         }
-                        val commit = jobsRepository.reconcileAndQueueSync(playlistId, manifest)
+                        val commit = jobsRepository.reconcileSyncManifest(playlistId, manifest)
+                        commit.downloadJob?.let { jobsRepository.enqueueCommittedJob(it.jobId) }
                         DynamicPlaylistSyncResult.Success(commit)
                     }
                 }
