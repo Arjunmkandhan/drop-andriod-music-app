@@ -87,18 +87,9 @@ internal object DownloadFilePublisher {
         requireSupportedExtension: Boolean = false,
         expectedLength: Long? = null,
     ): File = synchronized(publishLock) {
-        if (!tempFile.isFile || tempFile.length() <= 0L) {
-            throw IOException("Downloaded media is empty or missing")
-        }
-        if (expectedLength != null && (expectedLength <= 0L || tempFile.length() != expectedLength)) {
-            throw IOException("Downloaded media length does not match the expected complete output")
-        }
         val targetDirectory = directory.canonicalFile
         if (!targetDirectory.isDirectory) {
             throw IOException("Download target directory is missing")
-        }
-        if (tempFile.canonicalFile.parentFile != targetDirectory) {
-            throw IOException("Temporary media must be in the destination directory")
         }
 
         val safeExtension = normalizeExtension(extension, requireSupportedExtension)
@@ -119,7 +110,20 @@ internal object DownloadFilePublisher {
             if (!destination.isFile || destination.length() <= 0L) {
                 throw IOException("Existing batch output is not a valid media file")
             }
+            if (expectedLength != null && destination.length() != expectedLength) {
+                throw IOException("Existing batch output length does not match the expected output")
+            }
             return@synchronized destination
+        }
+
+        if (!tempFile.isFile || tempFile.length() <= 0L) {
+            throw IOException("Downloaded media is empty or missing")
+        }
+        if (expectedLength != null && (expectedLength <= 0L || tempFile.length() != expectedLength)) {
+            throw IOException("Downloaded media length does not match the expected complete output")
+        }
+        if (tempFile.canonicalFile.parentFile != targetDirectory) {
+            throw IOException("Temporary media must be in the destination directory")
         }
 
         var suffix = 1
