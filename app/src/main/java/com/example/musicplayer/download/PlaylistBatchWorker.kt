@@ -567,7 +567,7 @@ class PlaylistBatchWorker(
                                 input.read(buffer)
                             } catch (error: IOException) {
                                 if (isStopped || !currentCoroutineContext().isActive) {
-                                    throw CancellationException("Batch download was cancelled.", error)
+                                    throw CancellationException("Batch download was cancelled.").apply { initCause(error) }
                                 }
                                 throw TransientBatchDownloadException("Media stream was interrupted.", error)
                             }
