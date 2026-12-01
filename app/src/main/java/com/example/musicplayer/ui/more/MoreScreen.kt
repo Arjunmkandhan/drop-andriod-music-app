@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.dp
 fun MoreScreen(
     onSettingsClick: () -> Unit,
     onAboutClick: () -> Unit,
+    onAddSongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -47,6 +49,12 @@ fun MoreScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        MoreDestinationRow(
+            icon = Icons.Rounded.Link,
+            title = "Add song from link",
+            subtitle = "Import a track from YouTube or Spotify",
+            onClick = onAddSongClick,
+        )
         MoreDestinationRow(
             icon = Icons.Rounded.Settings,
             title = "Settings",
