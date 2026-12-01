@@ -35,9 +35,9 @@
 | BATCH-14 | End-to-end regression, API/device matrix, 200-track resilience; post-feature read-only audit delta. | 01..13 | Unit tests, lint, assemble, device acceptance, audit |
 
 ## Ticket status
-All tickets are open. BATCH-00 is the only initially ready ticket; subsequent tickets are blocked by the dependencies above. No source feature code has been implemented as part of planning.
+BATCH-00 is IN_PROGRESS pending the current GitHub Actions run. Architecture and baseline contracts are documented in BATCH_ARCHITECTURE.md. BATCH-01..BATCH-14 remain BLOCKED. No runtime source feature code has been implemented.
 
-## Per-ticket completion requirements
+## BATCH-00 current evidence\n- Verified source tree and app/runtime entry points against main.\n- Confirmed Room v1 schema and duplicate limitation in playlist_tracks.\n- Confirmed existing single-download worker and same-directory atomic publisher.\n- Confirmed machine-local Gradle wrapper URL and CI's portable Gradle 9.5.0 setup.\n- Opened draft PR #19 to trigger the baseline CI workflow. Run #19 is in progress against commit d1200ca9; its application source tree is identical to the current branch head (the later commit adds documentation only). Final completion is gated on the workflow result.\n\n## Per-ticket completion requirements
 1. Inspect only the ticket's declared file surface plus necessary call sites.
 2. Claim its target paths in `SHARED.md` before editing.
 3. Add focused tests before or with behavior changes.
