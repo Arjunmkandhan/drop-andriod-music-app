@@ -5,6 +5,11 @@ import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
 
 /**
  * A provider-neutral description of a supported public media source.
@@ -96,6 +101,37 @@ enum class MalformedReason {
  */
 fun interface ShareLinkRedirectResolver {
     suspend fun resolveNext(url: URI): URI?
+}
+
+/**
+ * Performs exactly one redirect hop. Automatic redirects are disabled so the classifier can
+ * validate the Location host before any subsequent request is made.
+ */
+class OkHttpShareLinkRedirectResolver(
+    private val client: OkHttpClient = defaultClient,
+) : ShareLinkRedirectResolver {
+    override suspend fun resolveNext(url: URI): URI? = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url(url.toASCIIString())
+            .get()
+            .build()
+
+        client.newCall(request).execute().use { response ->
+            if (response.code !in 300..399) return@withContext null
+            val location = response.header("Location") ?: return@withContext null
+            runCatching { url.resolve(location) }.getOrNull()
+        }
+    }
+
+    companion object {
+        private val defaultClient: OkHttpClient = OkHttpClient.Builder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
+            .callTimeout(8, TimeUnit.SECONDS)
+            .build()
+    }
 }
 
 object SourceUrlClassifier {
