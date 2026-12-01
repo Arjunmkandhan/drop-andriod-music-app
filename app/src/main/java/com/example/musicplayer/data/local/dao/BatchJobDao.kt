@@ -145,6 +145,15 @@ interface BatchJobDao {
     )
     suspend fun recoverInterruptedMatches(jobId: String)
 
+    /** Releases a claimed item after cancellation without overwriting an explicit CANCELLED state. */
+    @Query(
+        "UPDATE batch_job_items SET status = CASE " +
+            "WHEN status = 'DOWNLOADING' THEN 'QUEUED' " +
+            "WHEN status = 'MATCHING' THEN 'PENDING' ELSE status END " +
+            "WHERE item_id = :itemId",
+    )
+    suspend fun releaseItemAfterCancellation(itemId: Long)
+
     @Query(
         "UPDATE batch_job_items SET status = 'DOWNLOADING', attempt_count = attempt_count + 1, " +
             "next_retry_at = NULL WHERE item_id = :itemId " +
