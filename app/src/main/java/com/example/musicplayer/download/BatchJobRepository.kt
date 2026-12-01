@@ -365,14 +365,8 @@ class BatchJobRepository(
             require(job.status == BatchJobStatus.PAUSED_RATE_LIMITED) {
                 "Only a rate-limited batch job can be resumed."
             }
-            database.batchJobDao().getJobItems(jobId)
-                .filter { it.status == BatchJobItemStatus.RETRY_WAIT }
-                .forEach { item ->
-                    database.batchJobDao().updateItemProgress(
-                        item.itemId, BatchJobItemStatus.QUEUED, item.attemptCount,
-                        null, null, null,
-                    )
-                }
+            // Do not erase transient retry backoff while resuming a provider cooldown.
+            database.batchJobDao().resumeRateLimitedItems(jobId)
             database.batchJobDao().updateJobStatus(
                 jobId, BatchJobStatus.QUEUED, System.currentTimeMillis(), null,
             )
@@ -389,15 +383,12 @@ class BatchJobRepository(
             current.status != BatchJobStatus.FAILED
         ) { "A finished batch job cannot be cancelled." }
 
-        workManager.cancelUniqueWork(uniqueWorkName(jobId))
-        database.withTransaction {
-            database.batchJobDao().cancelNonTerminalItems(jobId)
-            database.batchJobDao().updateJobStatus(
-                jobId,
-                BatchJobStatus.CANCELLED,
-                System.currentTimeMillis(),
-                null,
-            )
+        // Commit cancellation before signalling WorkManager. The DAO rechecks the
+        // current state in the same transaction, so a just-completed job stays completed.
+        val cancelled = database.batchJobDao().cancelJobIfActive(jobId, System.currentTimeMillis())
+        val latest = database.batchJobDao().getJob(jobId)
+        if (cancelled || latest == null || latest.status == BatchJobStatus.CANCELLED) {
+            workManager.cancelUniqueWork(uniqueWorkName(jobId))
         }
     }
 
