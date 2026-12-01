@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 
 data class PlaylistImportOptions(
     val concurrency: Int = BatchJobRepository.DEFAULT_CONCURRENCY,
@@ -58,6 +59,7 @@ class DynamicPlaylistViewModel(
     private val jobsRepository: BatchJobRepository,
     private val parsers: List<PlaylistSourceParser>,
 ) : ViewModel() {
+    private var previewJob: Job? = null
     private val _preview = MutableStateFlow(PlaylistPreviewState())
     val preview: StateFlow<PlaylistPreviewState> = _preview.asStateFlow()
 
@@ -75,6 +77,8 @@ class DynamicPlaylistViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
     fun onUrlChange(value: String) {
+        previewJob?.cancel()
+        previewJob = null
         _preview.value = PlaylistPreviewState(url = value)
     }
 
@@ -85,7 +89,7 @@ class DynamicPlaylistViewModel(
     fun previewPlaylist() {
         val input = _preview.value.url.trim()
         if (input.isBlank() || _preview.value.isLoading) return
-        viewModelScope.launch {
+        previewJob = viewModelScope.launch {
             _preview.value = PlaylistPreviewState(url = input, isLoading = true)
             try {
                 val classification = SourceUrlClassifier.classifyShareLink(
