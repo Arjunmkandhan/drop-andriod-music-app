@@ -301,7 +301,7 @@ class BatchJobRepository(
     /** Re-enqueues jobs committed to Room before a process crash interrupted WorkManager enqueue. */
     suspend fun enqueuePendingJobs() {
         database.batchJobDao().getJobsInStates(
-            listOf(BatchJobStatus.QUEUED, BatchJobStatus.PAUSED_RATE_LIMITED),
+            listOf(BatchJobStatus.QUEUED, BatchJobStatus.RUNNING, BatchJobStatus.PAUSED_RATE_LIMITED),
         ).forEach { enqueue(it.jobId) }
     }
 
