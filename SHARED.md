@@ -115,6 +115,7 @@ data class YouTubeStreamOption(
 
 | BATCH-02 playlist manifest adapters | GPT-6 | DONE | `PlaylistSourceParser.kt`, `SpotifyEmbedPlaylistParser.kt`, `NewPipePlaylistParser.kt`, Spotify/NewPipe parser tests, Gson dependency declaration | 2026-12-01 |
 | BATCH-03 YouTube candidate matcher | GPT-6 | DONE | `YouTubeTrackMatcher.kt`, `YouTubeTrackMatcherTest.kt` | 2026-12-01 |
+| BATCH-04 Room v1→v2 migration and batch persistence schema | GPT-6 | LOCKED | `AppDatabase.kt`, `Converters.kt`, `data/local/entity/DynamicPlaylistEntity.kt`, `DynamicPlaylistEntryEntity.kt`, `BatchJobEntity.kt`, `BatchJobItemEntity.kt`, `data/local/dao/DynamicPlaylistDao.kt`, `BatchJobDao.kt`, `app/src/androidTest/java/com/example/musicplayer/data/local/AppDatabaseMigrationTest.kt`, Room test dependency/schema v2, Android CI instrumentation step | 2026-12-01 |
 
 BATCH-01 is complete and verified by Android CI run #49. BATCH-02 is complete and verified by Android CI run #75 (57 unit tests passed, lint 0 errors, debug/release assembly passed); issue #6 is closed and its locks are released. BATCH-03 is complete and verified by Android CI run #86 (72 unit tests passed, lint 0 errors, debug/release assembly passed); issue #7 is closed and its locks are released. Existing `data/youtube/YouTubeRepository.kt` and `YouTubeModels.kt` were kept read-only; the matcher reuses the existing search API and does not change browsing or single-download behavior.
 
