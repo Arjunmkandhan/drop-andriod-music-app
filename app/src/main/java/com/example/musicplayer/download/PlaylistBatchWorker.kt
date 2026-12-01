@@ -213,6 +213,7 @@ class PlaylistBatchWorker(
             // NewPipe is not treated as a concurrent metadata API. Only the actual file transfers
             // run in parallel; stream URLs are extracted immediately before each item download.
             val streamBundle = extractionMutex.withLock {
+                ensureJobActive(job.jobId)
                 if (rateLimited.get()) throw RateLimitedDownloadException("Playlist extraction is paused after a provider rate limit.")
                 youtube.getStreamOptions(sourceUrl).getOrElse { throw it }
             }
@@ -315,7 +316,10 @@ class PlaylistBatchWorker(
             null,
             null,
         )
+        ensureJobActive(job.jobId)
         val snapshot = extractionMutex.withLock {
+            ensureJobActive(job.jobId)
+            if (rateLimited.get()) throw RateLimitedDownloadException("Playlist matching is paused after a provider rate limit.")
             matcher.findCandidates(
                 YouTubeTrackMatchInput(
                     sourceTrackId = entry.providerTrackId,
@@ -325,6 +329,7 @@ class PlaylistBatchWorker(
                 ),
             ).getOrElse { throw it }
         }
+        ensureJobActive(job.jobId)
         database.dynamicPlaylistDao().updateEntry(
             entry.copy(matchSnapshotJson = snapshotCodec.encode(snapshot)),
         )
@@ -332,6 +337,7 @@ class PlaylistBatchWorker(
             ?: throw IOException("No YouTube candidates were found for this Spotify track.")
 
         if (best.score < MIN_AUTO_MATCH_SCORE) {
+            ensureJobActive(job.jobId)
             database.batchJobDao().updateItemProgress(
                 item.itemId,
                 BatchJobItemStatus.AWAITING_SELECTION,
