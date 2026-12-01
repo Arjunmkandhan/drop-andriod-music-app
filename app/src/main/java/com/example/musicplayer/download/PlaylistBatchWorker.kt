@@ -231,8 +231,8 @@ class PlaylistBatchWorker(
         try {
             ensureJobActive(job.jobId)
             // A previous process may have published the file and died before the Room transaction.
-            val existingPath = item.outputPath?.let(::File)?.takeIf { it.isFile && it.length() > 0L }
-                ?: entry.mediaId?.let { database.mediaDao().findById(it)?.filePath?.let(::File) }
+            val existingPath = item.outputPath?.let { File(it) }?.takeIf { it.isFile && it.length() > 0L }
+                ?: entry.mediaId?.let { database.mediaDao().findById(it)?.filePath?.let { path -> File(path) } }
                     ?.takeIf { it.isFile && it.length() > 0L }
             if (existingPath != null) {
                 BatchMediaRegistrationRepository(database, StorageScanner(applicationContext))
