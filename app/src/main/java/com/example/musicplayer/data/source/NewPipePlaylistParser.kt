@@ -148,10 +148,18 @@ class NewPipePlaylistParser<Cursor>(
     }
 }
 
+/** Stable cursor identity wrapper; NewPipe Page itself does not define value equality. */
+data class NewPipePageCursor(
+    val page: Page,
+    private val identity: String,
+) {
+    override fun toString(): String = identity
+}
+
 /** Production NewPipe page source. Page is opaque to the shared paginator and test fakes. */
 class NewPipePlaylistPageSource(
     private val service: StreamingService = ServiceList.YouTube,
-) : PlaylistPageSource<Page> {
+) : PlaylistPageSource<NewPipePageCursor> {
 
     override suspend fun fetchFirstPage(playlistUrl: String): SourcePlaylistPage<Page> =
         withContext(Dispatchers.IO) {
@@ -165,21 +173,32 @@ class NewPipePlaylistPageSource(
                 ),
                 tracks = info.relatedItems.map { it.toSourceTrack() },
                 declaredTrackCount = info.streamCount.takeIf { it >= 0L && it <= Int.MAX_VALUE }?.toInt(),
-                nextCursor = info.nextPage,
+                nextCursor = info.nextPage?.toStableCursor(),
                 errors = info.errors.map { it.message ?: it.javaClass.simpleName },
             )
         }
 
     override suspend fun fetchNextPage(
         playlistUrl: String,
-        cursor: Page,
-    ): SourcePlaylistPage<Page> = withContext(Dispatchers.IO) {
-        val page = PlaylistInfo.getMoreItems(service, playlistUrl, cursor)
+        cursor: NewPipePageCursor,
+    ): SourcePlaylistPage<NewPipePageCursor> = withContext(Dispatchers.IO) {
+        val page = PlaylistInfo.getMoreItems(service, playlistUrl, cursor.page)
         SourcePlaylistPage(
             tracks = page.items.filterIsInstance<StreamInfoItem>().map { it.toSourceTrack() },
-            nextCursor = page.nextPage,
+            nextCursor = page.nextPage?.toStableCursor(),
             errors = page.errors.map { it.message ?: it.javaClass.simpleName },
         )
+    }
+
+    private fun Page.toStableCursor(): NewPipePageCursor {
+        val identity = listOf(
+            url.orEmpty(),
+            id.orEmpty(),
+            ids.orEmpty().joinToString(","),
+            cookies.orEmpty().toSortedMap().entries.joinToString(",") { "${it.key}=${it.value}" },
+            body?.contentHashCode()?.toString().orEmpty(),
+        ).joinToString("|")
+        return NewPipePageCursor(this, identity)
     }
 
     private fun StreamInfoItem.toSourceTrack(): SourceTrackMetadata {
