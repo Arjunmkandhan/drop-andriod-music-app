@@ -59,7 +59,7 @@ class DownloadFilePublisherTest {
             assertTrue(target.isDirectory)
             val safeName = DownloadFilePublisher.sanitizeFileName("../../Artist/Track?.mp3")
             assertFalse(safeName.contains('/'))
-            assertFalse(safeName.contains('\\\\'))
+            assertFalse(safeName.contains('\\'))
             assertFalse(safeName.endsWith('.'))
         } finally {
             root.deleteRecursively()
