@@ -35,6 +35,9 @@ interface MediaDao {
     @Query("SELECT * FROM media_items WHERE file_path = :filePath LIMIT 1")
     suspend fun findByPath(filePath: String): MediaItemEntity?
 
+    @Query("SELECT * FROM media_items WHERE media_id = :mediaId LIMIT 1")
+    suspend fun findById(mediaId: Long): MediaItemEntity?
+
     @Query("SELECT file_path FROM media_items")
     suspend fun getAllPaths(): List<String>
 
@@ -47,6 +50,10 @@ interface MediaDao {
      */
     @Transaction
     suspend fun upsert(item: MediaItemEntity): Long {
+        if (item.id != 0L && findById(item.id) != null) {
+            update(item)
+            return item.id
+        }
         val existing = findByPath(item.filePath)
         if (existing != null) {
             update(item.copy(id = existing.id))
