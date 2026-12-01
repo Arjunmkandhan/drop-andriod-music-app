@@ -117,7 +117,7 @@
 |---|---|---|---|---|
 | BATCH-00 | Baseline verification and contract review; no feature code | None | — | DONE (equivalent app source tree CI passed) |
 | BATCH-01 | URL classification and provider-neutral source models | BATCH-00 | DONE (CI #49 passed) |
-| BATCH-02 | Public Spotify/YT/YT Music manifest resolvers with completeness/pagination guard | BATCH-01 | IN_PROGRESS |
+| BATCH-02 | Public Spotify/YT/YT Music manifest resolvers with completeness/pagination guard | BATCH-01 | DONE (CI #75 passed) |
 | BATCH-03 | Deterministic YouTube track matcher and candidate override contract | BATCH-01 | TODO |
 | BATCH-04 | Room v1→v2 migration; dynamic playlist, occurrence manifest, batch job/item schema and DAOs | BATCH-00, BATCH-01 | TODO |
 | BATCH-05 | Atomic playlist-folder publisher and batch media-library registration | BATCH-00 | TODO |
@@ -131,4 +131,4 @@
 | BATCH-13 | External folder deletion recovery and data integrity checks | BATCH-04, BATCH-05, BATCH-11, BATCH-12 | BLOCKED |
 | BATCH-14 | End-to-end regression, resilience/device matrix and post-feature read-only audit | BATCH-01..BATCH-13 | BLOCKED |
 
-Detailed scopes and acceptance criteria: BATCH_DYNAMIC_PLAYLIST_TASKS.md and GitHub issues #4–#18. Architecture/data/state contracts and verified baseline findings: BATCH_ARCHITECTURE.md. BATCH-00 and BATCH-01 are complete; BATCH-01 passed Android CI run #49 (tests, lint, debug and release assembly) and issue #5 is closed. BATCH-02 is IN_PROGRESS with provider-neutral manifest contracts, public Spotify embed parsing, and paginated NewPipe YT/YT Music parsing plus focused tests; verification is pending. BATCH-03, BATCH-04 and BATCH-05 are eligible but intentionally not started while BATCH-02 is verified. BATCH-08 remains blocked by BATCH-03; remaining tickets follow their dependencies. Claim file locks in SHARED.md before implementation.
+Detailed scopes and acceptance criteria: BATCH_DYNAMIC_PLAYLIST_TASKS.md and GitHub issues #4–#18. Architecture/data/state contracts and verified baseline findings: BATCH_ARCHITECTURE.md. BATCH-00, BATCH-01 and BATCH-02 are DONE. BATCH-01 passed Android CI run #49; BATCH-02 passed Android CI run #75 (57 JVM tests, lint, debug assembly and release assembly) and issue #6 is closed. BATCH-02's NewPipe cursor type, Spotify nullable track handling, and generic test fixtures were corrected during CI verification. The CI workflow now uses --continue so independent checks run after a task failure, and enables manual dispatch, per-PR concurrency cancellation, a job timeout, stack traces and missing-artifact warnings. BATCH-03 is now the next sequential task; BATCH-04 and BATCH-05 remain eligible independent tasks but are intentionally not started in parallel. BATCH-08 remains blocked by BATCH-03; remaining tickets follow their dependencies. Claim file locks in SHARED.md before implementation.
