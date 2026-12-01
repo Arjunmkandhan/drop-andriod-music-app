@@ -113,6 +113,19 @@ class SourceUrlClassifierTest {
     }
 
     @Test
+    fun doesNotTreatArbitraryYoutubePathsAsVideoOrPlaylistLinks() {
+        val arbitraryPath = SourceUrlClassifier.classify(
+            "https://www.youtube.com/some-unrelated-route?v=dQw4w9WgXcQ",
+        )
+        val extraShortLinkPath = SourceUrlClassifier.classify(
+            "https://youtu.be/dQw4w9WgXcQ/unexpected",
+        )
+
+        assertTrue(arbitraryPath is SourceUrlClassification.Unsupported)
+        assertTrue(extraShortLinkPath is SourceUrlClassification.Unsupported)
+    }
+
+    @Test
     fun rejectsMalformedIdsCredentialsAndUnexpectedPorts() {
         val badVideoId = SourceUrlClassifier.classify("https://youtube.com/watch?v=too-short")
         val credentials = SourceUrlClassifier.classify(
