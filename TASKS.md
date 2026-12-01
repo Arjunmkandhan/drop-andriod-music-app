@@ -116,7 +116,7 @@
 | ID | Ticket | Scope | Depends On | Status |
 |---|---|---|---|---|
 | BATCH-00 | Baseline verification and contract review; no feature code | None | — | DONE (equivalent app source tree CI passed) |
-| BATCH-01 | URL classification and provider-neutral source models | BATCH-00 | BLOCKED |
+| BATCH-01 | URL classification and provider-neutral source models | BATCH-00 | IN_PROGRESS |
 | BATCH-02 | Public Spotify/YT/YT Music manifest resolvers with completeness/pagination guard | BATCH-01 | BLOCKED |
 | BATCH-03 | Deterministic YouTube track matcher and candidate override contract | BATCH-01 | BLOCKED |
 | BATCH-04 | Room v1→v2 migration; dynamic playlist, occurrence manifest, batch job/item schema and DAOs | BATCH-00, BATCH-01 | BLOCKED |
