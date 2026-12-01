@@ -496,7 +496,7 @@ class PlaylistBatchWorker(
         response.use {
             if (it.code == 429) {
                 val retryAfterMs = it.header("Retry-After")?.toLongOrNull()
-                    ?.coerceAtLeast(0L)?.times(1_000L)
+                    ?.coerceIn(0L, MAX_RATE_LIMIT_RETRY_SECONDS)?.times(1_000L)
                 throw RateLimitedDownloadException("HTTP 429 from media host.", retryAfterMs)
             }
             if (it.code == 408 || it.code in 500..599) {
@@ -628,5 +628,6 @@ class PlaylistBatchWorker(
         private const val BASE_RETRY_MS = 30_000L
         private const val MAX_RETRY_MS = 30 * 60 * 1_000L
         private const val RATE_LIMIT_RETRY_MS = 60_000L
+        private const val MAX_RATE_LIMIT_RETRY_SECONDS = 6 * 60 * 60L
     }
 }
