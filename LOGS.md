@@ -409,3 +409,11 @@
 **Summary:** Replaced the unavailable `Icons.Rounded.AddLink` reference in the remote-playlist empty state with `Icons.Rounded.Link`, which was already imported and used by the screen's toolbar. No dependency or behavior changes.
 **Validation:** Source-level check confirms the unsupported reference is removed and the replacement icon is already imported. Gradle compilation and device testing were not run; please rebuild locally.
 **Next agent should:** Pull the latest `feat/batch-dynamic-playlists` branch and rerun `.\gradlew.bat :app:assembleDebug`. Address any subsequent compiler errors one at a time.
+
+
+## [2026-12-01 IST] [GPT-6] — Added BATCH-09 Compose UI smoke coverage
+**Phase/Task:** BATCH-09 verification hardening
+**Files changed:** `app/src/androidTest/java/com/example/musicplayer/ui/dynamicplaylists/DynamicPlaylistsScreenTest.kt`, `TASKS.md`, `BATCH_DYNAMIC_PLAYLIST_TASKS.md`, `SHARED.md`, `LOGS.md`
+**Summary:** Added an Android Compose instrumentation test that constructs the remote-playlist screen with an in-memory Room database and verifies the empty state plus the import-dialog entry point. The test does not make network requests or create download jobs. User confirmed `:app:assembleDebug` succeeds after the previous `AddLink` icon correction.
+**Validation:** CI remains skipped per user request. The new instrumentation test has not been run, and no physical-device workflow is claimed. BATCH-09 remains IN_PROGRESS with a scoped test-hardening lock held until the user runs the local instrumentation test.
+**Next agent should:** Run `.\\gradlew.bat :app:connectedDebugAndroidTest` with an Android device/emulator connected. Fix any test or runtime issue, then update task/lock status. Do not start BATCH-10 until explicitly authorized.
