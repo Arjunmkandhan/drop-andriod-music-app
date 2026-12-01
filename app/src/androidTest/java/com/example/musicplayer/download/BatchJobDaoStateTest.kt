@@ -211,5 +211,6 @@ class BatchJobDaoStateTest {
         )
         database.batchJobDao().recoverInterruptedMatches(job.jobId)
         assertEquals(BatchJobItemStatus.PENDING, database.batchJobDao().getJobItem(job.jobId, entryId)?.status)
+        assertEquals(0, database.batchJobDao().getJobItem(job.jobId, entryId)?.attemptCount)
     }
 }
