@@ -238,7 +238,8 @@ class PlaylistBatchWorker(
                     attempt,
                     "RATE_LIMITED",
                     message,
-                    System.currentTimeMillis() + RATE_LIMIT_RETRY_MS,
+                    System.currentTimeMillis() +
+                        ((error as? RateLimitedDownloadException)?.retryAfterMs ?: RATE_LIMIT_RETRY_MS),
                 )
             } else if (isTransient(error) && attempt < job.maxItemAttempts) {
                 retryRequired.set(true)
@@ -408,7 +409,11 @@ class PlaylistBatchWorker(
             throw TransientBatchDownloadException("Network request failed during batch download.", error)
         }
         response.use {
-            if (it.code == 429) throw RateLimitedDownloadException("HTTP 429 from media host.")
+            if (it.code == 429) {
+                val retryAfterMs = it.header("Retry-After")?.toLongOrNull()
+                    ?.coerceAtLeast(0L)?.times(1_000L)
+                throw RateLimitedDownloadException("HTTP 429 from media host.", retryAfterMs)
+            }
             if (it.code == 408 || it.code in 500..599) {
                 throw TransientBatchDownloadException("HTTP ${it.code} while downloading media.")
             }
@@ -479,7 +484,11 @@ class PlaylistBatchWorker(
                             it.message.orEmpty().contains("temporarily", ignoreCase = true) ||
                             it.message.orEmpty().contains("HTTP 408") ||
                             Regex("HTTP 5[0-9]{2}").containsMatchIn(it.message.orEmpty()) ||
-                            it.message.orEmpty().contains("stream was interrupted", ignoreCase = true)
+                            it.message.orEmpty().contains("stream was interrupted", ignoreCase = true) ||
+                            it.message.orEmpty().contains("unable to resolve host", ignoreCase = true) ||
+                            it.message.orEmpty().contains("failed to connect", ignoreCase = true) ||
+                            it.message.orEmpty().contains("connection reset", ignoreCase = true) ||
+                            it.message.orEmpty().contains("unexpected end of stream", ignoreCase = true)
                         ))
             }
 
@@ -514,7 +523,10 @@ class PlaylistBatchWorker(
     private class TransientBatchDownloadException(message: String, cause: Throwable? = null) :
         IOException(message, cause)
 
-    private class RateLimitedDownloadException(message: String) : IOException(message)
+    private class RateLimitedDownloadException(
+        message: String,
+        val retryAfterMs: Long? = null,
+    ) : IOException(message)
 
     companion object {
         const val KEY_JOB_ID = "batch_job_id"
