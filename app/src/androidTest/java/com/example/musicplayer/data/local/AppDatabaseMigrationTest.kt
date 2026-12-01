@@ -1,7 +1,7 @@
 package com.example.musicplayer.data.local
 
-import android.content.Context
 import androidx.room.Room
+import android.database.sqlite.SQLiteConstraintException
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -23,6 +23,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -137,6 +138,23 @@ class AppDatabaseMigrationTest {
         val secondEntryId = playlistDao.insertEntry(
             occurrence(playlistId, "track:duplicate:1", 1, 1, mediaId, now),
         )
+        val otherPlaylistId = playlistDao.insertPlaylist(
+            DynamicPlaylistEntity(
+                provider = SourceProvider.YOUTUBE,
+                remotePlaylistId = "remote-playlist-2",
+                canonicalUrl = "https://www.youtube.com/playlist?list=remote-playlist-2",
+                displayName = "Another Remote Playlist",
+                directoryPath = "/Music/MusicPlayer2/Another Remote Playlist",
+                orderedEnabled = false,
+                dynamicSyncEnabled = false,
+                createdAt = now,
+                updatedAt = now,
+                lastSuccessfulSyncAt = null,
+            ),
+        )
+        val otherEntryId = playlistDao.insertEntry(
+            occurrence(otherPlaylistId, "other-track:0", 0, 0, null, now),
+        )
 
         assertEquals(2, playlistDao.getActiveEntries(playlistId).size)
         assertEquals(
@@ -210,6 +228,30 @@ class AppDatabaseMigrationTest {
         assertEquals(1, jobDao.countJobs())
         assertEquals(0, jobDao.countJobItems(rejectedJob.jobId))
 
+        val crossPlaylistJob = job.copy(jobId = "job-cross-playlist")
+        assertFalse(
+            jobDao.createJobWithItems(
+                crossPlaylistJob,
+                listOf(items.first().copy(jobId = crossPlaylistJob.jobId, entryId = otherEntryId)),
+            ),
+        )
+        assertEquals(1, jobDao.countJobs())
+
+        val rollbackJob = job.copy(jobId = "job-rollback")
+        assertThrows(SQLiteConstraintException::class.java) {
+            runBlocking {
+                jobDao.createJobWithItems(
+                    rollbackJob,
+                    listOf(items.first().copy(
+                        jobId = rollbackJob.jobId,
+                        outputMediaId = 999_999L,
+                    )),
+                )
+            }
+        }
+        assertNull(jobDao.getJob(rollbackJob.jobId))
+        assertEquals(1, jobDao.countJobs())
+
         val duplicateJob = job.copy(jobId = "job-duplicate")
         assertFalse(
             jobDao.createJobWithItems(
@@ -224,6 +266,11 @@ class AppDatabaseMigrationTest {
         assertTrue(remainingEntries.all { it.mediaId == null })
         assertEquals(2, remainingEntries.size)
         assertEquals(2, jobDao.getJobItems(job.jobId).size)
+
+        playlistDao.deletePlaylist(playlistId)
+        assertEquals(0, playlistDao.countEntries(playlistId))
+        assertEquals(0, jobDao.countJobs())
+        assertEquals(1, playlistDao.countEntries(otherPlaylistId))
     }
 
     private fun occurrence(
