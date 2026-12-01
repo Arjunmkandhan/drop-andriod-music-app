@@ -150,7 +150,10 @@ fun DynamicPlaylistsScreen(
                 showImport = false
                 viewModel.onUrlChange("")
             },
-            onImported = { showImport = false },
+            onImported = { playlistId ->
+                showImport = false
+                onPlaylistClick(playlistId)
+            },
         )
     }
 }
@@ -188,7 +191,7 @@ private fun PlaylistImportDialog(
     viewModel: DynamicPlaylistViewModel,
     preview: PlaylistPreviewState,
     onDismiss: () -> Unit,
-    onImported: () -> Unit,
+    onImported: (Long) -> Unit,
 ) {
     val options by viewModel.options.collectAsState()
     AlertDialog(
