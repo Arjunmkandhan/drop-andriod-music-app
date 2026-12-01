@@ -33,6 +33,9 @@ interface BatchJobDao {
         if (job.concurrencyLimit !in 1..5 || job.maxItemAttempts !in 1..10) return false
         if (items.any { it.jobId != job.jobId }) return false
         if (items.map { it.entryId }.distinct().size != items.size) return false
+        if (countEntriesBelongingToPlaylist(job.dynamicPlaylistId, items.map { it.entryId }) != items.size) {
+            return false
+        }
 
         insertJob(job)
         insertJobItems(items)
@@ -75,6 +78,12 @@ interface BatchJobDao {
         errorMessage: String?,
         nextRetryAt: Long?,
     )
+
+    @Query(
+        "SELECT COUNT(*) FROM dynamic_playlist_entries " +
+            "WHERE playlist_id = :playlistId AND entry_id IN (:entryIds)",
+    )
+    suspend fun countEntriesBelongingToPlaylist(playlistId: Long, entryIds: List<Long>): Int
 
     @Query("SELECT COUNT(*) FROM batch_jobs")
     suspend fun countJobs(): Int
