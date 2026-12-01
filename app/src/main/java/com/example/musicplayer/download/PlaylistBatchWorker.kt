@@ -199,7 +199,7 @@ class PlaylistBatchWorker(
                 jobId,
                 BatchJobStatus.FAILED,
                 System.currentTimeMillis(),
-                error.message ?: "Batch job failed.",
+                safeErrorMessage(error),
             )
             Result.failure()
         }
@@ -272,7 +272,7 @@ class PlaylistBatchWorker(
             jobs.releaseItemAfterCancellation(item.itemId)
             throw cancelled
         } catch (error: Exception) {
-            val message = error.message ?: "Item download failed."
+            val message = safeErrorMessage(error)
             if (isRateLimited(error)) {
                 rateLimited.set(true)
                 jobs.updateItemProgress(
@@ -552,6 +552,16 @@ class PlaylistBatchWorker(
         )
     }
 
+    /** Never persist expiring media URLs or query tokens in durable job error fields. */
+    private fun safeErrorMessage(error: Throwable): String {
+        val raw = error.message ?: error.javaClass.simpleName
+        val withoutUrls = raw.replace(Regex("(?i)https?://[^\\s\\\"']+"), "[url]")
+        val withoutTokens = withoutUrls.replace(
+            Regex("(?i)(sig|signature|token|expire|key)=([^&\\s]+)"),
+        ) { match -> "${match.groupValues[1]}=[redacted]" }
+        return withoutTokens.replace(Regex("[\\r\\n\\t]+"), " ").take(MAX_ERROR_MESSAGE_LENGTH)
+    }
+
     private fun isRateLimited(error: Throwable): Boolean =
         generateSequence(error) { it.cause }.any {
             it is ReCaptchaException ||
@@ -629,5 +639,6 @@ class PlaylistBatchWorker(
         private const val MAX_RETRY_MS = 30 * 60 * 1_000L
         private const val RATE_LIMIT_RETRY_MS = 60_000L
         private const val MAX_RATE_LIMIT_RETRY_SECONDS = 6 * 60 * 60L
+        private const val MAX_ERROR_MESSAGE_LENGTH = 400
     }
 }
