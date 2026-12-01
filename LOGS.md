@@ -401,3 +401,11 @@
 - Reused BatchJobRepository, PlaylistBatchWorker, existing Room DAOs, NewPipe/Spotify public parsers and YouTubeTrackMatcher; no alternate download pipeline added.
 - Added DynamicPlaylistPreferencesTest to verify independent persistence of order and dynamic-sync preferences.
 - Validation: user explicitly requested skipping CI. No Gradle build, unit/instrumentation test, lint, APK assembly or physical-device test was run. BATCH-09 is IMPLEMENTED with local verification pending; BATCH-10+ remain unstarted.
+
+
+## [2026-12-01 IST] [GPT-6] — Fixed BATCH-09 unresolved Compose icon
+**Phase/Task:** BATCH-09 compile fix
+**Files changed:** `app/src/main/java/com/example/musicplayer/ui/dynamicplaylists/DynamicPlaylistsScreen.kt`, `LOGS.md`
+**Summary:** Replaced the unavailable `Icons.Rounded.AddLink` reference in the remote-playlist empty state with `Icons.Rounded.Link`, which was already imported and used by the screen's toolbar. No dependency or behavior changes.
+**Validation:** Source-level check confirms the unsupported reference is removed and the replacement icon is already imported. Gradle compilation and device testing were not run; please rebuild locally.
+**Next agent should:** Pull the latest `feat/batch-dynamic-playlists` branch and rerun `.\gradlew.bat :app:assembleDebug`. Address any subsequent compiler errors one at a time.
