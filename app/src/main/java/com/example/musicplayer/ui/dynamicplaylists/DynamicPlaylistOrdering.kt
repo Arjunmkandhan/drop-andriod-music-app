@@ -1,6 +1,7 @@
 package com.example.musicplayer.ui.dynamicplaylists
 
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity
+import com.example.musicplayer.data.local.entity.MediaItemModel
 
 /** Playlist order is persistent; metadata sorts are temporary views and never rewrite either order. */
 enum class DynamicPlaylistSort {
@@ -35,5 +36,24 @@ fun sortDynamicPlaylistEntries(
         compareBy<DynamicPlaylistEntryEntity> { it.durationMs ?: Long.MAX_VALUE }
             .thenBy { it.title.lowercase() }
             .thenBy { it.entryId },
+    )
+}
+
+/** Maps displayed occurrences to local files without collapsing repeated media references. */
+fun buildDynamicPlaylistPlaybackQueue(
+    displayedEntries: List<DynamicPlaylistEntryEntity>,
+    mediaById: Map<Long, MediaItemModel>,
+    startEntryId: Long? = null,
+): DynamicPlaylistPlaybackQueue {
+    val playablePairs = displayedEntries.mapNotNull { entry ->
+        val media = entry.mediaId?.let(mediaById::get) ?: return@mapNotNull null
+        entry.entryId to media
+    }
+    val startIndex = startEntryId?.let { requested ->
+        playablePairs.indexOfFirst { it.first == requested }.takeIf { it >= 0 }
+    } ?: 0
+    return DynamicPlaylistPlaybackQueue(
+        tracks = playablePairs.map { it.second },
+        startIndex = startIndex.coerceIn(0, (playablePairs.size - 1).coerceAtLeast(0)),
     )
 }
