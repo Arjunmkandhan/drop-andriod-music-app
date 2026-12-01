@@ -110,3 +110,13 @@ BATCH-00 through BATCH-03 are DONE and CI-verified as recorded above. BATCH-04 t
 - The separate `instrumented` job was still `in_progress` on the Room migration and DAO instrumentation task at the latest status check. Do not call Android instrumentation complete until its conclusion is success and results are inspected.
 - No physical-device test has been performed in this session. Download-provider behavior, process death under an active real transfer, notification/cancellation UX and real Spotify/YT/YT Music network behavior still require device/manual acceptance.
 - BATCH-06/07 status: implementation complete; CI verification partial; instrumentation and device acceptance pending. BATCH-08/09 have not been started and remain blocked.
+
+
+## BATCH-08 implementation handoff (2026-12-01)
+- Added **More → Add song from link** and a dedicated Compose screen with loading, validation/error, candidate-selection, and format-selection states.
+- Direct public YouTube and YouTube Music track links use the existing NewPipe stream extraction and `FormatSelectionSheet`; downloads continue through the existing `DownloadRepository`.
+- Spotify track links use the public oEmbed endpoint only (no OAuth, cookies, private endpoints, or credentials), then reuse `YouTubeTrackMatcher` to rank up to five public YouTube results. The user explicitly selects a candidate before stream extraction and download.
+- YouTube watch links containing both `v` and `list` require an explicit video-vs-playlist choice. This ticket handles the video choice; playlist setup remains BATCH-09.
+- Playlist-only URLs are intentionally not imported by this single-song screen. No batch playlist configuration or job-detail UI was added.
+- Added Spotify oEmbed parser unit tests and a Compose test for the More-hub navigation callback. Existing URL-classifier and candidate-matcher suites cover the reused contracts.
+- Validation: Android CI run #173 is pending/in progress; no local Android build or physical-device test is claimed. BATCH-08 remains in progress until the latest CI build gate completes. BATCH-09 remains blocked and untouched.
