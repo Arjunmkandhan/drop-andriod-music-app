@@ -26,13 +26,15 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class AppDatabaseMigrationTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val migrationHelper = MigrationTestHelper(instrumentation, AppDatabase::class.java)
+    @get:Rule
+    val migrationHelper = MigrationTestHelper(instrumentation, AppDatabase::class.java)
     private lateinit var database: AppDatabase
 
     @Before
