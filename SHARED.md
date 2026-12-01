@@ -111,9 +111,11 @@ data class YouTubeStreamOption(
 | :--- | :--- | :--- | :--- | :--- |
 | Batch & Dynamic Playlist baseline (BATCH-00) | GPT-6 | DONE | `BATCH_ARCHITECTURE.md`, `BATCH_DYNAMIC_PLAYLIST_TASKS.md`, `TASKS.md`, `LOGS.md` | 2026-12-01 |
 
-| BATCH-01 URL classification | GPT-6 | LOCKED | `app/src/main/java/com/example/musicplayer/data/source/SourceUrlClassifier.kt`, `app/src/test/java/com/example/musicplayer/data/source/SourceUrlClassifierTest.kt` | 2026-12-01 |
+| BATCH-01 URL classification | GPT-6 | DONE | `app/src/main/java/com/example/musicplayer/data/source/SourceUrlClassifier.kt`, `app/src/test/java/com/example/musicplayer/data/source/SourceUrlClassifierTest.kt` | 2026-12-01 |
 
-BATCH-01 is active. BATCH-00 is complete. No other implementation file locks are active. This task owns only URL parsing/classification and deterministic unit tests; no provider extraction, UI, persistence, or downloader files.
+| BATCH-02 playlist manifest adapters | GPT-6 | LOCKED | `app/src/main/java/com/example/musicplayer/data/source/PlaylistSourceParser.kt`, `app/src/main/java/com/example/musicplayer/data/source/SpotifyEmbedPlaylistParser.kt`, `app/src/main/java/com/example/musicplayer/data/source/NewPipePlaylistParser.kt`, `app/src/test/java/com/example/musicplayer/data/source/SpotifyEmbedPlaylistParserTest.kt`, `app/src/test/java/com/example/musicplayer/data/source/NewPipePlaylistParserTest.kt` | 2026-12-01 |
+
+BATCH-01 is complete and verified by Android CI run #49 on commit `0a83b2319ed9e9e986f1d850d0eab4e4b739878b` (unit tests, lint, debug assemble, release assemble all passed). BATCH-02 is active. Its lock covers only the following new files; do not edit the BATCH-01 classifier or the existing `data/youtube/YouTubeRepository.kt`.
 
 ## 4. Agent Communication & Handoff Log
 
