@@ -111,7 +111,9 @@ data class YouTubeStreamOption(
 | :--- | :--- | :--- | :--- | :--- |
 | Batch & Dynamic Playlist baseline (BATCH-00) | GPT-6 | DONE | `BATCH_ARCHITECTURE.md`, `BATCH_DYNAMIC_PLAYLIST_TASKS.md`, `TASKS.md`, `LOGS.md` | 2026-12-01 |
 
-No implementation file locks are active. Before starting any BATCH ticket, claim its exact source/test paths here. Prefer sequential implementation for Room, repository, worker, and playlist UI integration because their contracts overlap.
+| BATCH-01 URL classification | GPT-6 | LOCKED | `app/src/main/java/com/example/musicplayer/data/source/SourceUrlClassifier.kt`, `app/src/test/java/com/example/musicplayer/data/source/SourceUrlClassifierTest.kt` | 2026-12-01 |
+
+BATCH-01 is active. BATCH-00 is complete. No other implementation file locks are active. This task owns only URL parsing/classification and deterministic unit tests; no provider extraction, UI, persistence, or downloader files.
 
 ## 4. Agent Communication & Handoff Log
 
