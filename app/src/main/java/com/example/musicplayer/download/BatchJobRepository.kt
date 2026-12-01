@@ -64,7 +64,11 @@ class BatchJobRepository(
         formatPreference: String = DEFAULT_FORMAT_PREFERENCE,
         entryIds: Set<Long>? = null,
     ): BatchJobEntity {
-        require(manifest.completeness == ManifestCompleteness.COMPLETE && manifest.paginationComplete) {
+        require(
+            manifest.completeness == ManifestCompleteness.COMPLETE &&
+                manifest.paginationComplete &&
+                manifest.incompleteReason == null
+        ) {
             "An incomplete playlist manifest cannot create or update a batch job."
         }
         require(manifest.tracks.isNotEmpty()) { "The playlist contains no downloadable tracks." }
