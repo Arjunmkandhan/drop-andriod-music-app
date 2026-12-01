@@ -7,6 +7,8 @@ import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.StreamingService
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
+import org.schabi.newpipe.extractor.exceptions.ContentNotSupportedException
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
@@ -96,7 +98,7 @@ class NewPipePlaylistParser<Cursor>(
                 val stableTrackIdentity = item.providerTrackId?.takeIf(String::isNotBlank)
                     ?: item.canonicalTrackUrl.orEmpty()
                 PlaylistTrackOccurrence(
-                    occurrenceKey = "${provider.name.lowercase()}: ${source.playlistId}:$index:$stableTrackIdentity",
+                    occurrenceKey = "${provider.name.lowercase()}:${source.playlistId}:$index:$stableTrackIdentity",
                     sourcePosition = index,
                     providerTrackId = item.providerTrackId,
                     title = item.title,
@@ -124,6 +126,10 @@ class NewPipePlaylistParser<Cursor>(
             throw cancelled
         } catch (error: ReCaptchaException) {
             failure(PlaylistSourceErrorType.RATE_LIMITED, error.message ?: "Provider rate limited the request.")
+        } catch (error: ContentNotAvailableException) {
+            failure(PlaylistSourceErrorType.PRIVATE_OR_UNAVAILABLE, error.message ?: "Playlist is private or unavailable.")
+        } catch (error: ContentNotSupportedException) {
+            failure(PlaylistSourceErrorType.UNSUPPORTED_SOURCE, error.message ?: "Playlist type is not supported.")
         } catch (error: IOException) {
             failure(PlaylistSourceErrorType.NETWORK, error.message ?: "Network request failed.")
         } catch (error: Exception) {
