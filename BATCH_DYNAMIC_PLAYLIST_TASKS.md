@@ -35,7 +35,7 @@
 | BATCH-14 | End-to-end regression, API/device matrix, 200-track resilience; post-feature read-only audit delta. | 01..13 | Unit tests, lint, assemble, device acceptance, audit |
 
 ## Ticket status
-BATCH-00 is DONE. BATCH-01 is IN_PROGRESS: `SourceUrlClassifier.kt` and `SourceUrlClassifierTest.kt` are on the feature branch. The classifier validates HTTP(S), rejects deceptive/untrusted hosts, handles Spotify/YouTube/YouTube Music track and playlist URLs, exposes video-plus-playlist ambiguity, identifies RD*/LM/WL system lists, and supports bounded one-hop share redirects through an injected resolver. Tests cover URL parsing and redirect boundaries. The latest code commit has no reported CI run yet, and this environment has no Gradle installation or Android SDK, so test/build verification remains pending. BATCH-05 is eligible but intentionally not started. BATCH-04 and BATCH-08 remain blocked by BATCH-01.
+BATCH-00 and BATCH-01 are DONE. BATCH-01 passed Android CI run #49 on commit `0a83b2319ed9e9e986f1d850d0eab4e4b739878b` (unit tests, lint, debug assembly, release assembly); issue #5 is closed. BATCH-02 is IN_PROGRESS: provider-neutral manifest models, Spotify public embed parsing, NewPipe playlist pagination, and fixture/fake-backed tests have been added. Its CI verification is pending. BATCH-05 remains independently eligible but intentionally not started. BATCH-04 and BATCH-08 are now unblocked by BATCH-01; later tasks remain dependency-blocked.
 
 ## BATCH-00 current evidence\n- Verified source tree and app/runtime entry points against main.\n- Confirmed Room v1 schema and duplicate limitation in playlist_tracks.\n- Confirmed existing single-download worker and same-directory atomic publisher.\n- Confirmed machine-local Gradle wrapper URL and CI's portable Gradle 9.5.0 setup.\n- Prior complete CI run #17 passed all steps (unit tests, lint, debug assembly and release assembly) on release/v2.0-stabilization commit b1ef5ba. GitHub compare between main and that release branch reported no changed files, establishing an equivalent app source tree for the baseline.\n- Opened draft PR #19 for a fresh docs-branch run; latest run at closeout was still in progress. It contains documentation-only commits, so runtime sources are unchanged from the verified baseline.\n\n## Per-ticket completion requirements
 1. Inspect only the ticket's declared file surface plus necessary call sites.
@@ -44,3 +44,12 @@ BATCH-00 is DONE. BATCH-01 is IN_PROGRESS: `SourceUrlClassifier.kt` and `SourceU
 4. Run the ticket's build gate; record exact command/output and any skipped device checks.
 5. Commit one logical, compiling task using Conventional Commits.
 6. Update `TASKS.md`, `SHARED.md`, and `LOGS.md`; release file locks.
+
+
+## BATCH-02 implementation handoff (verification pending)
+- Added provider-neutral manifest/occurrence models and a `PlaylistSourceParser` contract. Each playlist occurrence gets a stable key incorporating provider, playlist ID, source position and track identity; duplicate tracks remain distinct.
+- Added a Spotify public embed parser. It reads the public `/embed/playlist/{id}` HTML and its embedded page data only. It does not extract the anonymous web-player token or call undocumented/private Spotify endpoints. The embed's 100-item cap, missing total, malformed entries, and count mismatch produce an INCOMPLETE manifest, never COMPLETE.
+- Added a NewPipe-backed YouTube/YouTube Music paginated parser with an injectable page source. It preserves duplicates, verifies page completion/counts, detects empty pages with a next cursor, repeated cursors, extraction errors, and page limits.
+- No database, UI, matching, stream URL extraction, or download code changed. Gson was added as the JSON parser dependency.
+- Focused fixture/fake tests cover Spotify embed response variants, duplicates, 100-item cap, unknown totals, malformed/empty/private/rate-limited responses, YT/YT Music pagination, duplicates, errors, loops and limits.
+- CI is required before closing issue #6 or releasing BATCH-02 locks.
