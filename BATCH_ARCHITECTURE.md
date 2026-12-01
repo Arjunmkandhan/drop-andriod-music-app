@@ -294,3 +294,16 @@ The provider-neutral classifier lives in `app/src/main/java/com/example/musicpla
 - YouTube and YouTube Music use NewPipe Extractor 0.26.5 `PlaylistInfo` / `getMoreItems` pagination through the existing initialized downloader. Page cursors are opaque to the shared paginator. Pagination errors, repeated cursors, empty pages with continuation, count mismatches, invalid items and page limits all yield INCOMPLETE.
 - No expiring stream URLs are requested. Only stable track metadata and canonical watch URLs are retained. Private/unavailable, not-found, rate-limit, network and extraction errors are distinct.
 - Tests use fixed Spotify HTML fixtures and fake page sources; live provider availability remains subject to upstream changes and needs a device/network smoke test after CI.
+
+
+## 13. BATCH-06/07 implementation notes
+
+- `BatchJobRepository` is the only intended entry point for creating and controlling batch jobs. It rejects incomplete manifests and writes playlist metadata, occurrence rows, the parent job, and all item rows inside a Room transaction. WorkManager enqueue happens only after that transaction commits.
+- A stable provider/playlist-derived directory name prevents duplicate playlist imports from creating different folders. Existing occurrence rows keep their media mapping, archive reactivation and custom position; new occurrences append after the existing custom-order range.
+- Only one active job may exist per dynamic playlist. Repeated requests for the same occurrence set reuse the active or latest completed job. A changed occurrence set cannot mutate an active job's snapshotted item list.
+- WorkManager uses unique work named from the durable job ID. Startup reconciliation re-enqueues Room jobs left queued/running/paused if the process stopped between database commit and WorkManager scheduling.
+- Item claims are conditional SQL updates that increment attempt count exactly once. Retry deadlines are persisted in Room; interrupted DOWNLOADING/MATCHING items are returned to resumable states. Cancellation updates are guarded so a late worker cannot overwrite CANCELLED.
+- `PlaylistBatchWorker` serializes NewPipe matching and stream extraction while running up to the configured 1–5 transfers concurrently. Spotify match results are stored on the occurrence; matches below 0.72 require explicit selection. Stream URLs remain transient and are never persisted.
+- Audio is the default. A video preference can select adaptive video+audio and use `NativeMediaMuxer`; every output is published through the deterministic BATCH-05 publisher and registered transactionally against the exact occurrence.
+- HTTP 429 and NewPipe ReCaptcha errors enter PAUSED_RATE_LIMITED/RETRY_WAIT; numeric Retry-After seconds are honored. Transient network/5xx errors use bounded exponential item retry. Aggregate completed-item progress is exposed through WorkManager progress and the foreground notification.
+- Tests added in `BatchJobDaoStateTest` cover atomic claims, attempt counts, retry deadlines, interrupted matching recovery and cancellation state preservation. These tests have not been executed; no CI/build result is claimed because the user explicitly asked to skip CI.
