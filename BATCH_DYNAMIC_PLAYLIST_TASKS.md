@@ -47,7 +47,7 @@ BATCH-00 and BATCH-01 are DONE. BATCH-01 passed Android CI run #49 on commit `0a
 
 
 ## BATCH-02 implementation handoff (verification pending)
-- Added provider-neutral manifest/occurrence models and a `PlaylistSourceParser` contract. Each playlist occurrence gets a stable key incorporating provider, playlist ID, source position and track identity; duplicate tracks remain distinct.
+- Added provider-neutral manifest/occurrence models and a `PlaylistSourceParser` contract. Each playlist occurrence gets a stable key incorporating provider, playlist ID, track identity and duplicate ordinal; source position is stored separately, so reordering does not change occurrence identity and duplicate tracks remain distinct.
 - Added a Spotify public embed parser. It reads the public `/embed/playlist/{id}` HTML and its embedded page data only. It does not extract the anonymous web-player token or call undocumented/private Spotify endpoints. The embed's 100-item cap, missing total, malformed entries, and count mismatch produce an INCOMPLETE manifest, never COMPLETE.
 - Added a NewPipe-backed YouTube/YouTube Music paginated parser with an injectable page source. It preserves duplicates, verifies page completion/counts, detects empty pages with a next cursor, repeated cursors, extraction errors, and page limits.
 - No database, UI, matching, stream URL extraction, or download code changed. Gson was added as the JSON parser dependency.
