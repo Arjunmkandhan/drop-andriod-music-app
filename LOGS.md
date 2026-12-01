@@ -358,3 +358,11 @@
 
 
 - Added a process-wide NewPipe extraction mutex and persisted provider cooldown gate shared across playlist workers, preventing multiple active playlist jobs from amplifying provider rate limits after a 429/Recaptcha response.
+
+## [2026-12-01 20:56 IST] [GPT-6] — BATCH-04..07 CI remediation and regression hardening
+**Phase/Task:** BATCH-04..07 | Build | Bug
+**Files changed:** `gradle/libs.versions.toml`, `app/build.gradle.kts`, `.github/workflows/android-ci.yml`, `AGENT_PROTOCOL.md`, `CONTEXT.md`, `SHARED.md`, `BatchJobDao.kt`, `BatchJobRepository.kt`, `PlaylistBatchWorker.kt`, new `RetryAfterParser.kt`, new `RetryAfterParserTest.kt`, new `BatchJobDaoRecoveryTest.kt`
+**Summary:** Diagnosed the migration serializer ABI mismatch: Room 2.8.5 requests kotlinx-serialization-json 1.8.1, while Gradle consistent resolution forced serialization core 1.7.3. Added the kotlinx serialization BOM 1.8.1 to align the runtime. Fixed cancellation so a late cancel cannot overwrite a completed job, limited resume to RATE_LIMITED items so transient backoff remains intact, and added parsing/tests for both delta-seconds and RFC 1123 Retry-After values. Hardened emulator CI by switching the instrumentation image to API 35/default, constraining emulator/Gradle memory, adding an ADB preflight, and retaining dependency insight until alignment is confirmed.
+**Breaking changes:** [BREAKING CHANGE] Internal Kotlin serialization runtime alignment from the 1.7.3 constraint to BOM 1.8.1; no public app API or Room schema change intended.
+**Validation:** CI run #144 passed JVM tests, lint, debug assembly, and release assembly. Instrumentation did not execute because the GitHub-hosted emulator went offline and APK installation failed with Broken pipe; this is an infrastructure failure, not a test pass. New regression tests are authored but not yet executed.
+**Next agent should:** Run the full CI gate on this branch. Confirm both debug runtime and Android-test runtime resolve kotlinx-serialization-core 1.8.1, confirm the API 35 emulator reaches `sys.boot_completed=1`, and run all Room migration/DAO/publisher instrumentation tests. Fix any actual test failures before releasing the BATCH-04..07 lock. Keep BATCH-08/09 blocked.
