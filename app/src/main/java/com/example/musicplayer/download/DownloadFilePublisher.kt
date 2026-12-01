@@ -31,7 +31,7 @@ internal object DownloadFilePublisher {
         if (!baseDirectory.isDirectory) throw IOException("Base media path is not a directory")
 
         val root = baseDirectory.canonicalFile
-        val safeName = sanitizePathComponent(directoryName)
+        val safeName = sanitizeFileName(directoryName, fallback = "Playlist")
         val target = File(root, safeName).canonicalFile
         if (target.parentFile != root) throw IOException("Playlist directory escapes its media root")
         if (target.exists() && !target.isDirectory) throw IOException("Playlist path is not a directory")
