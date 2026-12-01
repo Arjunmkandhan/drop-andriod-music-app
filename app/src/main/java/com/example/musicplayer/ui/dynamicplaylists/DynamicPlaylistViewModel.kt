@@ -22,6 +22,7 @@ import com.example.musicplayer.data.source.SourceUrlClassifier
 import com.example.musicplayer.data.youtube.YouTubeMatchSnapshotCodec
 import com.example.musicplayer.download.BatchJobRepository
 import com.example.musicplayer.download.DynamicPlaylistSyncRepository
+import com.example.musicplayer.download.DynamicPlaylistSyncPhase
 import com.example.musicplayer.download.DynamicPlaylistSyncResult
 import com.example.musicplayer.data.local.entity.BatchJobStatus
 import com.example.musicplayer.data.local.entity.BatchJobItemStatus
@@ -66,6 +67,8 @@ class DynamicPlaylistViewModel(
     private val syncRepository = DynamicPlaylistSyncRepository(database, jobsRepository, parsers)
     private val _syncingPlaylistIds = MutableStateFlow<Set<Long>>(emptySet())
     val syncingPlaylistIds: StateFlow<Set<Long>> = _syncingPlaylistIds.asStateFlow()
+    private val _syncPhases = MutableStateFlow<Map<Long, DynamicPlaylistSyncPhase>>(emptyMap())
+    val syncPhases: StateFlow<Map<Long, DynamicPlaylistSyncPhase>> = _syncPhases.asStateFlow()
     private val _preview = MutableStateFlow(PlaylistPreviewState())
     val preview: StateFlow<PlaylistPreviewState> = _preview.asStateFlow()
 
@@ -207,7 +210,9 @@ class DynamicPlaylistViewModel(
         viewModelScope.launch {
             _syncingPlaylistIds.value = _syncingPlaylistIds.value + playlistId
             try {
-                when (val result = syncRepository.sync(playlistId)) {
+                when (val result = syncRepository.sync(playlistId) { phase ->
+                    _syncPhases.value = _syncPhases.value + (playlistId to phase)
+                }) {
                     is DynamicPlaylistSyncResult.Success -> {
                         val commit = result.commit
                         _message.value = buildString {
@@ -224,6 +229,7 @@ class DynamicPlaylistViewModel(
                 }
             } finally {
                 _syncingPlaylistIds.value = _syncingPlaylistIds.value - playlistId
+                _syncPhases.value = _syncPhases.value - playlistId
             }
         }
     }
