@@ -77,12 +77,18 @@ class PlaylistBatchWorker(
 
             val playlist = playlists.getPlaylist(job.dynamicPlaylistId)
                 ?: throw IOException("The dynamic playlist no longer exists.")
-            val directory = File(playlist.directoryPath).canonicalFile
-            if (!directory.exists() && !directory.mkdirs()) {
-                throw IOException("The playlist download folder is unavailable.")
-            }
-            if (!directory.isDirectory || !directory.canWrite()) {
-                throw IOException("The playlist download folder is not writable.")
+            val configuredDirectory = File(playlist.directoryPath)
+            val directory = configuredDirectory.canonicalFile
+            val expectedRoot = File(
+                android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MUSIC),
+                "${MediaDownloadWorker.APP_SUBFOLDER}/DynamicPlaylists",
+            ).canonicalFile
+            if (configuredDirectory.canonicalPath != playlist.directoryPath ||
+                directory.parentFile != expectedRoot ||
+                !directory.isDirectory ||
+                !directory.canWrite()
+            ) {
+                throw IOException("The playlist download folder is missing, redirected, or not writable.")
             }
             DownloadFilePublisher.cleanupAbandonedTemporaryFiles(directory)
 
@@ -463,7 +469,18 @@ class PlaylistBatchWorker(
 
     private fun isTransient(error: Throwable): Boolean =
         error is TransientBatchDownloadException ||
-            generateSequence(error) { it.cause }.any { it is java.net.SocketTimeoutException }
+            generateSequence(error) { it.cause }.any {
+                it is java.net.SocketTimeoutException ||
+                    (it is IOException && (
+                        it.message.orEmpty().contains("network", ignoreCase = true) ||
+                            it.message.orEmpty().contains("connection", ignoreCase = true) ||
+                            it.message.orEmpty().contains("timeout", ignoreCase = true) ||
+                            it.message.orEmpty().contains("temporarily", ignoreCase = true) ||
+                            it.message.orEmpty().contains("HTTP 408") ||
+                            Regex("HTTP 5[0-9]{2}").containsMatchIn(it.message.orEmpty()) ||
+                            it.message.orEmpty().contains("stream was interrupted", ignoreCase = true)
+                        ))
+            }
 
     private fun retryDelay(attempt: Int): Long =
         (BASE_RETRY_MS * (1L shl (attempt - 1).coerceIn(0, 8))).coerceAtMost(MAX_RETRY_MS)
