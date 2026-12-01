@@ -41,7 +41,7 @@
 | `ui/songs/`, `ui/videos/`, `ui/browse/`, `ui/playlists/`, `ui/youtube/`, `data/local/`, `download/` (T-18 Pull-to-refresh) | GPT-6 | `DONE` | Native refresh gestures, refresh actions, duplicate-scan guard; user verified build and device behavior | 2026-11-30 |
 | `ui/songs/`, focused unit tests, and regression docs (T-19 acceptance verification) | GPT-6 | `DONE` | Audio-only Songs projection, regression tests; user confirmed build and device acceptance | 2026-11-30 |
 | `ui/theme/`, `ui/components/`, `ui/songs/`, `ui/playlists/`, `ui/youtube/` (Spotify dark UI refresh) | GPT-6 | `RELEASED` | T-13 changes reviewed and included in user-confirmed working build | 2026-11-30 |
-| BATCH-06/07 durable jobs + batch worker | GPT-6 | `IMPLEMENTED (local validation pending)` | `download/BatchJobRepository.kt`, `download/PlaylistBatchWorker.kt`, `download/NativeMediaMuxer.kt`, `data/local/dao/BatchJobDao.kt`, `DynamicPlaylistDao.kt`, `MusicPlayerApplication.kt`, BATCH-06/07 tests and feature docs | 2026-12-01 |
+| BATCH-06/07 durable jobs + batch worker | GPT-6 | `RELEASED (local validation pending)` | `download/BatchJobRepository.kt`, `download/PlaylistBatchWorker.kt`, `download/NativeMediaMuxer.kt`, `data/local/dao/BatchJobDao.kt`, `DynamicPlaylistDao.kt`, `MusicPlayerApplication.kt`, BATCH-06/07 tests and feature docs | 2026-12-01 |
 
 ---
 
