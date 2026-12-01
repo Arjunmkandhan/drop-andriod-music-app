@@ -3,6 +3,7 @@ package com.example.musicplayer.download
 import com.example.musicplayer.data.local.AppDatabase
 import com.example.musicplayer.data.local.StorageScanner
 import com.example.musicplayer.data.local.entity.MediaItemModel
+import com.example.musicplayer.data.local.entity.toModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.room.withTransaction
