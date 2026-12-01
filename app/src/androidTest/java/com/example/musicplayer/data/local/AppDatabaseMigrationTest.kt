@@ -215,7 +215,7 @@ class AppDatabaseMigrationTest {
                 lastErrorMessage = null,
                 nextRetryAt = null,
                 selectedVideoId = null,
-                selectedVideoUrl = null,
+                selectedVideoCanonicalUrl = null,
                 formatPreference = null,
                 outputMediaId = null,
                 outputPath = null,
