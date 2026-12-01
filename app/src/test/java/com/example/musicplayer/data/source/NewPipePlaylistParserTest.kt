@@ -1,0 +1,216 @@
+package com.example.musicplayer.data.source
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlinx.coroutines.runBlocking
+
+class NewPipePlaylistParserTest {
+
+    @Test
+    fun paginatesAllPagesAndPreservesDuplicateTracksAsSeparateOccurrences() = runBlocking {
+        val first = SourcePlaylistPage(
+            metadata = PlaylistMetadata("YT Playlist", "Creator", null),
+            tracks = listOf(track("video000001", "First"), track("video000002", "Second")),
+            declaredTrackCount = 3,
+            nextCursor = "page-2",
+        )
+        val second = SourcePlaylistPage(
+            tracks = listOf(track("video000001", "First again")),
+            nextCursor = null,
+        )
+        val parser = parser(SourceProvider.YOUTUBE, FakePageSource(first, mapOf("page-2" to second)))
+
+        val result = parser.parse(youtubePlaylist())
+        assertTrue(result is PlaylistParseResult.Complete)
+        val manifest = (result as PlaylistParseResult.Complete).manifest
+        assertEquals(3, manifest.tracks.size)
+        assertEquals(listOf(0, 1, 2), manifest.tracks.map { it.sourcePosition })
+        assertEquals(2, manifest.tracks.first().providerTrackId?.let { id ->
+            manifest.tracks.count { it.providerTrackId == id }
+        })
+        assertTrue(manifest.tracks[0].occurrenceKey != manifest.tracks[2].occurrenceKey)
+        assertEquals(3, manifest.declaredTrackCount)
+        assertTrue(manifest.paginationComplete)
+    }
+
+    @Test
+    fun supportsYoutubeMusicProviderIdentity() = runBlocking {
+        val first = SourcePlaylistPage(
+            metadata = PlaylistMetadata("Music playlist", "Music creator", null),
+            tracks = listOf(track("music000001", "Song")),
+            declaredTrackCount = 1,
+        )
+        val parser = parser(
+            SourceProvider.YOUTUBE_MUSIC,
+            FakePageSource(first, emptyMap()),
+        )
+
+        val result = parser.parse(youtubeMusicPlaylist())
+        assertTrue(result is PlaylistParseResult.Complete)
+        assertEquals(SourceProvider.YOUTUBE_MUSIC, (result as PlaylistParseResult.Complete).manifest.identity.provider)
+    }
+
+    @Test
+    fun incompleteWhenDeclaredCountDoesNotMatchFetchedTracks() = runBlocking {
+        val first = SourcePlaylistPage(
+            metadata = PlaylistMetadata("Playlist", null, null),
+            tracks = listOf(track("video000001", "Only one")),
+            declaredTrackCount = 2,
+        )
+        val result = parser(
+            SourceProvider.YOUTUBE,
+            FakePageSource(first, emptyMap()),
+        ).parse(youtubePlaylist())
+
+        assertTrue(result is PlaylistParseResult.Incomplete)
+        val incomplete = result as PlaylistParseResult.Incomplete
+        assertEquals(ManifestIncompleteReason.DECLARED_COUNT_MISMATCH, incomplete.reason)
+        assertFalse(incomplete.manifest.paginationComplete)
+    }
+
+    @Test
+    fun incompleteWhenAnyPageReportsExtractionErrors() = runBlocking {
+        val first = SourcePlaylistPage(
+            metadata = PlaylistMetadata("Playlist", null, null),
+            tracks = listOf(track("video000001", "First")),
+            declaredTrackCount = 2,
+            nextCursor = "page-2",
+        )
+        val second = SourcePlaylistPage<String>(
+            tracks = listOf(track("video000002", "Second")),
+            nextCursor = null,
+            errors = listOf("one item could not be parsed"),
+        )
+        val result = parser(
+            SourceProvider.YOUTUBE,
+            FakePageSource(first, mapOf("page-2" to second)),
+        ).parse(youtubePlaylist())
+
+        assertTrue(result is PlaylistParseResult.Incomplete)
+        assertEquals(ManifestIncompleteReason.PAGE_EXTRACTION_ERROR, (result as PlaylistParseResult.Incomplete).reason)
+    }
+
+    @Test
+    fun incompleteWhenPageIsEmptyButAdvertisesAnotherCursor() = runBlocking {
+        val first = SourcePlaylistPage(
+            metadata = PlaylistMetadata("Playlist", null, null),
+            tracks = emptyList(),
+            declaredTrackCount = 2,
+            nextCursor = "page-2",
+        )
+        val result = parser(
+            SourceProvider.YOUTUBE,
+            FakePageSource(first, emptyMap()),
+        ).parse(youtubePlaylist())
+
+        assertTrue(result is PlaylistParseResult.Incomplete)
+        assertEquals(
+            ManifestIncompleteReason.EMPTY_PAGE_WITH_NEXT_CURSOR,
+            (result as PlaylistParseResult.Incomplete).reason,
+        )
+    }
+
+    @Test
+    fun detectsRepeatedCursorsAndPageLimit() = runBlocking {
+        val first = SourcePlaylistPage(
+            metadata = PlaylistMetadata("Playlist", null, null),
+            tracks = listOf(track("video000001", "First")),
+            nextCursor = "same",
+        )
+        val loopPage = SourcePlaylistPage<String>(
+            tracks = listOf(track("video000002", "Second")),
+            nextCursor = "same",
+        )
+
+        val loop = parser(
+            SourceProvider.YOUTUBE,
+            FakePageSource(first, mapOf("same" to loopPage)),
+        ).parse(youtubePlaylist())
+        val limited = NewPipePlaylistParser(
+            SourceProvider.YOUTUBE,
+            FakePageSource(first, mapOf("same" to loopPage)),
+            maxPages = 1,
+        ).parse(youtubePlaylist())
+
+        assertTrue(loop is PlaylistParseResult.Incomplete)
+        assertEquals(ManifestIncompleteReason.PAGINATION_LOOP, (loop as PlaylistParseResult.Incomplete).reason)
+        assertTrue(limited is PlaylistParseResult.Incomplete)
+        assertEquals(ManifestIncompleteReason.PAGINATION_LIMIT_REACHED, (limited as PlaylistParseResult.Incomplete).reason)
+    }
+
+    @Test
+    fun rejectsEmptyPlaylistAndInvalidTrackEntries() = runBlocking {
+        val empty = SourcePlaylistPage(
+            metadata = PlaylistMetadata("Empty", null, null),
+            tracks = emptyList(),
+            declaredTrackCount = 0,
+        )
+        val invalid = SourcePlaylistPage(
+            metadata = PlaylistMetadata("Invalid", null, null),
+            tracks = listOf(SourceTrackMetadata(null, "Title without URL or ID", null, null, null)),
+            declaredTrackCount = 1,
+        )
+
+        val emptyResult = parser(SourceProvider.YOUTUBE, FakePageSource(empty, emptyMap())).parse(youtubePlaylist())
+        val invalidResult = parser(SourceProvider.YOUTUBE, FakePageSource(invalid, emptyMap())).parse(youtubePlaylist())
+
+        assertEquals(PlaylistSourceErrorType.EMPTY_PLAYLIST, (emptyResult as PlaylistParseResult.Failure).error.type)
+        assertTrue(invalidResult is PlaylistParseResult.Incomplete)
+        assertEquals(ManifestIncompleteReason.INVALID_TRACK_ENTRY, (invalidResult as PlaylistParseResult.Incomplete).reason)
+    }
+
+    @Test
+    fun unknownDeclaredCountCanStillBeCompleteWhenProviderSignalsEndOfPagination() = runBlocking {
+        val first = SourcePlaylistPage<String>(
+            metadata = PlaylistMetadata("Playlist", null, null),
+            tracks = listOf(track("video000001", "First")),
+            declaredTrackCount = null,
+            nextCursor = null,
+        )
+        val result = parser(
+            SourceProvider.YOUTUBE,
+            FakePageSource(first, emptyMap()),
+        ).parse(youtubePlaylist())
+
+        assertTrue(result is PlaylistParseResult.Complete)
+    }
+
+    private fun parser(
+        provider: SourceProvider,
+        source: PlaylistPageSource<String>,
+    ) = NewPipePlaylistParser(provider, source)
+
+    private fun track(id: String, title: String) = SourceTrackMetadata(
+        providerTrackId = id,
+        title = title,
+        creator = "Uploader",
+        durationMs = 120_000L,
+        canonicalTrackUrl = "https://www.youtube.com/watch?v=$id",
+    )
+
+    private fun youtubePlaylist() = SourceUrlClassification.Playlist(
+        provider = SourceProvider.YOUTUBE,
+        playlistId = "PL1234567890abcDEF",
+        canonicalUrl = "https://www.youtube.com/playlist?list=PL1234567890abcDEF",
+    )
+
+    private fun youtubeMusicPlaylist() = SourceUrlClassification.Playlist(
+        provider = SourceProvider.YOUTUBE_MUSIC,
+        playlistId = "PL1234567890abcDEF",
+        canonicalUrl = "https://music.youtube.com/playlist?list=PL1234567890abcDEF",
+    )
+
+    private class FakePageSource(
+        private val first: SourcePlaylistPage<String>,
+        private val subsequent: Map<String, SourcePlaylistPage<String>>,
+    ) : PlaylistPageSource<String> {
+        override suspend fun fetchFirstPage(playlistUrl: String) = first
+
+        override suspend fun fetchNextPage(
+            playlistUrl: String,
+            cursor: String,
+        ) = subsequent[cursor] ?: error("Unexpected cursor: $cursor")
+    }
+}
