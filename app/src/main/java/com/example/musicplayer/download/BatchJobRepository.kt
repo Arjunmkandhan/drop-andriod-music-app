@@ -296,7 +296,7 @@ class BatchJobRepository(
     ): DynamicPlaylistSyncCommit {
         validateSyncManifest(manifest)
         val now = System.currentTimeMillis()
-        val job = database.withTransaction {
+        val commit = database.withTransaction {
             val playlistDao = database.dynamicPlaylistDao()
             val playlist = playlistDao.getPlaylist(playlistId)
                 ?: throw IllegalArgumentException("Remote playlist no longer exists.")
@@ -365,9 +365,7 @@ class BatchJobRepository(
                 it.state == DynamicPlaylistEntryState.ACTIVE && it.occurrenceKey !in incomingKeys
             }
             removed.forEach { old ->
-                playlistDao.updateEntry(
-                    old.copy(state = DynamicPlaylistEntryState.ARCHIVED, archivedAt = now),
-                )
+                playlistDao.updateEntry(old.copy(state = DynamicPlaylistEntryState.ARCHIVED, archivedAt = now))
             }
 
             playlistDao.updatePlaylist(
@@ -379,11 +377,11 @@ class BatchJobRepository(
                 ),
             )
 
-            if (downloadEntryIds.isEmpty()) {
+            val syncJob = if (downloadEntryIds.isEmpty()) {
                 null
             } else {
                 val jobId = UUID.randomUUID().toString()
-                val syncJob = BatchJobEntity(
+                val newJob = BatchJobEntity(
                     jobId = jobId,
                     dynamicPlaylistId = playlistId,
                     kind = BatchJobKind.SYNC_ADDITIONS,
@@ -411,33 +409,22 @@ class BatchJobRepository(
                         outputPath = null,
                     )
                 }
-                check(database.batchJobDao().createJobWithItems(syncJob, items)) {
+                check(database.batchJobDao().createJobWithItems(newJob, items)) {
                     "Sync additions could not be committed to the download queue."
                 }
-                syncJob
-            }.also {
-                // Keep the result counts outside the transaction in the immutable commit below.
+                newJob
             }
+
+            DynamicPlaylistSyncCommit(
+                addedOccurrences = added,
+                reactivatedOccurrences = reactivated,
+                archivedOccurrences = removed.size,
+                downloadJob = syncJob,
+            )
         }
 
-        if (job != null) enqueue(job.jobId)
-        val currentEntries = database.dynamicPlaylistDao().getEntriesIncludingArchived(playlistId)
-        val currentActiveKeys = currentEntries.filter { it.state == DynamicPlaylistEntryState.ACTIVE }
-            .map { it.occurrenceKey }.toSet()
-        val previousCount = currentEntries.size
-        // Counts are calculated from the durable state, not from transient UI snapshots.
-        val addedCount = currentEntries.count { it.lastSeenInRemoteAt == now && it.customPosition >= 0 &&
-            it.occurrenceKey !in manifest.tracks.take(0).map { track -> track.occurrenceKey }.toSet() }
-        return DynamicPlaylistSyncCommit(
-            addedOccurrences = manifest.tracks.count { track ->
-                currentEntries.any { it.occurrenceKey == track.occurrenceKey && it.lastSeenInRemoteAt == now }
-            } - manifest.tracks.count { track ->
-                currentEntries.any { it.occurrenceKey == track.occurrenceKey && it.lastSeenInRemoteAt == now }
-            }.coerceAtLeast(0),
-            reactivatedOccurrences = 0,
-            archivedOccurrences = 0,
-            downloadJob = job,
-        )
+        commit.downloadJob?.let { enqueue(it.jobId) }
+        return commit
     }
 
     private fun validateSyncManifest(manifest: PlaylistManifest) {
