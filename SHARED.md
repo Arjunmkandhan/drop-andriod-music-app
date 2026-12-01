@@ -113,7 +113,7 @@ data class YouTubeStreamOption(
 
 | BATCH-01 URL classification | GPT-6 | DONE | `app/src/main/java/com/example/musicplayer/data/source/SourceUrlClassifier.kt`, `app/src/test/java/com/example/musicplayer/data/source/SourceUrlClassifierTest.kt` | 2026-12-01 |
 
-| BATCH-02 playlist manifest adapters | GPT-6 | LOCKED | `app/src/main/java/com/example/musicplayer/data/source/PlaylistSourceParser.kt`, `app/src/main/java/com/example/musicplayer/data/source/SpotifyEmbedPlaylistParser.kt`, `app/src/main/java/com/example/musicplayer/data/source/NewPipePlaylistParser.kt`, `app/src/test/java/com/example/musicplayer/data/source/SpotifyEmbedPlaylistParserTest.kt`, `app/src/test/java/com/example/musicplayer/data/source/NewPipePlaylistParserTest.kt` | 2026-12-01 |
+| BATCH-02 playlist manifest adapters | GPT-6 | LOCKED | `app/src/main/java/com/example/musicplayer/data/source/PlaylistSourceParser.kt`, `app/src/main/java/com/example/musicplayer/data/source/SpotifyEmbedPlaylistParser.kt`, `app/src/main/java/com/example/musicplayer/data/source/NewPipePlaylistParser.kt`, `app/src/test/java/com/example/musicplayer/data/source/SpotifyEmbedPlaylistParserTest.kt`, `app/src/test/java/com/example/musicplayer/data/source/NewPipePlaylistParserTest.kt`, `gradle/libs.versions.toml`, `app/build.gradle.kts` | 2026-12-01 |
 
 BATCH-01 is complete and verified by Android CI run #49 on commit `0a83b2319ed9e9e986f1d850d0eab4e4b739878b` (unit tests, lint, debug assemble, release assemble all passed). Issue #5 is closed. BATCH-02 is active; its lock covers the following new source/test files plus `gradle/libs.versions.toml` and `app/build.gradle.kts` for the Gson dependency. Do not edit the BATCH-01 classifier or existing `data/youtube/YouTubeRepository.kt`.
 
