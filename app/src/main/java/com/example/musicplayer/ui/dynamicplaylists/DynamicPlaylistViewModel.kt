@@ -28,9 +28,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 
 data class PlaylistImportOptions(
     val concurrency: Int = BatchJobRepository.DEFAULT_CONCURRENCY,
@@ -127,6 +127,8 @@ class DynamicPlaylistViewModel(
                         error = result.error.message,
                     )
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 _preview.value = PlaylistPreviewState(
                     url = input,
@@ -136,11 +138,12 @@ class DynamicPlaylistViewModel(
         }
     }
 
-    fun importPreview() {
+    fun importPreview(onImported: () -> Unit) {
         val manifest = _preview.value.manifest ?: return
         if (manifest.completeness.name != "COMPLETE") return
         val selected = _options.value
         viewModelScope.launch {
+            _preview.value = _preview.value.copy(isLoading = true, error = null)
             try {
                 val job = jobsRepository.createJob(
                     manifest = manifest,
@@ -159,8 +162,12 @@ class DynamicPlaylistViewModel(
                 }
                 _preview.value = PlaylistPreviewState()
                 _message.value = "Import queued. You can follow each track's progress below."
+                onImported()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 _preview.value = _preview.value.copy(
+                    isLoading = false,
                     error = error.message ?: "Could not create the playlist job.",
                 )
             }
