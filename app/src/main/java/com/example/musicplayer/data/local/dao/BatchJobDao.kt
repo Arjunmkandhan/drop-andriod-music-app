@@ -227,9 +227,9 @@ interface BatchJobDao {
         "SELECT COUNT(*) FROM batch_job_items items " +
             "INNER JOIN batch_jobs jobs ON jobs.job_id = items.job_id " +
             "INNER JOIN dynamic_playlist_entries entries ON entries.entry_id = items.entry_id " +
-            "WHERE jobs.dynamic_playlist_id != entries.playlist_id",
+            "WHERE jobs.dynamic_playlist_id = :playlistId AND jobs.dynamic_playlist_id != entries.playlist_id",
     )
-    suspend fun countMismatchedJobEntryMappings(): Int
+    suspend fun countMismatchedJobEntryMappings(playlistId: Long): Int
 
     @Query("SELECT COUNT(*) FROM batch_jobs")
     suspend fun countJobs(): Int
