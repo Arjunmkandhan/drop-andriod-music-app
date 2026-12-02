@@ -535,7 +535,6 @@ private fun ArchiveAndIntegrityCard(
                         Text("Recreate playlist folder")
                     }
                 }
-                val issueCount = report.mismatchedJobEntryMappings + report.completedItemsWithMissingFiles + report.invalidEntryMediaLinks
                 Text("Integrity: ${report.mismatchedJobEntryMappings} job links • ${report.completedItemsWithMissingFiles} missing outputs • ${report.invalidEntryMediaLinks} invalid media links",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (report.folderAvailability == DynamicPlaylistFolderAvailability.UNKNOWN) {
