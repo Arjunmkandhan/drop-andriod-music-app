@@ -27,7 +27,8 @@ class DynamicPlaylistIntegrityRepository(
         val playlist = database.dynamicPlaylistDao().getPlaylist(playlistId)
             ?: return DynamicPlaylistIntegrityReport(DynamicPlaylistFolderAvailability.UNKNOWN, 0, 0, 0, false)
         val access = storageAccess()
-        val folderState = if (access.canScan) folderAvailability(File(playlist.directoryPath))
+        val folderState = if (access.canScan && (storageAccessOverride != null || storageScanner.hasFullStorageAccess()))
+            folderAvailability(File(playlist.directoryPath))
             else DynamicPlaylistFolderAvailability.UNKNOWN
         val entries = database.dynamicPlaylistDao().getEntriesIncludingArchived(playlistId)
         val invalidLinks = entries.count { entry ->
@@ -56,7 +57,9 @@ class DynamicPlaylistIntegrityRepository(
         access: StorageScanner.StorageAccess,
         mode: LibraryScanMode,
     ): List<Pair<Long, DynamicPlaylistIntegrityReport>>? {
-        if (mode != LibraryScanMode.FULL || !access.canScan) return null
+        if (mode != LibraryScanMode.FULL || !access.canScan ||
+            (storageAccessOverride == null && !storageScanner.hasFullStorageAccess())
+        ) return null
         return database.dynamicPlaylistDao().getAllPlaylists().map { playlist ->
             playlist.playlistId to inspectPlaylist(playlist.playlistId).copy(checkedAfterFullScan = true)
         }
@@ -65,7 +68,7 @@ class DynamicPlaylistIntegrityRepository(
     /** Recreate only inside the app-owned DynamicPlaylists root; never relocate or delete media. */
     suspend fun recreatePlaylistFolder(playlistId: Long): Boolean {
         val playlist = database.dynamicPlaylistDao().getPlaylist(playlistId) ?: return false
-        if (!storageAccess().canScan) return false
+        if (!storageAccess().canScan || (storageAccessOverride == null && !storageScanner.hasFullStorageAccess())) return false
         return runCatching {
             val root = File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
