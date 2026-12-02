@@ -25,8 +25,10 @@ class DynamicPlaylistArchiveRepository(
             if (item.mediaType !in access.accessibleTypes) return@forEach
             if (database.dynamicPlaylistDao().countOtherActivePlaylistMappings(item.id, playlistId) > 0 ||
                 database.mediaDao().countOrdinaryPlaylistReferences(item.id) > 0) shared++
-            val file = File(item.filePath)
-            if (!file.exists() && nearestReadableAncestor(file) != null) missing++
+            if (storageAccessOverride != null || storageScanner.hasFullStorageAccess()) {
+                val file = File(item.filePath)
+                if (!file.exists() && nearestReadableAncestor(file) != null) missing++
+            }
         }
         return DynamicPlaylistArchiveStats(entries.size, media.size, media.sumOf { it.sizeBytes.coerceAtLeast(0L) }, shared, missing)
     }
