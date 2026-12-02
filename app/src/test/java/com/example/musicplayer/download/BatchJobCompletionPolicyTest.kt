@@ -32,6 +32,16 @@ class BatchJobCompletionPolicyTest {
     }
 
     @Test
+    fun partialSuccessWithManualSelectionIsCompletedWithErrors() {
+        assertEquals(
+            BatchJobStatus.COMPLETED_WITH_ERRORS,
+            resolveBatchJobFinalStatus(
+                listOf(item(1, BatchJobItemStatus.SUCCEEDED), item(2, BatchJobItemStatus.AWAITING_SELECTION)),
+            ),
+        )
+    }
+
+    @Test
     fun allSuccessfulItemsProduceCompletedStatus() {
         assertEquals(
             BatchJobStatus.COMPLETED,

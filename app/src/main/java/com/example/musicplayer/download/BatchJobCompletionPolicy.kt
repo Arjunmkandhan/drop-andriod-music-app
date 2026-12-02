@@ -18,7 +18,7 @@ internal fun resolveBatchJobFinalStatus(items: List<BatchJobItemEntity>): BatchJ
     }
 
     return when {
-        succeededCount == 0 && failedCount > 0 && awaitingSelectionCount == 0 ->
+        succeededCount == 0 && failedCount > 0 ->
             BatchJobStatus.FAILED
         failedCount > 0 || awaitingSelectionCount > 0 ->
             BatchJobStatus.COMPLETED_WITH_ERRORS
