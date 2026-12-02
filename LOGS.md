@@ -458,7 +458,7 @@
 
 ## [2026-12-02 IST] [AGENT: Codex] [MODEL: GPT-6] — Made logging, model identity, version control and durable handoff mandatory
 **Branch:** `fix/batch-008-worker-ui-audit`  
-**Commit:** pending (documentation-only governance update)  
+**Commit:** `6372648aa66157d8a7517d54bc27813a44f67a31` (this governance commit)  
 **Phase/Task:** Repository agent-governance protocol  
 **Files changed:** `AGENTS.md`, `AGENT_PROTOCOL.md`, `LOGS.md`, `SHARED.md`  
 **Summary:** Promoted `AGENTS.md` to the first mandatory startup read and made `AGENT_PROTOCOL.md` the required operating procedure. Established compulsory chronological logs for every meaningful task/session, an exact model identifier in every log/handoff, truthful verification states, atomic Conventional Commits, branch/status checks, safe fast-forward pushes, release-tag safeguards, and repository Markdown as the durable project memory. Added a required resume-point handoff so work can continue without depending on chat history. The actual model identifier for this entry is GPT-6; no Astra variant is claimed.  
