@@ -11,7 +11,7 @@ import com.example.musicplayer.data.local.entity.DynamicPlaylistEntity
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryState
 import com.example.musicplayer.data.local.entity.MediaItemEntity
-import com.example.musicplayer.data.local.entity.MediaType
+import com.example.musicplayer.data.local.entity.MediaType\nimport com.example.musicplayer.data.local.entity.PlaylistEntity\nimport com.example.musicplayer.data.local.entity.PlaylistTrackCrossRef
 import com.example.musicplayer.data.source.SourceProvider
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -59,6 +59,26 @@ class DynamicPlaylistArchiveAndIntegrityTest {
         assertEquals(1, result.detachedSharedFiles)
         assertTrue(file.exists())
         assertNull(database.dynamicPlaylistDao().getEntry(archivedId))
+        assertNotNull(database.mediaDao().findById(mediaId))
+    }
+
+    @Test fun ordinaryPlaylistReferenceProtectsArchivedMediaFile() = runBlocking {
+        val dynamicPlaylistId = playlist("ordinary-shared")
+        val file = File(root, "ordinary-shared.mp3").apply { writeBytes(byteArrayOf(4, 5)) }
+        val mediaId = media(file)
+        val archivedEntry = entry(dynamicPlaylistId, mediaId, "archived-ordinary", DynamicPlaylistEntryState.ARCHIVED)
+        val ordinaryPlaylistId = database.playlistDao().create(
+            PlaylistEntity(name = "Keep this song", createdAt = System.currentTimeMillis()),
+        )
+        database.playlistDao().addTrackAtEnd(ordinaryPlaylistId, mediaId)
+
+        val preview = archive.preview(dynamicPlaylistId)
+        val result = archive.purge(dynamicPlaylistId)
+
+        assertEquals(1, preview.sharedFiles)
+        assertEquals(1, result.detachedSharedFiles)
+        assertTrue(file.exists())
+        assertNull(database.dynamicPlaylistDao().getEntry(archivedEntry))
         assertNotNull(database.mediaDao().findById(mediaId))
     }
 
