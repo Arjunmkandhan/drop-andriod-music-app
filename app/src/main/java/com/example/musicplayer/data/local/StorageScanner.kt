@@ -16,6 +16,10 @@ enum class LibraryScanMode { QUICK, FULL }
 
 /** QUICK scans common media locations; FULL walks all accessible shared storage. */
 class StorageScanner(private val context: Context) {
+    @Volatile
+    var lastDiscoveryComplete: Boolean = true
+        private set
+
     data class DiscoveredFile(val file: File, val mediaType: MediaType, val sizeBytes: Long, val dateAddedSec: Long)
     data class StorageAccess(val audioAllowed: Boolean, val videoAllowed: Boolean) {
         val canScan: Boolean get() = audioAllowed || videoAllowed
@@ -45,13 +49,14 @@ class StorageScanner(private val context: Context) {
         if (!access.canScan) return emptySequence()
         val root = Environment.getExternalStorageDirectory()
         if (!root.exists() || !root.canRead()) throw IOException("Shared storage is not currently accessible")
+        lastDiscoveryComplete = true
         val roots = if (mode == LibraryScanMode.QUICK) quickScanDirectories(root) else listOf(root)
 
         return roots.asSequence()
             .flatMap { directory ->
                 directory.walkTopDown()
                     .onEnter { !shouldSkipDirectory(it) }
-                    .onFail { _, _ -> }
+                    .onFail { _, _ -> lastDiscoveryComplete = false }
             }
             .filter { it.isFile && it.canRead() }
             .mapNotNull { file ->
