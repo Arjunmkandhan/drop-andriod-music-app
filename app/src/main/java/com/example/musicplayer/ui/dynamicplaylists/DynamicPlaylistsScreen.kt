@@ -65,7 +65,6 @@ import com.example.musicplayer.data.local.entity.BatchJobItemStatus
 import com.example.musicplayer.data.local.entity.BatchJobStatus
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntity
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity
-import com.example.musicplayer.data.source.ManifestCompleteness
 import com.example.musicplayer.data.source.PlaylistManifest
 import com.example.musicplayer.data.source.SourceProvider
 import com.example.musicplayer.download.DynamicPlaylistArchiveStats
@@ -363,7 +362,7 @@ private fun PlaylistImportDialog(
                 onClick = {
                     viewModel.importPreview(onImported)
                 },
-                enabled = preview.manifest?.completeness == ManifestCompleteness.COMPLETE &&
+                enabled = preview.manifest?.tracks?.isNotEmpty() == true &&
                     preview.error == null &&
                     !preview.isLoading,
             ) {
