@@ -518,7 +518,11 @@ private fun ArchiveAndIntegrityCard(
                 Text("${stats.archivedOccurrences} archived tracks • ${formatArchiveBytes(stats.totalBytes)}")
                 Text("${stats.sharedFiles} shared files protected • ${stats.missingFiles} already missing",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = onPurge, enabled = stats.archivedOccurrences > 0, modifier = Modifier.fillMaxWidth()) {
+                if (!stats.storageAccessAvailable) {
+                    Text("Full storage access is required to inspect or purge archived files.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+                OutlinedButton(onClick = onPurge, enabled = stats.archivedOccurrences > 0 && stats.storageAccessAvailable, modifier = Modifier.fillMaxWidth()) {
                     Text("Review and purge archive")
                 }
             }
