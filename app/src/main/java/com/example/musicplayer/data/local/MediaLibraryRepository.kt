@@ -19,6 +19,7 @@ class MediaLibraryRepository(
     private val mediaDao: MediaDao,
     private val storageScanner: StorageScanner,
     private val scanStateRepository: LibraryScanStateRepository? = null,
+    private val dynamicPlaylistIntegrityRepository: DynamicPlaylistIntegrityRepository? = null,
 ) {
     data class ScanSummary(
         val accessGranted: Boolean,
@@ -81,7 +82,11 @@ class MediaLibraryRepository(
 
                 // Persist only after a full scan has completed successfully. The state lives in a
                 // separate preferences file and is intentionally excluded from device backup.
-                if (mode == LibraryScanMode.FULL) scanStateRepository?.markFullScanCompleted()
+                if (mode == LibraryScanMode.FULL) {
+                    scanStateRepository?.markFullScanCompleted()
+                    // Read-only diagnostics run only after a completed full scan with granted access.
+                    runCatching { dynamicPlaylistIntegrityRepository?.inspectAfterFullScan(access, mode) }
+                }
 
                 ScanSummary(true, discoveredCount, updatedCount, stale.size, mode)
             }
@@ -108,10 +113,12 @@ class MediaLibraryRepository(
         private const val DELETE_BATCH_SIZE = 500
         fun create(context: Context): MediaLibraryRepository {
             val database = AppDatabase.getInstance(context)
+            val scanner = StorageScanner(context.applicationContext)
             return MediaLibraryRepository(
                 database.mediaDao(),
-                StorageScanner(context.applicationContext),
+                scanner,
                 LibraryScanStateRepository(context.applicationContext),
+                DynamicPlaylistIntegrityRepository(database, scanner),
             )
         }
         private val AUDIO_EXTENSIONS = setOf("mp3", "flac", "m4a", "wav", "ogg", "opus", "aac", "wma")
