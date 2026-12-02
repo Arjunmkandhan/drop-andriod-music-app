@@ -123,7 +123,7 @@ fun AppNavGraph(
                         val selected = currentDestination?.hierarchy?.any { destination ->
                             destination.route == tab.route ||
                                 (tab == TopTab.PLAYLISTS && destination.route in setOf(ROUTE_PLAYLIST_DETAIL, ROUTE_REMOTE_PLAYLISTS, ROUTE_REMOTE_PLAYLIST_DETAIL)) ||
-                                (tab == TopTab.MORE && destination.route in setOf(ROUTE_SETTINGS, ROUTE_ABOUT, ROUTE_LINK_IMPORT, ROUTE_YOUTUBE, ROUTE_DOWNLOADS, ROUTE_REMOTE_DOWNLOADS))
+                                (tab == TopTab.MORE && destination.route in setOf(ROUTE_SETTINGS, ROUTE_ABOUT, ROUTE_LINK_IMPORT, ROUTE_YOUTUBE, ROUTE_DOWNLOADS, ROUTE_REMOTE_DOWNLOADS, ROUTE_HISTORY))
                         } == true
 
                         NavigationBarItem(
