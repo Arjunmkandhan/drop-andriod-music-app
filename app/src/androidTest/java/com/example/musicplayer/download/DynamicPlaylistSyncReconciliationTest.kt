@@ -21,6 +21,7 @@ import com.example.musicplayer.data.source.PlaylistSourceIdentity
 import com.example.musicplayer.data.source.PlaylistTrackOccurrence
 import com.example.musicplayer.data.source.SourceProvider
 import kotlinx.coroutines.runBlocking
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -66,15 +67,18 @@ class DynamicPlaylistSyncReconciliationTest {
                 lastSuccessfulSyncAt = null,
             ),
         )
+        val retainedFile = File(context.cacheDir, "retained-$now.mp3").apply {
+            writeBytes(byteArrayOf(1, 2, 3))
+        }
         val retainedMediaId = database.mediaDao().upsert(
             MediaItemEntity(
-                filePath = context.cacheDir.absolutePath + "/retained.mp3",
+                filePath = retainedFile.absolutePath,
                 folderPath = context.cacheDir.absolutePath,
                 title = "Re-added track",
                 artist = "Artist",
                 album = "Album",
                 durationMs = 1000,
-                sizeBytes = 100,
+                sizeBytes = retainedFile.length(),
                 dateAddedSec = now / 1000,
                 mediaType = MediaType.AUDIO,
             ),
@@ -118,9 +122,10 @@ class DynamicPlaylistSyncReconciliationTest {
         assertNotNull(job)
         assertEquals(com.example.musicplayer.data.local.entity.BatchJobKind.SYNC_ADDITIONS, job?.kind)
         val jobItems = database.batchJobDao().getJobItems(job!!.jobId)
-        assertEquals(1, jobItems.size)
+        assertEquals(2, jobItems.size)
         val addedEntry = entries.values.single { it.occurrenceKey == "youtube:PL-sync-test:track:new" }
-        assertEquals(addedEntry.entryId, jobItems.single().entryId)
+        assertEquals(setOf(keptId, addedEntry.entryId), jobItems.map { it.entryId }.toSet())
+        retainedFile.delete()
         assertEquals(3, addedEntry.customPosition)
         assertEquals("After sync", database.dynamicPlaylistDao().getPlaylist(playlistId)?.displayName)
         assertNotNull(database.dynamicPlaylistDao().getPlaylist(playlistId)?.lastSuccessfulSyncAt)
