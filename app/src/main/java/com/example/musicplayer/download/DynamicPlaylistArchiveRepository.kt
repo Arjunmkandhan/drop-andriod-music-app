@@ -1,14 +1,18 @@
 package com.example.musicplayer.download
 
 import androidx.room.withTransaction
-import com.example.musicplayer.data.local.AppDatabase\nimport com.example.musicplayer.data.local.StorageScanner
+import com.example.musicplayer.data.local.AppDatabase
+import com.example.musicplayer.data.local.StorageScanner
 import java.io.File
 
 data class DynamicPlaylistArchiveStats(val archivedOccurrences: Int, val uniqueFiles: Int, val totalBytes: Long, val sharedFiles: Int, val missingFiles: Int)
 data class DynamicPlaylistPurgeResult(val removedOccurrences: Int, val deletedFiles: Int, val detachedSharedFiles: Int, val failedFiles: Int)
 
 /** Explicit cleanup; never deletes media outside the playlist directory or while another playlist references it. */
-class DynamicPlaylistArchiveRepository(\n    private val database: AppDatabase,\n    private val storageScanner: StorageScanner,\n) {
+class DynamicPlaylistArchiveRepository(
+    private val database: AppDatabase,
+    private val storageScanner: StorageScanner,
+) {
     suspend fun preview(playlistId: Long): DynamicPlaylistArchiveStats {
         val entries = database.dynamicPlaylistDao().getArchivedEntries(playlistId)
         val media = entries.mapNotNull { it.mediaId }.distinct().mapNotNull { database.mediaDao().findById(it) }
