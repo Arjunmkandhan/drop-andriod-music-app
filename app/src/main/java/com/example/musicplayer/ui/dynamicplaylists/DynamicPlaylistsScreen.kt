@@ -598,7 +598,7 @@ private fun PlaylistPreferences(
                     if (playlist.orderedEnabled) "Tracks follow the provider's original order."
                     else "Use the arrows on tracks to save your custom order."
                 } else {
-                    "This sort only changes the current view and Play queue. It does not overwrite source or custom order.",
+                    "This sort only changes the current view and Play queue. It does not overwrite source or custom order."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
