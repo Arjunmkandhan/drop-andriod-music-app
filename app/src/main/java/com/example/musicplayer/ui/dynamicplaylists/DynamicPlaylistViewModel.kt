@@ -21,6 +21,10 @@ import com.example.musicplayer.data.source.SourceUrlClassification
 import com.example.musicplayer.data.source.SourceUrlClassifier
 import com.example.musicplayer.data.youtube.YouTubeMatchSnapshotCodec
 import com.example.musicplayer.download.BatchJobRepository
+import com.example.musicplayer.download.DynamicPlaylistArchiveRepository
+import com.example.musicplayer.download.DynamicPlaylistArchiveStats
+import com.example.musicplayer.download.DynamicPlaylistIntegrityRepository
+import com.example.musicplayer.download.DynamicPlaylistIntegrityReport
 import com.example.musicplayer.download.DynamicPlaylistSyncRepository
 import com.example.musicplayer.download.DynamicPlaylistSyncPhase
 import com.example.musicplayer.download.DynamicPlaylistSyncResult
@@ -65,6 +69,12 @@ class DynamicPlaylistViewModel(
 ) : ViewModel() {
     private var previewJob: Job? = null
     private val syncRepository = DynamicPlaylistSyncRepository(database, jobsRepository, parsers)
+    private val archiveRepository = DynamicPlaylistArchiveRepository(database)
+    private val integrityRepository = DynamicPlaylistIntegrityRepository(database)
+    private val _archiveStats = MutableStateFlow<Map<Long, DynamicPlaylistArchiveStats>>(emptyMap())
+    val archiveStats: StateFlow<Map<Long, DynamicPlaylistArchiveStats>> = _archiveStats.asStateFlow()
+    private val _integrityReports = MutableStateFlow<Map<Long, DynamicPlaylistIntegrityReport>>(emptyMap())
+    val integrityReports: StateFlow<Map<Long, DynamicPlaylistIntegrityReport>> = _integrityReports.asStateFlow()
     private val _syncingPlaylistIds = MutableStateFlow<Set<Long>>(emptySet())
     val syncingPlaylistIds: StateFlow<Set<Long>> = _syncingPlaylistIds.asStateFlow()
     private val _syncPhases = MutableStateFlow<Map<Long, DynamicPlaylistSyncPhase>>(emptyMap())
