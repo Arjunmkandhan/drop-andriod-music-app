@@ -5,7 +5,7 @@ import com.example.musicplayer.data.local.AppDatabase
 import com.example.musicplayer.data.local.StorageScanner
 import java.io.File
 
-data class DynamicPlaylistArchiveStats(val archivedOccurrences: Int, val uniqueFiles: Int, val totalBytes: Long, val sharedFiles: Int, val missingFiles: Int)
+data class DynamicPlaylistArchiveStats(val archivedOccurrences: Int, val uniqueFiles: Int, val totalBytes: Long, val sharedFiles: Int, val missingFiles: Int, val storageAccessAvailable: Boolean)
 data class DynamicPlaylistPurgeResult(val removedOccurrences: Int, val deletedFiles: Int, val detachedSharedFiles: Int, val failedFiles: Int)
 
 /** Explicit cleanup; never deletes media outside the playlist directory or while another playlist references it. */
@@ -19,18 +19,19 @@ class DynamicPlaylistArchiveRepository(
         val access = storageAccess()
         val entries = database.dynamicPlaylistDao().getArchivedEntries(playlistId)
         val media = entries.mapNotNull { it.mediaId }.distinct().mapNotNull { database.mediaDao().findById(it) }
+        val fullAccess = storageAccessOverride != null || storageScanner.hasFullStorageAccess()
         var shared = 0
         var missing = 0
         media.forEach { item ->
             if (item.mediaType !in access.accessibleTypes) return@forEach
             if (database.dynamicPlaylistDao().countOtherActivePlaylistMappings(item.id, playlistId) > 0 ||
                 database.mediaDao().countOrdinaryPlaylistReferences(item.id) > 0) shared++
-            if (storageAccessOverride != null || storageScanner.hasFullStorageAccess()) {
+            if (fullAccess) {
                 val file = File(item.filePath)
                 if (!file.exists() && nearestReadableAncestor(file) != null) missing++
             }
         }
-        return DynamicPlaylistArchiveStats(entries.size, media.size, media.sumOf { it.sizeBytes.coerceAtLeast(0L) }, shared, missing)
+        return DynamicPlaylistArchiveStats(entries.size, media.size, media.sumOf { it.sizeBytes.coerceAtLeast(0L) }, shared, missing, fullAccess)
     }
 
     /** Invoke only after explicit user confirmation. Each occurrence is isolated for retryable partial cleanup. */
@@ -74,6 +75,9 @@ class DynamicPlaylistArchiveRepository(
                         database.dynamicPlaylistDao().deleteArchivedEntry(playlistId, entry.entryId)
                         false
                     } else {
+                        if (storageAccessOverride == null && !storageScanner.hasFullStorageAccess()) {
+                            throw IllegalStateException("Full storage access was lost during archive cleanup.")
+                        }
                         if (file.exists() && (file.parentFile?.canWrite() != true || !file.delete())) {
                             throw IllegalStateException("Could not delete the archived file. Check storage access and retry.")
                         }
