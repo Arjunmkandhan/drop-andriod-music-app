@@ -159,7 +159,8 @@ fun VideosScreen(
                         FilterChip(
                             selected = state.sortOrder == order,
                             onClick = { viewModel.onSortOrderChange(order) },
-                            label = { Text(order.label) },
+                            enabled = order != VideoSortOrder.ARTIST,
+                            label = { Text(if (order == VideoSortOrder.ARTIST) "Artist (audio only)" else order.label) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                 selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
