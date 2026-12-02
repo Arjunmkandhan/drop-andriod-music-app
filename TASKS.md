@@ -132,3 +132,15 @@
 | BATCH-14 | End-to-end regression, resilience/device matrix and post-feature read-only audit | BATCH-01..BATCH-13 | BLOCKED |
 
 Detailed scopes and acceptance criteria: BATCH_DYNAMIC_PLAYLIST_TASKS.md and GitHub issues #4–#18. Architecture/data/state contracts and verified baseline findings: BATCH_ARCHITECTURE.md. BATCH-00, BATCH-01 and BATCH-02 are DONE. BATCH-01 passed Android CI run #49; BATCH-02 passed Android CI run #75 (57 JVM tests, lint, debug assembly and release assembly) and issue #6 is closed. BATCH-02's NewPipe cursor type, Spotify nullable track handling, and generic test fixtures were corrected during CI verification. The CI workflow now uses --continue so independent checks run after a task failure, and enables manual dispatch, per-PR concurrency cancellation, a job timeout, stack traces and missing-artifact warnings. BATCH-03 passed run #86 (72 JVM tests, lint 0 errors, debug/release assembly) and issue #7 is closed. BATCH-04 through BATCH-07 implementation is complete. Latest branch CI run #163: JVM unit tests, lint, debug/release assembly, and Room/serialization runtime alignment check passed. Android Room migration/DAO instrumentation job was still in progress at the latest status check; no instrumentation or physical-device pass is claimed. BATCH-04..07 remain pending the instrumentation result and user/device acceptance. BATCH-08 and BATCH-09 implementation is complete, with build/device verification pending for BATCH-08 and local verification pending for BATCH-09 (CI skipped at the user's request). BATCH-10 remains IN_PROGRESS pending local test/build verification. BATCH-11 through BATCH-13 implementation and focused tests are present; local build/test verification remains pending. BATCH-14 remains blocked until BATCH-01..13 validation and acceptance are complete. Issues #8 through #11 remain available for validation follow-up.
+
+
+## Phase 9: V2.1.0 navigation and remote playlist import cap
+
+| ID | Ticket | Scope | Depends On | Status |
+|---|---|---|---|---|
+| V2-01 | Enforce the current 100-track remote playlist import limit with an explicit user-facing explanation; keep 100+ support deferred | `data/source/*`, `ui/dynamicplaylists/*`, focused unit tests | BATCH-09 | IMPLEMENTED — local verification pending |
+| V2-02 | Reorder bottom navigation to Songs, Playlists, Browse, Videos, More; move YouTube into More | `ui/navigation/*`, `ui/more/*` | T-14 | IMPLEMENTED — local verification pending |
+| V2-03 | Separate normal downloads and remote playlist downloads into distinct More destinations; remove Downloads from YouTube hub | `ui/youtube/*`, `ui/dynamicplaylists/*`, `ui/navigation/*` | V2-02 | IMPLEMENTED — local verification pending |
+| V2-04 | Set app version to 2.1.0 while remaining on the V2 release line | `app/build.gradle.kts` | V2-01..03 | IMPLEMENTED — local verification pending |
+
+V2.1.0 source changes are pushed to `feat/batch-dynamic-playlists`. No Gradle build, JVM tests, instrumentation tests, lint, or device validation has been run for this release increment. The feature-branch push trigger was removed from Android CI so local validation remains the next step.
