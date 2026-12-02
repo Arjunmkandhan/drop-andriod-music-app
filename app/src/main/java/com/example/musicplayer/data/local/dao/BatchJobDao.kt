@@ -231,6 +231,14 @@ interface BatchJobDao {
     )
     suspend fun countMismatchedJobEntryMappings(playlistId: Long): Int
 
+    @Query("SELECT COUNT(*) FROM batch_job_items WHERE output_media_id = :mediaId")
+    suspend fun countBatchOutputReferences(mediaId: Long): Int
+
+    @Query(
+        "SELECT COUNT(*) FROM batch_job_items WHERE output_media_id = :mediaId AND entry_id != :excludingEntryId",
+    )
+    suspend fun countOtherBatchOutputReferences(mediaId: Long, excludingEntryId: Long): Int
+
     @Query(
         "SELECT EXISTS(SELECT 1 FROM batch_job_items items " +
             "INNER JOIN batch_jobs jobs ON jobs.job_id = items.job_id " +
