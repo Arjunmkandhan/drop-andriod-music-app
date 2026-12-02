@@ -86,16 +86,16 @@ class NewPipePlaylistParser<Cursor>(
                 return failure(PlaylistSourceErrorType.EMPTY_PLAYLIST, "The playlist contains no tracks.")
             }
 
-            val hasInvalidTrack = collected.any {
-                it.title.isBlank() ||
-                    (it.providerTrackId.isNullOrBlank() && it.canonicalTrackUrl.isNullOrBlank())
+            val validTracks = collected.filter {
+                it.title.isNotBlank() &&
+                    (!it.providerTrackId.isNullOrBlank() || !it.canonicalTrackUrl.isNullOrBlank())
             }
-            if (hasInvalidTrack && incompleteReason == null) {
+            if (validTracks.size != collected.size && incompleteReason == null) {
                 incompleteReason = ManifestIncompleteReason.INVALID_TRACK_ENTRY
             }
 
             val duplicateOrdinals = mutableMapOf<String, Int>()
-            val tracks = collected.mapIndexed { index, item ->
+            val tracks = validTracks.mapIndexed { index, item ->
                 val stableTrackIdentity = item.providerTrackId?.takeIf(String::isNotBlank)
                     ?: item.canonicalTrackUrl.orEmpty()
                 val duplicateOrdinal = duplicateOrdinals.getOrDefault(stableTrackIdentity, 0)
@@ -117,7 +117,7 @@ class NewPipePlaylistParser<Cursor>(
                 metadata = metadata,
                 tracks = tracks,
                 declaredTrackCount = declaredCount,
-                observedTrackCount = tracks.size,
+                observedTrackCount = collected.size,
                 paginationComplete = paginationComplete,
                 completeness = if (paginationComplete) ManifestCompleteness.COMPLETE else ManifestCompleteness.INCOMPLETE,
                 incompleteReason = incompleteReason,

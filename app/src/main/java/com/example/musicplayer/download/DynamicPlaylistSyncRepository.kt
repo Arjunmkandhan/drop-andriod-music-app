@@ -1,8 +1,8 @@
 package com.example.musicplayer.download
 
 import com.example.musicplayer.data.local.AppDatabase
-import com.example.musicplayer.data.source.ManifestCompleteness
 import com.example.musicplayer.data.source.PlaylistParseResult
+import com.example.musicplayer.data.source.isImportable
 import com.example.musicplayer.data.source.PlaylistSourceParser
 import com.example.musicplayer.data.source.SourceUrlClassification
 import java.io.File
@@ -84,23 +84,13 @@ class DynamicPlaylistSyncRepository(
                         onPhaseChanged(DynamicPlaylistSyncPhase.FAILED)
                         DynamicPlaylistSyncResult.Failed("Sync was not applied: ${parsed.error.message}")
                     }
-                    is PlaylistParseResult.Incomplete -> rejected(
-                        onPhaseChanged,
-                        "Sync was not applied because the provider returned an incomplete manifest (${parsed.reason}).",
-                    )
-                    is PlaylistParseResult.Complete -> {
+                    is PlaylistParseResult.Incomplete -> {
                         onPhaseChanged(DynamicPlaylistSyncPhase.VALIDATING_MANIFEST)
-                        val manifest = parsed.manifest
-                        if (manifest.completeness != ManifestCompleteness.COMPLETE ||
-                            !manifest.paginationComplete || manifest.incompleteReason != null
-                        ) {
-                            return@withLock rejected(
-                                onPhaseChanged,
-                                "Sync was not applied because the provider could not prove the complete playlist.",
-                            )
+                        if (!parsed.manifest.isImportable) {
+                            return@withLock rejected(onPhaseChanged, "The provider returned no usable tracks.")
                         }
                         onPhaseChanged(DynamicPlaylistSyncPhase.RECONCILING)
-                        val commit = jobsRepository.reconcileSyncManifest(playlistId, manifest)
+                        val commit = jobsRepository.reconcileSyncManifest(playlistId, parsed.manifest)
                         var enqueueWarning: String? = null
                         commit.downloadJob?.let { job ->
                             onPhaseChanged(DynamicPlaylistSyncPhase.ENQUEUING_DOWNLOADS)
@@ -109,8 +99,28 @@ class DynamicPlaylistSyncRepository(
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (error: Exception) {
-                                enqueueWarning = error.message
-                                    ?: "The additions job is saved and will be recovered by WorkManager reconciliation."
+                                enqueueWarning = error.message ?: "The additions job is saved for WorkManager recovery."
+                            }
+                        }
+                        onPhaseChanged(DynamicPlaylistSyncPhase.SUCCEEDED)
+                        DynamicPlaylistSyncResult.Success(commit, enqueueWarning)
+                    }
+                    is PlaylistParseResult.Complete -> {
+                        onPhaseChanged(DynamicPlaylistSyncPhase.VALIDATING_MANIFEST)
+                        if (!parsed.manifest.isImportable) {
+                            return@withLock rejected(onPhaseChanged, "The provider returned no usable tracks.")
+                        }
+                        onPhaseChanged(DynamicPlaylistSyncPhase.RECONCILING)
+                        val commit = jobsRepository.reconcileSyncManifest(playlistId, parsed.manifest)
+                        var enqueueWarning: String? = null
+                        commit.downloadJob?.let { job ->
+                            onPhaseChanged(DynamicPlaylistSyncPhase.ENQUEUING_DOWNLOADS)
+                            try {
+                                jobsRepository.enqueueCommittedJob(job.jobId)
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                enqueueWarning = error.message ?: "The additions job is saved for WorkManager recovery."
                             }
                         }
                         onPhaseChanged(DynamicPlaylistSyncPhase.SUCCEEDED)

@@ -127,7 +127,7 @@ class DynamicPlaylistSyncReconciliationTest {
     }
 
     @Test
-    fun incompleteManifestCannotChangeEntriesOrSyncTimestamp() = runBlocking {
+    fun incompleteManifestAddsAvailableTracksWithoutArchivingMissingEntries() = runBlocking {
         val now = System.currentTimeMillis()
         val playlistId = database.dynamicPlaylistDao().insertPlaylist(
             DynamicPlaylistEntity(
@@ -143,28 +143,30 @@ class DynamicPlaylistSyncReconciliationTest {
                 lastSuccessfulSyncAt = null,
             ),
         )
-        insertEntry(playlistId, "youtube:PL-incomplete:track:existing", 0, 0, "Existing")
-        val before = database.dynamicPlaylistDao().getEntriesIncludingArchived(playlistId)
-
-        val result = runCatching {
-            repository.reconcileSyncManifest(
-                playlistId,
-                manifest(
-                    track("youtube:PL-incomplete:track:existing", 0, "Should not overwrite"),
-                    playlistId = "PL-incomplete",
-                    completeness = ManifestCompleteness.INCOMPLETE,
-                ),
-            )
-        }
-        assertTrue(result.isFailure)
-
-        assertEquals(before, database.dynamicPlaylistDao().getEntriesIncludingArchived(playlistId))
+        val existingId = insertEntry(playlistId, "youtube:PL-incomplete:track:existing", 0, 0, "Existing")
+        val omittedId = insertEntry(playlistId, "youtube:PL-incomplete:track:omitted", 1, 1, "Omitted")
+        val commit = repository.reconcileSyncManifest(
+            playlistId,
+            manifest(
+                track("youtube:PL-incomplete:track:existing", 0, "Updated existing"),
+                track("youtube:PL-incomplete:track:new", 1, "New track"),
+                playlistId = "PL-incomplete",
+                completeness = ManifestCompleteness.INCOMPLETE,
+            ),
+        )
+        val entries = database.dynamicPlaylistDao().getEntriesIncludingArchived(playlistId).associateBy { it.entryId }
+        assertEquals(1, commit.addedOccurrences)
+        assertEquals(0, commit.archivedOccurrences)
+        assertTrue(commit.archivalSkipped)
+        assertEquals(DynamicPlaylistEntryState.ACTIVE, entries[existingId]?.state)
+        assertEquals("Updated existing", entries[existingId]?.title)
+        assertEquals(DynamicPlaylistEntryState.ACTIVE, entries[omittedId]?.state)
         assertNull(database.dynamicPlaylistDao().getPlaylist(playlistId)?.lastSuccessfulSyncAt)
-        assertEquals(0, database.batchJobDao().countJobs())
+        assertEquals(1, database.batchJobDao().countJobs())
     }
 
     @Test
-    fun incompleteProviderResponseIsRejectedBeforeAnyDatabaseMutation() = runBlocking {
+    fun incompleteProviderResponseUsesAdditiveOnlySync() = runBlocking {
         val now = System.currentTimeMillis()
         val playlistId = database.dynamicPlaylistDao().insertPlaylist(
             DynamicPlaylistEntity(
@@ -187,7 +189,7 @@ class DynamicPlaylistSyncReconciliationTest {
             0,
             "Existing",
         )
-        val before = database.dynamicPlaylistDao().getEntriesIncludingArchived(playlistId)
+        val omittedId = insertEntry(playlistId, "youtube:PL-provider-incomplete:track:omitted", 1, 1, "Omitted")
         val phases = mutableListOf<DynamicPlaylistSyncPhase>()
         val incompleteParser = object : PlaylistSourceParser {
             override val provider = SourceProvider.YOUTUBE
@@ -206,16 +208,20 @@ class DynamicPlaylistSyncReconciliationTest {
 
         val result = syncRepository.sync(playlistId) { phases += it }
 
-        assertTrue(result is DynamicPlaylistSyncResult.Rejected)
+        assertTrue(result is DynamicPlaylistSyncResult.Success)
         assertEquals(
             listOf(
                 DynamicPlaylistSyncPhase.CHECKING_LOCAL_STATE,
                 DynamicPlaylistSyncPhase.FETCHING_MANIFEST,
-                DynamicPlaylistSyncPhase.REJECTED,
+                DynamicPlaylistSyncPhase.VALIDATING_MANIFEST,
+                DynamicPlaylistSyncPhase.RECONCILING,
+                DynamicPlaylistSyncPhase.SUCCEEDED,
             ),
             phases,
         )
-        assertEquals(before, database.dynamicPlaylistDao().getEntriesIncludingArchived(playlistId))
+        val entries = database.dynamicPlaylistDao().getEntriesIncludingArchived(playlistId)
+        assertEquals(DynamicPlaylistEntryState.ACTIVE, entries.single { it.entryId == omittedId }.state)
+        assertEquals("Must not replace", entries.single { it.occurrenceKey.endsWith("existing") }.title)
         assertNull(database.dynamicPlaylistDao().getPlaylist(playlistId)?.lastSuccessfulSyncAt)
         assertEquals(0, database.batchJobDao().countJobs())
     }

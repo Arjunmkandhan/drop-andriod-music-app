@@ -20,7 +20,10 @@ import com.example.musicplayer.data.local.entity.DynamicPlaylistEntity
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryState
 import com.example.musicplayer.data.source.ManifestCompleteness
+import com.example.musicplayer.data.source.MAX_REMOTE_PLAYLIST_TRACKS
 import com.example.musicplayer.data.source.PlaylistManifest
+import com.example.musicplayer.data.source.isImportable
+import com.example.musicplayer.data.source.allowsDestructiveArchival
 import com.example.musicplayer.data.youtube.YouTubeMatchSnapshotCodec
 import java.io.File
 import java.nio.charset.StandardCharsets
@@ -39,6 +42,7 @@ data class DynamicPlaylistSyncCommit(
     val reactivatedOccurrences: Int,
     val archivedOccurrences: Int,
     val downloadJob: BatchJobEntity?,
+    val archivalSkipped: Boolean = false,
 )
 
 class BatchJobRepository(
@@ -59,10 +63,7 @@ class BatchJobRepository(
     suspend fun getJobItems(jobId: String): List<BatchJobItemEntity> =
         database.batchJobDao().getJobItems(jobId)
 
-    /**
-     * Imports only a proven-complete manifest. Repeated calls for an existing active job return
-     * that job instead of creating duplicate item work.
-     */
+    /** Imports available valid occurrences; partial snapshots never authorize destructive sync. */
     suspend fun createJob(
         manifest: PlaylistManifest,
         kind: BatchJobKind = BatchJobKind.INITIAL_IMPORT,
@@ -71,14 +72,7 @@ class BatchJobRepository(
         formatPreference: String = DEFAULT_FORMAT_PREFERENCE,
         entryIds: Set<Long>? = null,
     ): BatchJobEntity {
-        require(
-            manifest.completeness == ManifestCompleteness.COMPLETE &&
-                manifest.paginationComplete &&
-                manifest.incompleteReason == null
-        ) {
-            "An incomplete playlist manifest cannot create or update a batch job."
-        }
-        require(manifest.tracks.isNotEmpty()) { "The playlist contains no downloadable tracks." }
+        require(manifest.isImportable) { "The playlist contains no downloadable tracks." }
         require(
             manifest.metadata.title.isNotBlank() &&
                 manifest.identity.playlistId.isNotBlank() &&
@@ -86,11 +80,14 @@ class BatchJobRepository(
         ) {
             "Playlist identity and title must not be blank."
         }
-        require(manifest.observedTrackCount == manifest.tracks.size) {
-            "The manifest track count does not match its occurrence list."
+        require(manifest.observedTrackCount >= manifest.tracks.size) {
+            "The observed count cannot be smaller than the valid occurrence list."
         }
-        require(manifest.declaredTrackCount == null || manifest.declaredTrackCount == manifest.tracks.size) {
-            "The manifest does not match the provider's declared track count."
+        if (manifest.completeness == ManifestCompleteness.COMPLETE) {
+            require(manifest.paginationComplete && manifest.incompleteReason == null &&
+                manifest.observedTrackCount == manifest.tracks.size &&
+                (manifest.declaredTrackCount == null || manifest.declaredTrackCount == manifest.tracks.size)
+            ) { "A complete manifest contains inconsistent completeness metadata." }
         }
         require(manifest.tracks.all { it.occurrenceKey.isNotBlank() && it.title.isNotBlank() } &&
             manifest.tracks.map { it.occurrenceKey }.distinct().size == manifest.tracks.size
@@ -112,6 +109,7 @@ class BatchJobRepository(
         require(maxItemAttempts in 1..10) { "Maximum item attempts must be between 1 and 10." }
         require(formatPreference.isNotBlank()) { "Format preference must not be blank." }
 
+        val importTracks = manifest.tracks.take(MAX_REMOTE_PLAYLIST_TRACKS)
         val now = System.currentTimeMillis()
         val playlistDao = database.dynamicPlaylistDao()
         val job = database.withTransaction {
@@ -171,7 +169,7 @@ class BatchJobRepository(
                 } else {
                     val existingIdsByKey = playlistDao.getEntriesIncludingArchived(playlist.playlistId)
                         .associate { it.occurrenceKey to it.entryId }
-                    require(manifest.tracks.all { track ->
+                    require(importTracks.all { track ->
                         existingIdsByKey[track.occurrenceKey]?.let(activeEntryIds::contains) == true
                     }) {
                         "A batch job is already active. Wait for it to finish before adding new occurrences."
@@ -183,7 +181,7 @@ class BatchJobRepository(
             val previousEntries = playlistDao.getEntriesIncludingArchived(playlist.playlistId)
                 .associateBy { it.occurrenceKey }
             var nextCustomPosition = (previousEntries.values.maxOfOrNull { it.customPosition } ?: -1) + 1
-            manifest.tracks.forEach { track ->
+            importTracks.forEach { track ->
                 val previous = previousEntries[track.occurrenceKey]
                 if (previous == null) {
                     playlistDao.insertEntry(
@@ -309,10 +307,12 @@ class BatchJobRepository(
             }
 
             val previous = playlistDao.getEntriesIncludingArchived(playlistId).associateBy { it.occurrenceKey }
-            val incomingKeys = manifest.tracks.map { it.occurrenceKey }.toSet()
-            val removed = previous.values.filter {
+            val syncTracks = manifest.tracks.take(MAX_REMOTE_PLAYLIST_TRACKS)
+            val incomingKeys = syncTracks.map { it.occurrenceKey }.toSet()
+            val archivalAllowed = manifest.allowsDestructiveArchival
+            val removed = if (archivalAllowed) previous.values.filter {
                 it.state == DynamicPlaylistEntryState.ACTIVE && it.occurrenceKey !in incomingKeys
-            }
+            } else emptyList()
             removed.forEach { old ->
                 playlistDao.updateEntry(old.copy(state = DynamicPlaylistEntryState.ARCHIVED, archivedAt = now))
             }
@@ -325,7 +325,7 @@ class BatchJobRepository(
             var reactivated = 0
             val downloadEntryIds = mutableListOf<Long>()
 
-            manifest.tracks.forEach { track ->
+            syncTracks.forEach { track ->
                 val old = previous[track.occurrenceKey]
                 if (old == null) {
                     while (nextCustomPosition in occupiedCustomPositions) nextCustomPosition++
@@ -387,7 +387,7 @@ class BatchJobRepository(
                     canonicalUrl = manifest.identity.canonicalUrl,
                     displayName = manifest.metadata.title,
                     updatedAt = now,
-                    lastSuccessfulSyncAt = now,
+                    lastSuccessfulSyncAt = if (archivalAllowed) now else playlist.lastSuccessfulSyncAt,
                 ),
             )
 
@@ -434,6 +434,7 @@ class BatchJobRepository(
                 reactivatedOccurrences = reactivated,
                 archivedOccurrences = removed.size,
                 downloadJob = syncJob,
+                archivalSkipped = !archivalAllowed,
             )
         }
 
@@ -448,16 +449,21 @@ class BatchJobRepository(
     }
 
     private fun validateSyncManifest(manifest: PlaylistManifest) {
-        require(manifest.completeness == ManifestCompleteness.COMPLETE &&
-            manifest.paginationComplete && manifest.incompleteReason == null
-        ) { "An incomplete playlist manifest cannot change local playlist data." }
+        require(manifest.isImportable) {
+            "The provider returned no usable tracks; no local changes were made."
+        }
         require(manifest.metadata.title.isNotBlank() &&
             manifest.identity.playlistId.isNotBlank() && manifest.identity.canonicalUrl.isNotBlank()
         ) { "Playlist identity and title must not be blank." }
         require(manifest.tracks.isNotEmpty()) { "The provider returned an empty playlist; no local changes were made." }
-        require(manifest.observedTrackCount == manifest.tracks.size &&
-            (manifest.declaredTrackCount == null || manifest.declaredTrackCount == manifest.tracks.size)
-        ) { "The manifest track count is inconsistent; no local changes were made." }
+        require(manifest.observedTrackCount >= manifest.tracks.size) {
+            "The observed count cannot be smaller than the valid occurrence list."
+        }
+        if (manifest.allowsDestructiveArchival) {
+            require(manifest.observedTrackCount == manifest.tracks.size &&
+                (manifest.declaredTrackCount == null || manifest.declaredTrackCount == manifest.tracks.size)
+            ) { "The complete manifest count is inconsistent; no local changes were made." }
+        }
         require(manifest.tracks.map { it.sourcePosition } == manifest.tracks.indices.toList()) {
             "Manifest source positions are not a complete ordering."
         }
