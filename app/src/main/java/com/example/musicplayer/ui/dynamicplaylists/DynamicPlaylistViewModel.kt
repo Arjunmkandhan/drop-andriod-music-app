@@ -244,6 +244,7 @@ class DynamicPlaylistViewModel(
             } finally {
                 _syncingPlaylistIds.value = _syncingPlaylistIds.value - playlistId
                 _syncPhases.value = _syncPhases.value - playlistId
+                refreshMaintenance(playlistId)
             }
         }
     }
