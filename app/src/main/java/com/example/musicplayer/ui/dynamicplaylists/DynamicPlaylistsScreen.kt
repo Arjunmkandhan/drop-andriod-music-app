@@ -697,11 +697,26 @@ private fun JobSummary(job: BatchJobEntity, items: List<BatchJobItemEntity>) {
     val total = items.size
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Latest import", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            val active = items.count {
+                it.status == BatchJobItemStatus.MATCHING ||
+                    it.status == BatchJobItemStatus.DOWNLOADING ||
+                    it.status == BatchJobItemStatus.QUEUED
+            }
+            val waiting = items.count {
+                it.status == BatchJobItemStatus.PENDING ||
+                    it.status == BatchJobItemStatus.RETRY_WAIT
+            }
+            val awaitingSelection = items.count { it.status == BatchJobItemStatus.AWAITING_SELECTION }
+            Text("Playlist download progress", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(job.status.displayName(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-            Text("$completed of $total tracks downloaded • $failed failed", style = MaterialTheme.typography.bodySmall)
+            Text("$completed of $total tracks downloaded • $active active • $waiting waiting • $failed failed",
+                style = MaterialTheme.typography.bodySmall)
+            if (awaitingSelection > 0) {
+                Text("$awaitingSelection track(s) need a YouTube match selection below.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
             androidx.compose.material3.LinearProgressIndicator(
-                progress = if (total == 0) 0f else completed.toFloat() / total,
+                progress = if (total == 0) 0f else (completed + failed + items.count { it.status == BatchJobItemStatus.SKIPPED || it.status == BatchJobItemStatus.CANCELLED }).toFloat() / total,
                 modifier = Modifier.fillMaxWidth(),
             )
             Text("Parallel downloads: ${job.concurrencyLimit} • Format: ${job.formatPreference}", style = MaterialTheme.typography.labelSmall)
