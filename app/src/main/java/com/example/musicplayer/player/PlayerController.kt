@@ -26,6 +26,7 @@ class PlayerController(context: Context) : AutoCloseable {
     private var queuedModels: List<MediaItemModel> = emptyList()
     private var defaultShuffleEnabled = false
     private var defaultRepeatMode = Player.REPEAT_MODE_OFF
+    private var activePlaylistQueueId: Long? = null
 
     private val _currentMediaItem = MutableStateFlow<MediaItemModel?>(null)
     val currentMediaItem: StateFlow<MediaItemModel?> = _currentMediaItem.asStateFlow()
@@ -81,6 +82,79 @@ class PlayerController(context: Context) : AutoCloseable {
             play()
             publishState()
         }
+    }
+
+    /** Starts a queue owned by a user-created playlist. */
+    fun playPlaylistQueue(
+        playlistId: Long,
+        items: List<MediaItemModel>,
+        startIndex: Int = 0,
+        shuffle: Boolean = false,
+    ) {
+        activePlaylistQueueId = playlistId
+        if (items.isEmpty()) {
+            clearQueue()
+            return
+        }
+        playQueue(items, startIndex, shuffle)
+        activePlaylistQueueId = playlistId
+    }
+
+    /**
+     * Rebuilds only the queue associated with [playlistId].
+     * Preserve the current item's identity and position when it remains in the playlist.
+     * If it was removed, resume from the next surviving old item, then the nearest previous
+     * item, or the first item of the new list. Playback, shuffle, and repeat state are retained.
+     */
+    fun reconcilePlaylistQueue(playlistId: Long, updatedItems: List<MediaItemModel>) {
+        if (activePlaylistQueueId != playlistId) return
+        val player = controller ?: return
+        val oldQueue = queuedModels
+        val oldIndex = player.currentMediaItemIndex
+        val oldCurrentId = player.currentMediaItem?.mediaId?.toLongOrNull()
+        val oldPosition = player.currentPosition.coerceAtLeast(0L)
+        val wasPlaying = player.isPlaying
+        val wasShuffle = player.shuffleModeEnabled
+        val repeat = player.repeatMode
+
+        if (updatedItems.isEmpty()) {
+            clearQueue()
+            return
+        }
+
+        val updatedIds = updatedItems.map { it.id }.toSet()
+        val targetId = oldCurrentId?.takeIf { it in updatedIds }
+            ?: (oldIndex + 1 until oldQueue.size).asSequence()
+                .map { oldQueue[it].id }
+                .firstOrNull { it in updatedIds }
+            ?: (oldIndex - 1 downTo 0).asSequence()
+                .map { oldQueue[it].id }
+                .firstOrNull { it in updatedIds }
+            ?: updatedItems.first().id
+        val targetIndex = updatedItems.indexOfFirst { it.id == targetId }.coerceAtLeast(0)
+        val resumePosition = if (oldCurrentId == targetId) oldPosition else 0L
+
+        queuedModels = updatedItems
+        _activeQueue.value = updatedItems
+        player.shuffleModeEnabled = false
+        player.setMediaItems(updatedItems.map { it.toPlayableMediaItem() }, targetIndex, resumePosition)
+        player.repeatMode = repeat
+        player.shuffleModeEnabled = wasShuffle
+        player.prepare()
+        if (wasPlaying) player.play() else player.pause()
+        publishState()
+        activePlaylistQueueId = playlistId
+    }
+
+    private fun clearQueue() {
+        activePlaylistQueueId = null
+        queuedModels = emptyList()
+        _activeQueue.value = emptyList()
+        controller?.clearMediaItems()
+        _currentMediaItem.value = null
+        _currentPositionMs.value = 0L
+        _durationMs.value = 0L
+        _isPlaying.value = false
     }
 
     fun playNext(item: MediaItemModel) {
