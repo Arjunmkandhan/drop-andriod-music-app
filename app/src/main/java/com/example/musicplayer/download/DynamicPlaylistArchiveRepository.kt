@@ -40,8 +40,7 @@ class DynamicPlaylistArchiveRepository(
         media.forEach { item ->
             if (item.mediaType !in access.accessibleTypes) return@forEach
             if (database.dynamicPlaylistDao().countOtherPlaylistMappings(item.id, playlistId) > 0 ||
-                database.mediaDao().countOrdinaryPlaylistReferences(item.id) > 0 ||
-                database.batchJobDao().countBatchOutputReferences(item.id) > 0
+                database.mediaDao().countOrdinaryPlaylistReferences(item.id) > 0
             ) shared++
             if (fullAccess) {
                 val file = File(item.filePath)
