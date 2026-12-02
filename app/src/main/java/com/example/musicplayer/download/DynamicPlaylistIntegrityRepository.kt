@@ -17,11 +17,15 @@ data class DynamicPlaylistIntegrityReport(
 )
 
 /** Read-only integrity diagnostics. Missing or inaccessible storage never deletes Room metadata. */
-class DynamicPlaylistIntegrityRepository(\n    private val database: AppDatabase,\n    private val storageScanner: StorageScanner,\n) {
+class DynamicPlaylistIntegrityRepository(
+    private val database: AppDatabase,
+    private val storageScanner: StorageScanner,
+) {
     suspend fun inspectPlaylist(playlistId: Long): DynamicPlaylistIntegrityReport {
         val playlist = database.dynamicPlaylistDao().getPlaylist(playlistId)
             ?: return DynamicPlaylistIntegrityReport(DynamicPlaylistFolderAvailability.UNKNOWN, 0, 0, 0, false)
-        val folderState = if (storageScanner.storageAccess().canScan) folderAvailability(File(playlist.directoryPath))\n            else DynamicPlaylistFolderAvailability.UNKNOWN
+        val folderState = if (storageScanner.storageAccess().canScan) folderAvailability(File(playlist.directoryPath))
+            else DynamicPlaylistFolderAvailability.UNKNOWN
         val entries = database.dynamicPlaylistDao().getEntriesIncludingArchived(playlistId)
         val invalidLinks = entries.count { entry ->
             val id = entry.mediaId
