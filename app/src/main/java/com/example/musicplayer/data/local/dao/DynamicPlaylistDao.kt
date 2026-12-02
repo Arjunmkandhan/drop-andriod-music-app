@@ -37,6 +37,9 @@ interface DynamicPlaylistDao {
     @Query("SELECT * FROM dynamic_playlists ORDER BY created_at DESC, playlist_id DESC")
     fun observePlaylists(): Flow<List<DynamicPlaylistEntity>>
 
+    @Query("SELECT * FROM dynamic_playlists ORDER BY created_at DESC, playlist_id DESC")
+    suspend fun getAllPlaylists(): List<DynamicPlaylistEntity>
+
     @Query("DELETE FROM dynamic_playlists WHERE playlist_id = :playlistId")
     suspend fun deletePlaylist(playlistId: Long)
 
@@ -66,6 +69,12 @@ interface DynamicPlaylistDao {
             "AND playlist_id != :excludingPlaylistId",
     )
     suspend fun countOtherPlaylistMappings(mediaId: Long, excludingPlaylistId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM dynamic_playlist_entries WHERE media_id = :mediaId AND entry_id != :excludingEntryId")
+    suspend fun countOtherOccurrenceMappings(mediaId: Long, excludingEntryId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM dynamic_playlist_entries WHERE media_id = :mediaId")
+    suspend fun countAllOccurrenceMappings(mediaId: Long): Int
 
     @Query(
         "SELECT COUNT(*) FROM dynamic_playlist_entries WHERE media_id = :mediaId " +
