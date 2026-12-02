@@ -72,6 +72,10 @@ class DynamicPlaylistArchiveRepository(
         var detached = 0
         var failed = 0
         for (entry in archived) {
+            if (database.batchJobDao().isEntryInActiveJob(entry.entryId)) {
+                failed++
+                continue
+            }
             val mediaId = entry.mediaId
             if (mediaId == null) {
                 removed += removeArchivedMapping(playlistId, entry.entryId)
@@ -108,6 +112,8 @@ class DynamicPlaylistArchiveRepository(
                     val current = database.dynamicPlaylistDao().getEntry(entry.entryId)
                     if (current?.state != DynamicPlaylistEntryState.ARCHIVED) {
                         0
+                    } else if (database.batchJobDao().isEntryInActiveJob(entry.entryId)) {
+                        4
                     } else {
                         val stillShared = database.dynamicPlaylistDao().countOtherOccurrenceMappings(mediaId, entry.entryId) > 0 ||
                             database.mediaDao().countOrdinaryPlaylistReferences(mediaId) > 0
@@ -135,6 +141,7 @@ class DynamicPlaylistArchiveRepository(
                     1 -> { removed++; detached++ }
                     2 -> { removed++; deleted++ }
                     3 -> removed++ // The file was already missing; only its stale mapping was cleaned.
+                    4 -> failed++
                 }
             } catch (_: Exception) {
                 // If the file delete succeeded but the Room commit failed, the retained mapping makes retry safe.
@@ -146,7 +153,9 @@ class DynamicPlaylistArchiveRepository(
 
     private suspend fun removeArchivedMapping(playlistId: Long, entryId: Long): Int = database.withTransaction {
         val current = database.dynamicPlaylistDao().getEntry(entryId)
-        if (current?.state == DynamicPlaylistEntryState.ARCHIVED) {
+        if (current?.state == DynamicPlaylistEntryState.ARCHIVED &&
+            !database.batchJobDao().isEntryInActiveJob(entryId)
+        ) {
             database.dynamicPlaylistDao().deleteArchivedEntry(playlistId, entryId)
         } else {
             0
