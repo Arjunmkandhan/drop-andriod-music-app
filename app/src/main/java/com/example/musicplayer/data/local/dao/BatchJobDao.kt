@@ -231,6 +231,13 @@ interface BatchJobDao {
     )
     suspend fun countMismatchedJobEntryMappings(playlistId: Long): Int
 
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM batch_job_items items " +
+            "INNER JOIN batch_jobs jobs ON jobs.job_id = items.job_id " +
+            "WHERE items.entry_id = :entryId AND jobs.status IN ('QUEUED', 'RUNNING', 'PAUSED_RATE_LIMITED'))",
+    )
+    suspend fun isEntryInActiveJob(entryId: Long): Boolean
+
     @Query("SELECT COUNT(*) FROM batch_jobs")
     suspend fun countJobs(): Int
 
