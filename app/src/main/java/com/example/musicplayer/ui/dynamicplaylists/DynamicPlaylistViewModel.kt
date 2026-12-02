@@ -155,6 +155,8 @@ class DynamicPlaylistViewModel(
                         manifest = result.manifest,
                         error = if (
                             result.manifest.exceedsCurrentImportLimit() ||
+                            (result.manifest.observedTrackCount >= MAX_REMOTE_PLAYLIST_TRACKS &&
+                                !result.manifest.paginationComplete) ||
                             result.reason == com.example.musicplayer.data.source.ManifestIncompleteReason.EMBED_ITEM_CAP_REACHED
                         ) {
                             "The current limit is capped at $MAX_REMOTE_PLAYLIST_TRACKS songs per playlist. Support for 100+ songs is planned for a future update."
