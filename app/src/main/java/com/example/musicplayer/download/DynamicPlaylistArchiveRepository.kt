@@ -1,0 +1,91 @@
+package com.example.musicplayer.download
+
+import androidx.room.withTransaction
+import com.example.musicplayer.data.local.AppDatabase
+import java.io.File
+
+data class DynamicPlaylistArchiveStats(val archivedOccurrences: Int, val uniqueFiles: Int, val totalBytes: Long, val sharedFiles: Int, val missingFiles: Int)
+data class DynamicPlaylistPurgeResult(val removedOccurrences: Int, val deletedFiles: Int, val detachedSharedFiles: Int, val failedFiles: Int)
+
+/** Explicit cleanup; never deletes media outside the playlist directory or while another playlist references it. */
+class DynamicPlaylistArchiveRepository(private val database: AppDatabase) {
+    suspend fun preview(playlistId: Long): DynamicPlaylistArchiveStats {
+        val entries = database.dynamicPlaylistDao().getArchivedEntries(playlistId)
+        val media = entries.mapNotNull { it.mediaId }.distinct().mapNotNull { database.mediaDao().findById(it) }
+        var shared = 0
+        var missing = 0
+        media.forEach { item ->
+            if (isReferencedOutsidePlaylist(item.id, playlistId)) shared++
+            val file = File(item.filePath)
+            if (!file.exists() && nearestReadableAncestor(file) != null) missing++
+        }
+        return DynamicPlaylistArchiveStats(entries.size, media.size, media.sumOf { it.sizeBytes.coerceAtLeast(0L) }, shared, missing)
+    }
+
+    /** Invoke only after explicit user confirmation. Each occurrence is isolated for retryable partial cleanup. */
+    suspend fun purge(playlistId: Long): DynamicPlaylistPurgeResult {
+        val playlist = database.dynamicPlaylistDao().getPlaylist(playlistId)
+            ?: return DynamicPlaylistPurgeResult(0, 0, 0, 0)
+        val archived = database.dynamicPlaylistDao().getArchivedEntries(playlistId)
+        var removed = 0; var deleted = 0; var detached = 0; var failed = 0
+        for (entry in archived) {
+            val mediaId = entry.mediaId
+            if (mediaId == null) {
+                removed += database.withTransaction { database.dynamicPlaylistDao().deleteArchivedEntry(playlistId, entry.entryId) }
+                continue
+            }
+            val media = database.mediaDao().findById(mediaId)
+            if (media == null) {
+                removed += database.withTransaction { database.dynamicPlaylistDao().deleteArchivedEntry(playlistId, entry.entryId) }
+                continue
+            }
+            val file = File(media.filePath)
+            val ownedFile = isChildOf(file, File(playlist.directoryPath))
+            if (!file.exists() && nearestReadableAncestor(file) == null) { failed++; continue }
+            val shared = isReferencedOutsidePlaylist(mediaId, playlistId)
+            if (shared || !ownedFile) {
+                val count = database.withTransaction { database.dynamicPlaylistDao().deleteArchivedEntry(playlistId, entry.entryId) }
+                removed += count
+                if (shared) detached++
+                continue
+            }
+            try {
+                val fileDeleted = database.withTransaction {
+                    val stillShared = isReferencedOutsidePlaylist(mediaId, playlistId)
+                    if (stillShared) {
+                        database.dynamicPlaylistDao().deleteArchivedEntry(playlistId, entry.entryId)
+                        false
+                    } else {
+                        if (file.exists() && (!file.canWrite() || !file.delete())) {
+                            throw IllegalStateException("Could not delete the archived file. Check storage access and retry.")
+                        }
+                        val count = database.dynamicPlaylistDao().deleteArchivedEntry(playlistId, entry.entryId)
+                        if (count > 0 && !isReferencedOutsidePlaylist(mediaId, playlistId)) database.mediaDao().deleteById(mediaId)
+                        true
+                    }
+                }
+                removed++
+                if (fileDeleted) deleted++ else detached++
+            } catch (_: Exception) { failed++ }
+        }
+        return DynamicPlaylistPurgeResult(removed, deleted, detached, failed)
+    }
+
+    private suspend fun isReferencedOutsidePlaylist(mediaId: Long, playlistId: Long): Boolean =
+        database.dynamicPlaylistDao().countOtherPlaylistMappings(mediaId, playlistId) > 0 ||
+            database.mediaDao().countOrdinaryPlaylistReferences(mediaId) > 0
+
+    private fun isChildOf(file: File, directory: File): Boolean = runCatching {
+        val root = directory.canonicalFile.path.trimEnd(File.separatorChar) + File.separator
+        file.canonicalFile.path.startsWith(root)
+    }.getOrDefault(false)
+
+    private fun nearestReadableAncestor(file: File): File? {
+        var current = file.parentFile
+        while (current != null) {
+            if (current.exists()) return current.takeIf { it.isDirectory && it.canRead() }
+            current = current.parentFile
+        }
+        return null
+    }
+}
