@@ -217,6 +217,20 @@ interface BatchJobDao {
     )
     suspend fun claimItem(itemId: Long, now: Long): Int
 
+    @Query("SELECT * FROM batch_jobs ORDER BY created_at ASC")
+    suspend fun getAllJobs(): List<BatchJobEntity>
+
+    @Query("SELECT * FROM batch_job_items ORDER BY item_id ASC")
+    suspend fun getAllJobItems(): List<BatchJobItemEntity>
+
+    @Query(
+        "SELECT COUNT(*) FROM batch_job_items items " +
+            "INNER JOIN batch_jobs jobs ON jobs.job_id = items.job_id " +
+            "INNER JOIN dynamic_playlist_entries entries ON entries.entry_id = items.entry_id " +
+            "WHERE jobs.dynamic_playlist_id != entries.playlist_id",
+    )
+    suspend fun countMismatchedJobEntryMappings(): Int
+
     @Query("SELECT COUNT(*) FROM batch_jobs")
     suspend fun countJobs(): Int
 
