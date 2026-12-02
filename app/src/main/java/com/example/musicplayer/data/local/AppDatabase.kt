@@ -11,6 +11,7 @@ import com.example.musicplayer.data.local.dao.BatchJobDao
 import com.example.musicplayer.data.local.dao.DynamicPlaylistDao
 import com.example.musicplayer.data.local.dao.MediaDao
 import com.example.musicplayer.data.local.dao.PlaylistDao
+import com.example.musicplayer.data.local.dao.PlaybackHistoryDao
 import com.example.musicplayer.data.local.entity.BatchJobEntity
 import com.example.musicplayer.data.local.entity.BatchJobItemEntity
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntity
@@ -18,6 +19,7 @@ import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity
 import com.example.musicplayer.data.local.entity.MediaItemEntity
 import com.example.musicplayer.data.local.entity.PlaylistEntity
 import com.example.musicplayer.data.local.entity.PlaylistTrackCrossRef
+import com.example.musicplayer.data.local.entity.PlaybackHistoryEntity
 
 /** Single source of truth for the local library, custom playlists, and batch-job state. */
 @Database(
@@ -29,8 +31,9 @@ import com.example.musicplayer.data.local.entity.PlaylistTrackCrossRef
         DynamicPlaylistEntryEntity::class,
         BatchJobEntity::class,
         BatchJobItemEntity::class,
+        PlaybackHistoryEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -42,6 +45,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun dynamicPlaylistDao(): DynamicPlaylistDao
 
     abstract fun batchJobDao(): BatchJobDao
+
+    abstract fun playbackHistoryDao(): PlaybackHistoryDao
 
     companion object {
         private const val DATABASE_NAME = "music_player.db"
@@ -195,6 +200,28 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Additive v2 -> v3 migration for durable playback history snapshots. */
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `playback_history` (
+                        `history_id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `media_id` INTEGER NOT NULL,
+                        `file_path` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `artist` TEXT NOT NULL,
+                        `album` TEXT NOT NULL,
+                        `media_type` TEXT NOT NULL,
+                        `played_at` INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_playback_history_played_at` ON `playback_history` (`played_at`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_playback_history_media_id` ON `playback_history` (`media_id`)")
+            }
+        }
+
         @Volatile
         private var instance: AppDatabase? = null
 
@@ -206,7 +233,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DATABASE_NAME,
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }

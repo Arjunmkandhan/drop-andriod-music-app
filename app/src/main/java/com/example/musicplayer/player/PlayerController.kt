@@ -13,6 +13,9 @@ import com.example.musicplayer.data.local.entity.MediaItemModel
 import com.example.musicplayer.data.local.entity.MediaType
 import java.io.File
 import java.util.concurrent.CancellationException
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,6 +33,9 @@ class PlayerController(context: Context) : AutoCloseable {
 
     private val _currentMediaItem = MutableStateFlow<MediaItemModel?>(null)
     val currentMediaItem: StateFlow<MediaItemModel?> = _currentMediaItem.asStateFlow()
+    private val _playbackStarted = MutableSharedFlow<MediaItemModel>(extraBufferCapacity = 32, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    /** Emits meaningful item transitions only, not progress polling updates. */
+    val playbackStarted: SharedFlow<MediaItemModel> = _playbackStarted
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
     private val _currentPositionMs = MutableStateFlow(0L)
@@ -241,6 +247,13 @@ class PlayerController(context: Context) : AutoCloseable {
     }
 
     private val listener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            mediaItem?.let { item ->
+                queuedModels.firstOrNull { it.id.toString() == item.mediaId }?.let(_playbackStarted::tryEmit)
+            }
+            publishState()
+        }
+
         override fun onEvents(player: Player, events: Player.Events) = publishState()
     }
 

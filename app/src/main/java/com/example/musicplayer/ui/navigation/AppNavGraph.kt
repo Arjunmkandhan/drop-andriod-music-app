@@ -42,6 +42,8 @@ import com.example.musicplayer.ui.components.FullPlayerSheet
 import com.example.musicplayer.ui.components.MiniPlayerBar
 import com.example.musicplayer.ui.browse.BrowseScreen
 import com.example.musicplayer.ui.more.MoreScreen
+import com.example.musicplayer.ui.history.HistoryScreen
+import com.example.musicplayer.ui.history.HistoryViewModel
 import com.example.musicplayer.ui.linkimport.LinkImportScreen
 import com.example.musicplayer.ui.linkimport.LinkImportViewModel
 import com.example.musicplayer.ui.dynamicplaylists.DynamicPlaylistViewModel
@@ -73,6 +75,7 @@ private enum class TopTab(
 
 private const val ROUTE_PLAYLIST_DETAIL = "playlist_detail/{playlistId}"
 private const val ROUTE_SETTINGS = "more/settings"
+private const val ROUTE_HISTORY = "more/history"
 private const val ROUTE_ABOUT = "more/about"
 private const val ROUTE_LINK_IMPORT = "more/add-song"
 private const val ROUTE_YOUTUBE = "more/youtube"
@@ -93,6 +96,7 @@ fun AppNavGraph(
     youTubeViewModel: YouTubeViewModel,
     linkImportViewModel: LinkImportViewModel,
     dynamicPlaylistViewModel: DynamicPlaylistViewModel,
+    historyViewModel: HistoryViewModel,
     playerController: PlayerController,
     settingsRepository: AppSettingsRepository,
 ) {
@@ -238,7 +242,12 @@ fun AppNavGraph(
                     onYouTubeClick = { navController.navigate(ROUTE_YOUTUBE) },
                     onDownloadsClick = { navController.navigate(ROUTE_DOWNLOADS) },
                     onRemoteDownloadsClick = { navController.navigate(ROUTE_REMOTE_DOWNLOADS) },
+                    onHistoryClick = { navController.navigate(ROUTE_HISTORY) },
                 )
+            }
+
+            composable(ROUTE_HISTORY) {
+                HistoryScreen(viewModel = historyViewModel, onBack = { navController.popBackStack() })
             }
 
             composable(ROUTE_SETTINGS) {

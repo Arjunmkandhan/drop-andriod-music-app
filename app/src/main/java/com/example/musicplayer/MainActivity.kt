@@ -13,6 +13,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -34,6 +36,7 @@ import com.example.musicplayer.ui.settings.AppSettingsRepository
 import com.example.musicplayer.ui.settings.AppThemeMode
 import com.example.musicplayer.ui.youtube.YouTubeViewModel
 import com.example.musicplayer.ui.linkimport.LinkImportViewModel
+import com.example.musicplayer.ui.history.HistoryViewModel
 
 /**
  * Single-Activity Jetpack Compose host wiring Room repositories, Media3 [PlayerController],
@@ -85,6 +88,18 @@ class MainActivity : ComponentActivity() {
                         ) == PackageManager.PERMISSION_GRANTED
                         if (!granted) {
                             notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    }
+                }
+
+                val historyViewModel: HistoryViewModel = viewModel(
+                    factory = HistoryViewModel.factory(database.playbackHistoryDao()),
+                )
+
+                LaunchedEffect(playerController, historyViewModel) {
+                    playerController.playbackStarted.collect { item ->
+                        withContext(Dispatchers.IO) {
+                            historyViewModel.recordPlayback(item)
                         }
                     }
                 }
@@ -141,6 +156,7 @@ class MainActivity : ComponentActivity() {
                         youTubeViewModel = youTubeViewModel,
                         linkImportViewModel = linkImportViewModel,
                         dynamicPlaylistViewModel = dynamicPlaylistViewModel,
+                        historyViewModel = historyViewModel,
                         playerController = playerController,
                         settingsRepository = settingsRepository,
                     )

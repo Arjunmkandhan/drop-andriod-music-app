@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +38,7 @@ fun MoreScreen(
     onYouTubeClick: () -> Unit,
     onDownloadsClick: () -> Unit,
     onRemoteDownloadsClick: () -> Unit,
+    onHistoryClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -55,6 +57,12 @@ fun MoreScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        MoreDestinationRow(
+            icon = Icons.Rounded.History,
+            title = "History",
+            subtitle = "Songs and videos you recently played",
+            onClick = onHistoryClick,
+        )
         MoreDestinationRow(
             icon = Icons.Rounded.OndemandVideo,
             title = "YouTube",
