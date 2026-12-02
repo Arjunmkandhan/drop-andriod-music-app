@@ -6,6 +6,7 @@ on:
       - main
       - "release/**"
       - "feat/batch-dynamic-playlists"
+      - "fix/**"
   pull_request:
     branches:
       - main
