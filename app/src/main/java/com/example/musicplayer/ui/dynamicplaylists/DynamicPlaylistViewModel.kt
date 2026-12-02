@@ -147,7 +147,12 @@ class DynamicPlaylistViewModel(
                     is PlaylistParseResult.Incomplete -> _preview.value = PlaylistPreviewState(
                         url = input,
                         manifest = result.manifest,
-                        error = "The provider returned an incomplete playlist (${result.reason}). Import is disabled to protect your existing playlist.",
+                        error = when (result.reason) {
+                            com.example.musicplayer.data.source.ManifestIncompleteReason.EMBED_ITEM_CAP_REACHED ->
+                                "Spotify's public embed only exposed a limited track list. The complete playlist could not be verified, so import is disabled. Try a smaller public playlist; no tracks have been imported."
+                            else ->
+                                "The provider returned an incomplete playlist (${result.reason}). The app requires a complete track list before importing; no playlist data has been changed."
+                        },
                     )
                     is PlaylistParseResult.Failure -> _preview.value = PlaylistPreviewState(
                         url = input,
