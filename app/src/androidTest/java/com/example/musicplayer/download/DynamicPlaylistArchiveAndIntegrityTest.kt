@@ -111,6 +111,37 @@ class DynamicPlaylistArchiveAndIntegrityTest {
         assertNotNull(database.dynamicPlaylistDao().getPlaylist(playlistId))
     }
 
+    @Test fun partialPurgeRemovesSuccessfulFileAndRetainsFailedOccurrenceForRetry() = runBlocking {
+        val playlistId = playlist("partial")
+        val goodFile = File(root, "good.mp3").apply { writeBytes(byteArrayOf(1)) }
+        val badDirectory = File(root, "bad.mp3").apply { mkdirs() }
+        File(badDirectory, "child").writeText("keep")
+        val goodMedia = media(goodFile)
+        val badMedia = media(badDirectory)
+        val goodEntry = entry(playlistId, goodMedia, "good", DynamicPlaylistEntryState.ARCHIVED)
+        val badEntry = entry(playlistId, badMedia, "bad", DynamicPlaylistEntryState.ARCHIVED)
+
+        val result = archive.purge(playlistId)
+
+        assertEquals(1, result.deletedFiles)
+        assertEquals(1, result.failedFiles)
+        assertFalse(goodFile.exists())
+        assertNull(database.dynamicPlaylistDao().getEntry(goodEntry))
+        assertNotNull(database.dynamicPlaylistDao().getEntry(badEntry))
+        assertTrue(badDirectory.exists())
+    }
+
+    @Test fun successfulFullScanCanReportMissingFolderButNeverDeletesMetadata() = runBlocking {
+        val missingFolder = File(root, "full-scan-missing")
+        val playlistId = playlist("full-scan", missingFolder)
+        val report = DynamicPlaylistIntegrityRepository(database).inspectAfterFullScan(
+            StorageScanner.StorageAccess(true, true),
+            LibraryScanMode.FULL,
+        )
+        assertEquals(DynamicPlaylistFolderAvailability.MISSING, report?.single()?.second?.folderAvailability)
+        assertNotNull(database.dynamicPlaylistDao().getPlaylist(playlistId))
+    }
+
     private suspend fun playlist(name: String, directory: File = root): Long {
         val now = System.currentTimeMillis()
         return database.dynamicPlaylistDao().insertPlaylist(DynamicPlaylistEntity(
