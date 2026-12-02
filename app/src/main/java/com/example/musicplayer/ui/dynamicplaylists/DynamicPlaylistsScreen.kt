@@ -17,6 +17,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material3.Checkbox
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -83,6 +85,9 @@ fun DynamicPlaylistsScreen(
     val preview by viewModel.preview.collectAsState()
     val message by viewModel.message.collectAsState()
     var showImport by remember { mutableStateOf(false) }
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedPlaylistIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var showDeleteConfirmation by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(message) {
@@ -102,6 +107,12 @@ fun DynamicPlaylistsScreen(
                     }
                 },
                 actions = {
+                    if (playlists.isNotEmpty()) {
+                        TextButton(onClick = {
+                            selectionMode = !selectionMode
+                            selectedPlaylistIds = emptySet()
+                        }) { Text(if (selectionMode) "Cancel" else "Select") }
+                    }
                     IconButton(onClick = { showImport = true }) {
                         Icon(Icons.Rounded.Link, contentDescription = "Import remote playlist")
                     }
@@ -137,18 +148,73 @@ fun DynamicPlaylistsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 item {
-                    Text(
-                        "Your remote playlists",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            if (selectionMode) "${selectedPlaylistIds.size} selected" else "Your remote playlists",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        if (selectionMode) {
+                            TextButton(
+                                onClick = { selectedPlaylistIds = if (selectedPlaylistIds.size == playlists.size) emptySet() else playlists.map { it.playlistId }.toSet() },
+                            ) { Text(if (selectedPlaylistIds.size == playlists.size) "Clear all" else "Select all") }
+                        }
+                    }
+                    if (selectionMode && selectedPlaylistIds.isNotEmpty()) {
+                        Button(onClick = { showDeleteConfirmation = true }, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Rounded.Delete, contentDescription = null)
+                            Spacer(Modifier.size(8.dp))
+                            Text("Delete ${selectedPlaylistIds.size} selected")
+                        }
+                    }
                 }
                 items(playlists, key = { it.playlistId }) { playlist ->
                     val latest = jobs.filter { it.dynamicPlaylistId == playlist.playlistId }.maxByOrNull { it.createdAt }
-                    DynamicPlaylistCard(playlist, latest) { onPlaylistClick(playlist.playlistId) }
+                    DynamicPlaylistCard(
+                        playlist = playlist,
+                        latestJob = latest,
+                        selectionMode = selectionMode,
+                        selected = playlist.playlistId in selectedPlaylistIds,
+                        onToggleSelection = {
+                            selectedPlaylistIds = if (playlist.playlistId in selectedPlaylistIds) {
+                                selectedPlaylistIds - playlist.playlistId
+                            } else selectedPlaylistIds + playlist.playlistId
+                        },
+                        onClick = { onPlaylistClick(playlist.playlistId) },
+                    )
                 }
             }
         }
+    }
+
+    if (showDeleteConfirmation) {
+        val selectedNames = playlists.filter { it.playlistId in selectedPlaylistIds }.map { it.displayName }
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmation = false },
+            title = { Text("Delete selected remote playlists?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("This permanently removes ${selectedPlaylistIds.size} playlist(s), their imported track records, and their batch-job history.")
+                    Text("Downloaded audio files are not automatically deleted.")
+                    selectedNames.take(5).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                    if (selectedNames.size > 5) Text("And ${selectedNames.size - 5} more…")
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val ids = selectedPlaylistIds
+                    showDeleteConfirmation = false
+                    selectionMode = false
+                    selectedPlaylistIds = emptySet()
+                    viewModel.deleteRemotePlaylists(ids)
+                }) { Text("Delete permanently") }
+            },
+            dismissButton = { TextButton(onClick = { showDeleteConfirmation = false }) { Text("Cancel") } },
+        )
     }
 
     if (showImport) {
@@ -171,15 +237,23 @@ fun DynamicPlaylistsScreen(
 private fun DynamicPlaylistCard(
     playlist: DynamicPlaylistEntity,
     latestJob: BatchJobEntity?,
+    selectionMode: Boolean,
+    selected: Boolean,
+    onToggleSelection: () -> Unit,
     onClick: () -> Unit,
 ) {
     Card(
-        onClick = onClick,
+        onClick = { if (selectionMode) onToggleSelection() else onClick() },
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(playlist.displayName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(playlist.displayName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                if (selectionMode) {
+                    Checkbox(checked = selected, onCheckedChange = { onToggleSelection() })
+                }
+            }
             Text(
                 "${providerLabel(playlist.provider)} • ${latestJob?.status?.displayName() ?: "Not imported yet"}",
                 style = MaterialTheme.typography.bodySmall,
