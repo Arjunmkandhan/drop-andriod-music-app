@@ -248,6 +248,38 @@ class DynamicPlaylistViewModel(
         }
     }
 
+    fun refreshMaintenance(playlistId: Long) {
+        viewModelScope.launch {
+            runCatching { archiveRepository.preview(playlistId) }
+                .onSuccess { _archiveStats.value = _archiveStats.value + (playlistId to it) }
+            runCatching { integrityRepository.inspectPlaylist(playlistId) }
+                .onSuccess { _integrityReports.value = _integrityReports.value + (playlistId to it) }
+        }
+    }
+
+    /** Called only from the confirmation dialog's affirmative action. */
+    fun purgeArchived(playlistId: Long) {
+        viewModelScope.launch {
+            runCatching { archiveRepository.purge(playlistId) }
+                .onSuccess { result ->
+                    _message.value = "Archive cleanup: ${result.removedOccurrences} entries removed, " +
+                        "${result.deletedFiles} files deleted, ${result.detachedSharedFiles} shared files retained." +
+                        if (result.failedFiles > 0) " ${result.failedFiles} items need retry." else ""
+                    refreshMaintenance(playlistId)
+                }
+                .onFailure { _message.value = it.message ?: "Could not purge archived tracks." }
+        }
+    }
+
+    fun recreatePlaylistFolder(playlistId: Long) {
+        viewModelScope.launch {
+            val restored = runCatching { integrityRepository.recreatePlaylistFolder(playlistId) }.getOrDefault(false)
+            _message.value = if (restored) "Playlist folder is available again." else
+                "Could not recreate the playlist folder. Check storage permission and the app music folder."
+            refreshMaintenance(playlistId)
+        }
+    }
+
     fun updatePlaylistPreferences(
         playlistId: Long,
         orderedEnabled: Boolean,
