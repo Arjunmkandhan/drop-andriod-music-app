@@ -227,25 +227,56 @@ class BatchJobRepository(
                     "One or more selected occurrences do not belong to this playlist."
                 }
             }
+            val entriesToQueue = activeEntries.filter { entryIds == null || it.entryId in entryIds }
+                .filter { entry ->
+                    if (entryIds != null) {
+                        true
+                    } else {
+                        val mediaIsValid = isMediaStillValid(entry.mediaId)
+                        if (!mediaIsValid && entry.mediaId != null) {
+                            playlistDao.updateEntry(entry.copy(mediaId = null))
+                        }
+                        !mediaIsValid
+                    }
+                }
             val latestJob = database.batchJobDao().findLatestJob(playlist.playlistId, kind)
             val requestedEntryIds = entryIds ?: activeEntries.map { it.entryId }.toSet()
             val latestEntryIds = latestJob?.let {
                 database.batchJobDao().getJobItems(it.jobId).map { item -> item.entryId }.toSet()
             }
-            if (latestJob != null && latestEntryIds == requestedEntryIds &&
+
+            if (entriesToQueue.isEmpty()) {
+                if (latestJob != null && latestEntryIds == requestedEntryIds) {
+                    latestJob
+                } else {
+                    val completedNoOp = BatchJobEntity(
+                        jobId = UUID.randomUUID().toString(),
+                        dynamicPlaylistId = playlist.playlistId,
+                        kind = kind,
+                        status = BatchJobStatus.COMPLETED,
+                        concurrencyLimit = concurrencyLimit,
+                        maxItemAttempts = maxItemAttempts,
+                        formatPreference = formatPreference,
+                        createdAt = now,
+                        updatedAt = now,
+                        lastError = null,
+                    )
+                    database.batchJobDao().insertJob(completedNoOp)
+                    completedNoOp
+                }
+            } else if (latestJob != null && latestEntryIds == requestedEntryIds &&
                 latestJob.status in setOf(BatchJobStatus.FAILED, BatchJobStatus.COMPLETED_WITH_ERRORS) &&
                 entryIds == null
             ) {
-                database.batchJobDao().resetItemsForJobRestart(latestJob.jobId)
+                database.batchJobDao().resetItemsForRetry(
+                    latestJob.jobId,
+                    entriesToQueue.map { it.entryId },
+                )
                 database.batchJobDao().updateJobStatus(
                     latestJob.jobId, BatchJobStatus.QUEUED, now, null,
                 )
                 restartedExistingJob = true
                 latestJob.copy(status = BatchJobStatus.QUEUED, updatedAt = now, lastError = null)
-            } else if (latestJob != null && latestEntryIds == requestedEntryIds &&
-                latestJob.status == BatchJobStatus.COMPLETED
-            ) {
-                latestJob
             } else {
                 val jobId = UUID.randomUUID().toString()
                 val newJob = BatchJobEntity(
@@ -260,8 +291,7 @@ class BatchJobRepository(
                     updatedAt = now,
                     lastError = null,
                 )
-                val entries = activeEntries.filter { entryIds == null || it.entryId in entryIds }
-                val items = entries.map { entry ->
+                val items = entriesToQueue.map { entry ->
                     BatchJobItemEntity(
                         jobId = jobId,
                         entryId = entry.entryId,
@@ -363,7 +393,6 @@ class BatchJobRepository(
                         ),
                     )
                     added++
-                    downloadEntryIds += id
                 } else {
                     val wasArchived = old.state == DynamicPlaylistEntryState.ARCHIVED
                     val restoredCustomPosition = if (wasArchived && old.customPosition in occupiedCustomPositions) {
@@ -387,10 +416,16 @@ class BatchJobRepository(
                             lastSeenInRemoteAt = now,
                         ),
                     )
-                    if (wasArchived) {
-                        reactivated++
-                        if (old.mediaId == null) downloadEntryIds += old.entryId
+                    if (wasArchived) reactivated++
+                }
+            }
+
+            playlistDao.getActiveEntries(playlistId).forEach { entry ->
+                if (!isMediaStillValid(entry.mediaId)) {
+                    if (entry.mediaId != null) {
+                        playlistDao.updateEntry(entry.copy(mediaId = null))
                     }
+                    downloadEntryIds += entry.entryId
                 }
             }
 
@@ -458,6 +493,12 @@ class BatchJobRepository(
             ?: throw IllegalArgumentException("Committed batch job does not exist.")
         require(job.status == BatchJobStatus.QUEUED) { "Only a queued batch job can be enqueued." }
         enqueue(jobId)
+    }
+
+    private suspend fun isMediaStillValid(mediaId: Long?): Boolean {
+        if (mediaId == null) return false
+        val media = database.mediaDao().findById(mediaId) ?: return false
+        return isReadableNonEmptyMediaFile(media.filePath)
     }
 
     private fun validateSyncManifest(manifest: PlaylistManifest) {

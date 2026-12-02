@@ -185,6 +185,14 @@ interface BatchJobDao {
     )
     suspend fun resetItemsForJobRestart(jobId: String)
 
+    /** Retry only entries whose local media was found missing or unreadable. */
+    @Query(
+        "UPDATE batch_job_items SET status = 'QUEUED', attempt_count = 0, " +
+            "last_error_code = NULL, last_error_message = NULL, next_retry_at = NULL " +
+            "WHERE job_id = :jobId AND entry_id IN (:entryIds) AND status != 'SUCCEEDED'",
+    )
+    suspend fun resetItemsForRetry(jobId: String, entryIds: List<Long>)
+
     @Query(
         "UPDATE batch_job_items SET status = 'QUEUED', next_retry_at = NULL " +
             "WHERE job_id = :jobId AND status = 'DOWNLOADING'",
