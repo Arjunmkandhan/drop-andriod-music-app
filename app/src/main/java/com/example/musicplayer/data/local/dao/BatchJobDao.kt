@@ -181,7 +181,7 @@ interface BatchJobDao {
     @Query(
         "UPDATE batch_job_items SET status = 'QUEUED', attempt_count = 0, " +
             "last_error_code = NULL, last_error_message = NULL, next_retry_at = NULL " +
-            "WHERE job_id = :jobId AND status IN ('PENDING', 'QUEUED', 'DOWNLOADING', 'RETRY_WAIT', 'FAILED')",
+            "WHERE job_id = :jobId AND status != 'SUCCEEDED'",
     )
     suspend fun resetItemsForJobRestart(jobId: String)
 

@@ -111,6 +111,7 @@ class BatchJobRepository(
 
         val importTracks = manifest.tracks.take(MAX_REMOTE_PLAYLIST_TRACKS)
         val now = System.currentTimeMillis()
+        var restartedExistingJob = false
         val playlistDao = database.dynamicPlaylistDao()
         val job = database.withTransaction {
             val existing = playlistDao.findBySource(
@@ -227,14 +228,22 @@ class BatchJobRepository(
                 }
             }
             val latestJob = database.batchJobDao().findLatestJob(playlist.playlistId, kind)
-            if (latestJob != null &&
-                latestJob.status in setOf(
-                    BatchJobStatus.COMPLETED,
-                    BatchJobStatus.COMPLETED_WITH_ERRORS,
-                    BatchJobStatus.FAILED,
-                ) &&
-                database.batchJobDao().getJobItems(latestJob.jobId).map { it.entryId }.toSet() ==
-                    (entryIds ?: activeEntries.map { it.entryId }.toSet())
+            val requestedEntryIds = entryIds ?: activeEntries.map { it.entryId }.toSet()
+            val latestEntryIds = latestJob?.let {
+                database.batchJobDao().getJobItems(it.jobId).map { item -> item.entryId }.toSet()
+            }
+            if (latestJob != null && latestEntryIds == requestedEntryIds &&
+                latestJob.status in setOf(BatchJobStatus.FAILED, BatchJobStatus.COMPLETED_WITH_ERRORS) &&
+                entryIds == null
+            ) {
+                database.batchJobDao().resetItemsForJobRestart(latestJob.jobId)
+                database.batchJobDao().updateJobStatus(
+                    latestJob.jobId, BatchJobStatus.QUEUED, now, null,
+                )
+                restartedExistingJob = true
+                latestJob.copy(status = BatchJobStatus.QUEUED, updatedAt = now, lastError = null)
+            } else if (latestJob != null && latestEntryIds == requestedEntryIds &&
+                latestJob.status == BatchJobStatus.COMPLETED
             ) {
                 latestJob
             } else {
@@ -279,7 +288,10 @@ class BatchJobRepository(
             job.status == BatchJobStatus.RUNNING ||
             job.status == BatchJobStatus.PAUSED_RATE_LIMITED
         ) {
-            enqueue(job.jobId)
+            enqueue(
+                job.jobId,
+                if (restartedExistingJob) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
+            )
         }
         return job
     }

@@ -84,15 +84,9 @@ sealed interface PlaylistParseResult {
 const val MAX_REMOTE_PLAYLIST_TRACKS = 100
 
 fun PlaylistManifest.exceedsCurrentImportLimit(): Boolean =
-    tracks.size > MAX_REMOTE_PLAYLIST_TRACKS
-
-val PlaylistManifest.isImportable: Boolean
-    get() = tracks.isNotEmpty()
-
-val PlaylistManifest.allowsDestructiveArchival: Boolean
-    get() = completeness == ManifestCompleteness.COMPLETE &&
-        paginationComplete && incompleteReason == null &&
-        tracks.size <= MAX_REMOTE_PLAYLIST_TRACKS
+    tracks.size > MAX_REMOTE_PLAYLIST_TRACKS ||
+        observedTrackCount > MAX_REMOTE_PLAYLIST_TRACKS ||
+        (declaredTrackCount ?: 0) > MAX_REMOTE_PLAYLIST_TRACKS
 
 /** Provider-specific implementations return metadata only; stream URLs are never resolved here. */
 interface PlaylistSourceParser {
