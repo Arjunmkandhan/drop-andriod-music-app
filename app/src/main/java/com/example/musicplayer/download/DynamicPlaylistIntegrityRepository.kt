@@ -20,7 +20,9 @@ data class DynamicPlaylistIntegrityReport(
 class DynamicPlaylistIntegrityRepository(
     private val database: AppDatabase,
     private val storageScanner: StorageScanner,
+    private val storageAccessOverride: StorageScanner.StorageAccess? = null,
 ) {
+    private fun storageAccess() = storageAccessOverride ?: storageScanner.storageAccess()
     suspend fun inspectPlaylist(playlistId: Long): DynamicPlaylistIntegrityReport {
         val playlist = database.dynamicPlaylistDao().getPlaylist(playlistId)
             ?: return DynamicPlaylistIntegrityReport(DynamicPlaylistFolderAvailability.UNKNOWN, 0, 0, 0, false)
