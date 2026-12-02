@@ -37,6 +37,9 @@ class DynamicPlaylistArchiveRepository(
             ?: return DynamicPlaylistPurgeResult(0, 0, 0, 0)
         val access = storageAccess()
         val archived = database.dynamicPlaylistDao().getArchivedEntries(playlistId)
+        if (storageAccessOverride == null && !storageScanner.hasFullStorageAccess()) {
+            return DynamicPlaylistPurgeResult(0, 0, 0, archived.size)
+        }
         var removed = 0; var deleted = 0; var detached = 0; var failed = 0
         for (entry in archived) {
             val mediaId = entry.mediaId
