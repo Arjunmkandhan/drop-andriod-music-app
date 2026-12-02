@@ -76,15 +76,18 @@ class MediaLibraryRepository(
                 }
                 if (pending.isNotEmpty()) mediaDao.upsertAll(pending)
 
-                // Quick scans never delete rows. Full scans only reconcile types actually accessible.
-                val stale = selectStaleMediaPaths(remainingExisting.values.toList(), access, mode)
+                // A full scan that skipped any inaccessible directory is partial and must not prune.
+                val scanComplete = storageScanner.lastDiscoveryComplete
+                val stale = selectStaleMediaPaths(
+                    remainingExisting.values.toList(), access, mode, scanComplete,
+                )
                 stale.chunked(DELETE_BATCH_SIZE).forEach { batch -> mediaDao.deleteByPaths(batch) }
 
                 // Persist only after a full scan has completed successfully. The state lives in a
                 // separate preferences file and is intentionally excluded from device backup.
-                if (mode == LibraryScanMode.FULL) {
+                if (mode == LibraryScanMode.FULL && scanComplete) {
                     scanStateRepository?.markFullScanCompleted()
-                    // Read-only diagnostics run only after a completed full scan with granted access.
+                    // Read-only diagnostics run only after a complete full scan with granted access.
                     runCatching { dynamicPlaylistIntegrityRepository?.inspectAfterFullScan(access, mode) }
                 }
 
@@ -131,8 +134,9 @@ internal fun selectStaleMediaPaths(
     remainingExistingItems: List<MediaItemEntity>,
     access: StorageScanner.StorageAccess,
     mode: LibraryScanMode,
+    scanComplete: Boolean = true,
 ): List<String> {
-    if (mode == LibraryScanMode.QUICK) return emptyList()
+    if (mode == LibraryScanMode.QUICK || !scanComplete) return emptyList()
     return remainingExistingItems.asSequence()
         .filter { it.mediaType in access.accessibleTypes }
         .filter { isSafelyMissingMediaPath(it.filePath) }
