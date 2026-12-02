@@ -31,21 +31,31 @@ class DynamicPlaylistIntegrityRepository(
             folderAvailability(File(playlist.directoryPath))
             else DynamicPlaylistFolderAvailability.UNKNOWN
         val entries = database.dynamicPlaylistDao().getEntriesIncludingArchived(playlistId)
-        val invalidLinks = entries.count { entry ->
+        val invalidEntryLinks = entries.count { entry ->
             val id = entry.mediaId
             id != null && database.mediaDao().findById(id) == null
         }
+        val invalidOutputLinks = database.batchJobDao().getAllJobs()
+            .filter { it.dynamicPlaylistId == playlistId }
+            .flatMap { database.batchJobDao().getJobItems(it.jobId) }
+            .count { item ->
+                val id = item.outputMediaId
+                id != null && database.mediaDao().findById(id) == null
+            }
+        val invalidLinks = invalidEntryLinks + invalidOutputLinks
+        val canInspectFiles = access.canScan &&
+            (storageAccessOverride != null || storageScanner.hasFullStorageAccess())
         var missingOutputs = 0
         val jobs = database.batchJobDao().getAllJobs().filter { it.dynamicPlaylistId == playlistId }
         jobs.forEach { job ->
             database.batchJobDao().getJobItems(job.jobId).filter { it.status == BatchJobItemStatus.SUCCEEDED }.forEach { item ->
                 val output = item.outputPath?.takeIf(String::isNotBlank)?.let(::File)
-                if (output == null || (access.canScan && !output.exists() && nearestReadableAncestor(output) != null)) missingOutputs++
+                if (output == null || (canInspectFiles && !output.exists() && nearestReadableAncestor(output) != null)) missingOutputs++
             }
         }
         return DynamicPlaylistIntegrityReport(
             folderAvailability = folderState,
-            mismatchedJobEntryMappings = database.batchJobDao().countMismatchedJobEntryMappings(),
+            mismatchedJobEntryMappings = database.batchJobDao().countMismatchedJobEntryMappings(playlistId),
             completedItemsWithMissingFiles = missingOutputs,
             invalidEntryMediaLinks = invalidLinks,
             checkedAfterFullScan = false,
