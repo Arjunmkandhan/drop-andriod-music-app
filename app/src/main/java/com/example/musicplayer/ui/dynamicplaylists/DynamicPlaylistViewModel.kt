@@ -65,14 +65,16 @@ data class PlaylistJobDetailState(
 )
 
 class DynamicPlaylistViewModel(
+    private val context: Context,
     private val database: AppDatabase,
     private val jobsRepository: BatchJobRepository,
     private val parsers: List<PlaylistSourceParser>,
 ) : ViewModel() {
     private var previewJob: Job? = null
     private val syncRepository = DynamicPlaylistSyncRepository(database, jobsRepository, parsers)
-    private val archiveRepository = DynamicPlaylistArchiveRepository(database)
-    private val integrityRepository = DynamicPlaylistIntegrityRepository(database)
+    private val storageScanner = StorageScanner(context.applicationContext)
+    private val archiveRepository = DynamicPlaylistArchiveRepository(database, storageScanner)
+    private val integrityRepository = DynamicPlaylistIntegrityRepository(database, storageScanner)
     private val _archiveStats = MutableStateFlow<Map<Long, DynamicPlaylistArchiveStats>>(emptyMap())
     val archiveStats: StateFlow<Map<Long, DynamicPlaylistArchiveStats>> = _archiveStats.asStateFlow()
     private val _integrityReports = MutableStateFlow<Map<Long, DynamicPlaylistIntegrityReport>>(emptyMap())
