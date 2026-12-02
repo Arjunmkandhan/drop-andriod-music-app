@@ -276,7 +276,7 @@ private fun PlaylistImportDialog(
                     )
                     if (options.dynamicSyncEnabled) {
                         Text(
-                            "The preference is saved, but automatic remote reconciliation is not active yet. It will be implemented in BATCH-11.",
+                            "The preference is saved. Open the playlist details and press Sync now to reconcile it with its public source.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
