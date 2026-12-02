@@ -82,7 +82,15 @@ BATCH-00 through BATCH-03 are DONE and CI-verified as recorded above. BATCH-04 t
 
 **Validation boundary:** No CI run was initiated or awaited for BATCH-04 through BATCH-07, as explicitly requested. Tests were added but have not been executed in this coding pass. Pull `feat/batch-dynamic-playlists` and complete local build/device validation before starting BATCH-08.
 
-## BATCH-00 current evidence\n- Verified source tree and app/runtime entry points against main.\n- Confirmed Room v1 schema and duplicate limitation in playlist_tracks.\n- Confirmed existing single-download worker and same-directory atomic publisher.\n- Confirmed machine-local Gradle wrapper URL and CI's portable Gradle 9.5.0 setup.\n- Prior complete CI run #17 passed all steps (unit tests, lint, debug assembly and release assembly) on release/v2.0-stabilization commit b1ef5ba. GitHub compare between main and that release branch reported no changed files, establishing an equivalent app source tree for the baseline.\n- Opened draft PR #19 for a fresh docs-branch run; latest run at closeout was still in progress. It contains documentation-only commits, so runtime sources are unchanged from the verified baseline.\n\n## Per-ticket completion requirements
+## BATCH-00 current evidence
+- Verified source tree and app/runtime entry points against main.
+- Confirmed Room v1 schema and duplicate limitation in playlist_tracks.
+- Confirmed existing single-download worker and same-directory atomic publisher.
+- Confirmed machine-local Gradle wrapper URL and CI's portable Gradle 9.5.0 setup.
+- Prior complete CI run #17 passed all steps (unit tests, lint, debug assembly and release assembly) on release/v2.0-stabilization commit b1ef5ba. GitHub compare between main and that release branch reported no changed files, establishing an equivalent app source tree for the baseline.
+- Opened draft PR #19 for a fresh docs-branch run; latest run at closeout was still in progress. It contains documentation-only commits, so runtime sources are unchanged from the verified baseline.
+
+## Per-ticket completion requirements
 1. Inspect only the ticket's declared file surface plus necessary call sites.
 2. Claim its target paths in `SHARED.md` before editing.
 3. Add focused tests before or with behavior changes.
