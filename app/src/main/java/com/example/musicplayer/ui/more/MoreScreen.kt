@@ -50,7 +50,7 @@ fun MoreScreen(
             style = MaterialTheme.typography.headlineMedium,
         )
         Text(
-            text = "App preferences and information",
+            text = "YouTube, downloads, tools and app preferences",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
