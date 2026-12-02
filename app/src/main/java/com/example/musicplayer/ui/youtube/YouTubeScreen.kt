@@ -36,9 +36,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -63,8 +60,7 @@ import com.example.musicplayer.data.youtube.YouTubeVideoItem
 import com.example.musicplayer.ui.components.formatDurationMs
 
 /**
- * In-app ad-free YouTube Hub featuring a segmented `Browse` / `Downloads` switcher,
- * embedded [YouTubePlayerView], and multi-format download sheet.
+ * In-app YouTube browser with embedded playback and multi-format download selection.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,7 +69,6 @@ fun YouTubeScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
-    val downloads by viewModel.downloads.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val keyboard = LocalSoftwareKeyboardController.current
 
@@ -83,13 +78,11 @@ fun YouTubeScreen(
         viewModel.clearStatusMessage()
     }
 
-    val activeDownloadCount = remember(downloads) {
-        downloads.count { !it.workState.isFinished }
-    }
-
-    val isRefreshing = if (state.activeSegment == YouTubeSegment.BROWSE) state.isLoadingFeed else state.isRefreshingDownloads
-
-    PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = viewModel::refreshActiveContent, modifier = modifier.fillMaxSize()) {
+    PullToRefreshBox(
+        isRefreshing = state.isLoadingFeed,
+        onRefresh = { if (state.searchQuery.isBlank()) viewModel.loadTrending() else viewModel.submitSearch() },
+        modifier = modifier.fillMaxSize(),
+    ) {
         Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
@@ -112,32 +105,6 @@ fun YouTubeScreen(
                 }
             }
 
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                YouTubeSegment.entries.forEachIndexed { index, segment ->
-                    val label = if (segment == YouTubeSegment.DOWNLOADS && activeDownloadCount > 0) {
-                        "${segment.label} ($activeDownloadCount)"
-                    } else {
-                        segment.label
-                    }
-                    SegmentedButton(
-                        selected = state.activeSegment == segment,
-                        onClick = { viewModel.onSegmentChange(segment) },
-                        shape = SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            count = YouTubeSegment.entries.size,
-                        ),
-                    ) {
-                        Text(label, fontWeight = FontWeight.Medium)
-                    }
-                }
-            }
-
-            when (state.activeSegment) {
-                YouTubeSegment.BROWSE -> {
                     OutlinedTextField(
                         value = state.searchQuery,
                         onValueChange = viewModel::onSearchQueryChange,
@@ -237,19 +204,6 @@ fun YouTubeScreen(
                             }
                         }
                     }
-                }
-
-                YouTubeSegment.DOWNLOADS -> {
-                    DownloadsTab(
-                        downloads = downloads,
-                        onCancel = viewModel::cancelDownload,
-                        onRetry = viewModel::retryDownload,
-                        onDelete = viewModel::deleteDownload,
-                        onPlayOffline = viewModel::playDownloadedFile,
-                        onClearCompleted = viewModel::clearFinishedDownloads,
-                    )
-                }
-            }
         }
 
         SnackbarHost(
