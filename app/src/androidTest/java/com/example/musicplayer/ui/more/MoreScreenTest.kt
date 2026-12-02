@@ -22,6 +22,9 @@ class MoreScreenTest {
                     onSettingsClick = {},
                     onAboutClick = {},
                     onAddSongClick = { clicked = true },
+                    onYouTubeClick = {},
+                    onDownloadsClick = {},
+                    onRemoteDownloadsClick = {},
                 )
             }
         }
