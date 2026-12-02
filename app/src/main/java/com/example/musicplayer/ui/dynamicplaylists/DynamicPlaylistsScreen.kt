@@ -536,7 +536,7 @@ private fun ArchiveAndIntegrityCard(
                     }
                 }
                 val issueCount = report.mismatchedJobEntryMappings + report.completedItemsWithMissingFiles + report.invalidEntryMediaLinks
-                Text("Integrity checks: $issueCount issue(s) • ${report.completedItemsWithMissingFiles} completed outputs missing",
+                Text("Integrity: ${report.mismatchedJobEntryMappings} job links • ${report.completedItemsWithMissingFiles} missing outputs • ${report.invalidEntryMediaLinks} invalid media links",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (report.folderAvailability == DynamicPlaylistFolderAvailability.UNKNOWN) {
                     Text("Storage may be inaccessible. Playlist metadata and media were left untouched.",
