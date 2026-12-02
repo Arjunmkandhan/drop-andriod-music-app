@@ -431,3 +431,10 @@
 - Added a Sync action and progress state to the remote playlist detail screen. It is disabled unless Dynamic Sync is enabled and no sync is in progress.
 - Added `DynamicPlaylistSyncReconciliationTest` for source reorder, add, reactivation, archive, retained media mapping, additions-job contents, and incomplete-manifest no-mutation behavior.
 - Validation: CI skipped as requested. No local Gradle, instrumentation, lint, or device checks were run in this session. BATCH-11 remains IN_PROGRESS; BATCH-12+ not started.
+
+## 2026-12-02 — BATCH-12 and BATCH-13 implementation
+- BATCH-12: Added archive statistics and confirmation-only purge. Shared references in other remote playlists and ordinary playlists are protected. Physical deletion is limited to canonical child files of the playlist directory and requires full storage access. The purge rechecks archive state and references inside Room transactions, keeps failed rows for retry, and commits successful siblings independently.
+- BATCH-13: Added AVAILABLE/MISSING/UNKNOWN folder diagnostics and explicit recreation beneath the app-owned DynamicPlaylists root. Full scans track traversal failures; incomplete scans cannot prune stale media or be recorded as completed full scans. Read-only integrity checks cover job/entry ownership, completed output paths, and media links.
+- Added instrumentation tests for shared-file protection, missing files, denied permissions, failed/partial deletion and retry, missing-folder preservation, and full/quick/partial scan behavior; added JVM tests for stale-row pruning safety.
+- BATCH-11 implementation is recorded as complete; BATCH-09, BATCH-10, BATCH-11, BATCH-12 and BATCH-13 local validation remains pending.
+- CI, Gradle builds, lint, and device tests were not run, per user instruction. BATCH-14 was not started.
