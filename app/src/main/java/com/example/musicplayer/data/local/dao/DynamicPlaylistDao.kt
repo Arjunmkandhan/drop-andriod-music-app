@@ -53,6 +53,27 @@ interface DynamicPlaylistDao {
     suspend fun getEntry(entryId: Long): DynamicPlaylistEntryEntity?
 
     @Query(
+        "SELECT * FROM dynamic_playlist_entries WHERE playlist_id = :playlistId " +
+            "AND state = 'ARCHIVED' ORDER BY archived_at ASC, entry_id ASC",
+    )
+    suspend fun getArchivedEntries(playlistId: Long): List<DynamicPlaylistEntryEntity>
+
+    @Query("DELETE FROM dynamic_playlist_entries WHERE playlist_id = :playlistId AND entry_id = :entryId AND state = 'ARCHIVED'")
+    suspend fun deleteArchivedEntry(playlistId: Long, entryId: Long): Int
+
+    @Query(
+        "SELECT COUNT(*) FROM dynamic_playlist_entries WHERE media_id = :mediaId " +
+            "AND playlist_id != :excludingPlaylistId",
+    )
+    suspend fun countOtherPlaylistMappings(mediaId: Long, excludingPlaylistId: Long): Int
+
+    @Query(
+        "SELECT COUNT(*) FROM dynamic_playlist_entries WHERE media_id = :mediaId " +
+            "AND playlist_id != :excludingPlaylistId AND state = 'ACTIVE'",
+    )
+    suspend fun countOtherActivePlaylistMappings(mediaId: Long, excludingPlaylistId: Long): Int
+
+    @Query(
         "SELECT * FROM dynamic_playlist_entries " +
             "WHERE playlist_id = :playlistId AND state = 'ACTIVE' " +
             "ORDER BY source_position ASC, entry_id ASC",
