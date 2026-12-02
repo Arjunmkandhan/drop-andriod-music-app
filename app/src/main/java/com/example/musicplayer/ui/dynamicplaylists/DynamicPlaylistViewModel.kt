@@ -18,6 +18,7 @@ import com.example.musicplayer.data.source.OkHttpShareLinkRedirectResolver
 import com.example.musicplayer.data.source.PlaylistManifest
 import com.example.musicplayer.data.source.MAX_REMOTE_PLAYLIST_TRACKS
 import com.example.musicplayer.data.source.exceedsCurrentImportLimit
+import com.example.musicplayer.data.source.isImportable
 import com.example.musicplayer.data.source.PlaylistParseResult
 import com.example.musicplayer.data.source.PlaylistSourceParser
 import com.example.musicplayer.data.source.SourceProvider
@@ -142,27 +143,20 @@ class DynamicPlaylistViewModel(
                 }
                 when (val result = parser.parse(source)) {
                     is PlaylistParseResult.Complete -> {
-                        val overLimit = result.manifest.exceedsCurrentImportLimit()
+                        val overLimit = result.manifest.tracks.size > MAX_REMOTE_PLAYLIST_TRACKS
                         _preview.value = PlaylistPreviewState(
                             url = input,
                             manifest = result.manifest,
-                            message = if (overLimit) null else "Complete manifest verified. Review the tracks and settings before importing.",
-                            error = if (overLimit) "The current limit is capped at $MAX_REMOTE_PLAYLIST_TRACKS songs per playlist. Support for 100+ songs is planned for a future update." else null,
+                            message = if (overLimit) "The first $MAX_REMOTE_PLAYLIST_TRACKS available tracks will be imported." else "Complete manifest verified. Review the tracks and settings before importing.",
                         )
                     }
                     is PlaylistParseResult.Incomplete -> _preview.value = PlaylistPreviewState(
                         url = input,
                         manifest = result.manifest,
-                        error = if (
-                            result.manifest.exceedsCurrentImportLimit() ||
-                            (result.manifest.observedTrackCount >= MAX_REMOTE_PLAYLIST_TRACKS &&
-                                !result.manifest.paginationComplete) ||
-                            result.reason == com.example.musicplayer.data.source.ManifestIncompleteReason.EMBED_ITEM_CAP_REACHED
-                        ) {
-                            "The current limit is capped at $MAX_REMOTE_PLAYLIST_TRACKS songs per playlist. Support for 100+ songs is planned for a future update."
-                        } else {
-                            "The provider returned an incomplete playlist (${result.reason}). The app requires a complete track list before importing; no playlist data has been changed."
-                        },
+                        message = if (result.manifest.isImportable) {
+                            "Partial source response: ${result.manifest.tracks.size.coerceAtMost(MAX_REMOTE_PLAYLIST_TRACKS)} available tracks can be imported. Missing tracks will be skipped; partial responses never archive local tracks."
+                        } else null,
+                        error = if (result.manifest.isImportable) null else "The provider returned no usable tracks (${result.reason}).",
                     )
                     is PlaylistParseResult.Failure -> _preview.value = PlaylistPreviewState(
                         url = input,
@@ -182,7 +176,7 @@ class DynamicPlaylistViewModel(
 
     fun importPreview(onImported: (Long) -> Unit) {
         val manifest = _preview.value.manifest ?: return
-        if (manifest.completeness.name != "COMPLETE" || manifest.exceedsCurrentImportLimit()) return
+        if (!manifest.isImportable) return
         val selected = _options.value
         viewModelScope.launch {
             _preview.value = _preview.value.copy(isLoading = true, error = null)
@@ -271,6 +265,7 @@ class DynamicPlaylistViewModel(
                             append("Sync complete: ${commit.addedOccurrences} added, ")
                             append("${commit.reactivatedOccurrences} restored, ")
                             append("${commit.archivedOccurrences} archived.")
+                            if (commit.archivalSkipped) append(" The source response was partial, so missing tracks were not archived.")
                             if (commit.downloadJob != null && result.enqueueWarning == null) append(" New downloads queued.")
                             else if (commit.downloadJob != null) append(" The additions job is saved; WorkManager will recover it when pending jobs are reconciled.")
                             else append(" No downloads needed.")

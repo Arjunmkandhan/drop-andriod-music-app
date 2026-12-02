@@ -125,9 +125,13 @@ class SpotifyEmbedPlaylistParser : PlaylistSourceParser {
             }
         }
 
+        val importableOccurrences = occurrences.mapIndexed { position, occurrence ->
+            occurrence.copy(sourcePosition = position)
+        }
         val reason = when {
             invalidTrack -> ManifestIncompleteReason.INVALID_TRACK_ENTRY
-            rawItems.size() >= EMBED_ITEM_CAP && (declaredCount == null || declaredCount > rawItems.size()) ->
+            (declaredCount != null && declaredCount > EMBED_ITEM_CAP) ||
+                rawItems.size() > EMBED_ITEM_CAP ->
                 ManifestIncompleteReason.EMBED_ITEM_CAP_REACHED
             declaredCount == null -> ManifestIncompleteReason.UNKNOWN_TOTAL
             declaredCount != rawItems.size() -> ManifestIncompleteReason.DECLARED_COUNT_MISMATCH
@@ -139,7 +143,7 @@ class SpotifyEmbedPlaylistParser : PlaylistSourceParser {
                 PlaylistManifest(
                     identity = PlaylistSourceIdentity(provider, source.playlistId, source.canonicalUrl),
                     metadata = metadata,
-                    tracks = occurrences,
+                    tracks = importableOccurrences,
                     declaredTrackCount = declaredCount,
                     observedTrackCount = rawItems.size(),
                     paginationComplete = true,
@@ -147,7 +151,7 @@ class SpotifyEmbedPlaylistParser : PlaylistSourceParser {
                 ),
             )
         } else {
-            incomplete(source, metadata, occurrences, declaredCount, reason, rawItems.size())
+            incomplete(source, metadata, importableOccurrences, declaredCount, reason, rawItems.size())
         }
     }
 
