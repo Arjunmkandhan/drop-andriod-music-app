@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -71,6 +72,7 @@ import com.example.musicplayer.data.local.entity.MediaType
 import com.example.musicplayer.data.local.entity.PlaylistModel
 import com.example.musicplayer.player.PlayerController
 import com.example.musicplayer.ui.components.EqualizerIndicator
+import com.example.musicplayer.ui.components.FastScroller
 import com.example.musicplayer.ui.components.LocalMediaArtwork
 import com.example.musicplayer.ui.components.formatDurationMs
 import java.io.File
@@ -254,26 +256,34 @@ fun LibraryTracksList(
         return
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        items(
-            items = tracks,
-            key = { it.id },
-            contentType = { "track" },
-        ) { track ->
-            SongRow(
-                track = track,
-                isCurrent = track.id == currentTrackId,
-                isPlaying = isPlaying && track.id == currentTrackId,
-                onClick = { onPlay(track) },
-                onPlayNext = { onPlayNext(track) },
-                onAddToQueue = { onAddToQueue(track) },
-                onAddToPlaylist = { onAddToPlaylist(track) },
-            )
+    val listState = rememberLazyListState()
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            items(
+                items = tracks,
+                key = { it.id },
+                contentType = { "track" },
+            ) { track ->
+                SongRow(
+                    track = track,
+                    isCurrent = track.id == currentTrackId,
+                    isPlaying = isPlaying && track.id == currentTrackId,
+                    onClick = { onPlay(track) },
+                    onPlayNext = { onPlayNext(track) },
+                    onAddToQueue = { onAddToQueue(track) },
+                    onAddToPlaylist = { onAddToPlaylist(track) },
+                )
+            }
         }
+        FastScroller(
+            listState = listState,
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 2.dp, top = 8.dp, bottom = 8.dp),
+        )
     }
 }
 

@@ -158,6 +158,8 @@ class PlayerController(context: Context) : AutoCloseable {
     }
 
     fun playNext(item: MediaItemModel) {
+        // A manual queue insertion transfers ownership away from the saved playlist order.
+        activePlaylistQueueId = null
         val player = controller
         if (player == null || queuedModels.isEmpty()) {
             playQueue(listOf(item), 0)
@@ -171,6 +173,8 @@ class PlayerController(context: Context) : AutoCloseable {
     }
 
     fun addToQueue(item: MediaItemModel) {
+        // Keep user-added entries when their originating playlist is later edited.
+        activePlaylistQueueId = null
         val player = controller
         if (player == null || queuedModels.isEmpty()) {
             playQueue(listOf(item), 0)
