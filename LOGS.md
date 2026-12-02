@@ -454,3 +454,14 @@
 **Validation:** Source changes and focused tests were committed and pushed. No Gradle build, unit tests, instrumentation tests, lint, or device validation were run. V2.1.0 remains implementation-complete with local verification pending.
 
 **Next:** Pull the branch, run ` .\gradlew.bat :app:assembleDebug ` and ` .\gradlew.bat :app:testDebugUnitTest `, then run connected instrumentation/device checks. Fix any compile/test issues before treating V2.1.0 as verified.
+
+
+## [2026-12-02 IST] [AGENT: Codex] [MODEL: GPT-6] — Made logging, model identity, version control and durable handoff mandatory
+**Branch:** `fix/batch-008-worker-ui-audit`  
+**Commit:** pending (documentation-only governance update)  
+**Phase/Task:** Repository agent-governance protocol  
+**Files changed:** `AGENTS.md`, `AGENT_PROTOCOL.md`, `LOGS.md`, `SHARED.md`  
+**Summary:** Promoted `AGENTS.md` to the first mandatory startup read and made `AGENT_PROTOCOL.md` the required operating procedure. Established compulsory chronological logs for every meaningful task/session, an exact model identifier in every log/handoff, truthful verification states, atomic Conventional Commits, branch/status checks, safe fast-forward pushes, release-tag safeguards, and repository Markdown as the durable project memory. Added a required resume-point handoff so work can continue without depending on chat history. The actual model identifier for this entry is GPT-6; no Astra variant is claimed.  
+**Validation:** Reviewed the previous rules and reconciled contradictory startup order and commit/verification guidance. Documentation content prepared for source-of-truth update.  
+**Not run / limitations:** No app source changed. No Gradle build, unit tests, instrumentation, CI, or device tests were run; these documentation-only changes do not validate the application. ChatGPT personal Memory cannot be directly forced from this repository workflow; the project repository is now explicitly designated as authoritative durable context.  
+**Next agent should:** Read `AGENTS.md`, then `AGENT_PROTOCOL.md`, then this latest log entry. Use this branch and verify the last commit; next app work must follow the startup, lock, logging, commit and validation rules.

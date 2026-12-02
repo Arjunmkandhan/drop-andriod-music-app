@@ -207,3 +207,6 @@ BATCH-05 implementation is complete: safe target-folder resolution, portable fil
 
 
 * **[2026-12-02] [GPT-6] [FINAL REMEDIATION CLOSEOUT]** - Consolidated Phase 1 BATCH-001..003 fixes, Phase 2 BATCH-008 plus BATCH-004/005/006 implementation, and Phase 3 BATCH-007 on `fix/batch-008-worker-ui-audit`. Moved playlist filesystem/provider operations to `Dispatchers.IO` in job creation/reconciliation, archive/integrity maintenance, sync parsing, and playlist preview parsing. BATCH-008 CI run `46882396427` passed; no new full-suite CI/local Gradle/device verification was run. BATCH-14 remains abandoned. All remediation locks released.
+
+
+* **[2026-12-02] [AGENT: Codex] [MODEL: GPT-6] [REPOSITORY GOVERNANCE]** - Updated `AGENTS.md` and `AGENT_PROTOCOL.md` to make startup reads, mandatory logs, exact model identity, atomic Conventional Commits, safe branch/push discipline, truthful verification states, and repository-backed durable memory compulsory. See the latest `LOGS.md` entry for changed paths and validation limitations. Commit: pending at handoff.
