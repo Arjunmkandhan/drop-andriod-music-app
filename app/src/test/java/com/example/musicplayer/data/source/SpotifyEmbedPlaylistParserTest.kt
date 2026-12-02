@@ -128,6 +128,19 @@ class SpotifyEmbedPlaylistParserTest {
     }
 
     @Test
+    fun exactlyOneHundredItemsWithUnknownTotalIsNotMisclassifiedAsCapReached() {
+        val tracks = (0 until 100).joinToString(",") { index ->
+            """{"id":"track$index","title":"Track $index","url":"https://open.spotify.com/track/track$index"}"""
+        }
+        val result = parser.parseEmbedHtml(
+            embedHtml("""{"name":"Exactly one hundred","trackList":[$tracks]}"""),
+            spotifyPlaylist(),
+        ) as PlaylistParseResult.Incomplete
+        assertEquals(ManifestIncompleteReason.UNKNOWN_TOTAL, result.reason)
+        assertEquals(100, result.manifest.tracks.size)
+    }
+
+    @Test
     fun unknownTotalIsNeverReportedAsComplete() {
         val html = embedHtml(
             """

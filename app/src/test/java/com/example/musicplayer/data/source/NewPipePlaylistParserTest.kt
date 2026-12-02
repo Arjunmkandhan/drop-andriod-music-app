@@ -202,6 +202,24 @@ class NewPipePlaylistParserTest {
     }
 
     @Test
+    fun skipsInvalidOccurrencesButKeepsValidTracksImportable() = runBlocking {
+        val first = SourcePlaylistPage<String>(
+            metadata = PlaylistMetadata("Playlist", null, null),
+            tracks = listOf(
+                track("video000001", "Available"),
+                SourceTrackMetadata(null, "", null, null, null),
+            ),
+            declaredTrackCount = 2,
+        )
+        val result = parser(SourceProvider.YOUTUBE, FakePageSource(first, emptyMap()))
+            .parse(youtubePlaylist()) as PlaylistParseResult.Incomplete
+        assertEquals(1, result.manifest.tracks.size)
+        assertEquals(2, result.manifest.observedTrackCount)
+        assertEquals(0, result.manifest.tracks.single().sourcePosition)
+        assertEquals(ManifestIncompleteReason.INVALID_TRACK_ENTRY, result.reason)
+    }
+
+    @Test
     fun mapsPrivateAndRateLimitProviderExceptionsToTypedErrors() = runBlocking {
         val privateParser = parser(
             SourceProvider.YOUTUBE,
