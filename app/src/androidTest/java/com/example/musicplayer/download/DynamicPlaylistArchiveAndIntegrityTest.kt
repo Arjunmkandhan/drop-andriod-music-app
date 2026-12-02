@@ -31,11 +31,13 @@ class DynamicPlaylistArchiveAndIntegrityTest {
     private lateinit var database: AppDatabase
     private lateinit var root: File
     private lateinit var archive: DynamicPlaylistArchiveRepository
+    private lateinit var scanner: StorageScanner
 
     @Before fun setUp() {
         database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
         root = File(context.cacheDir, "dynamic-archive-test").apply { mkdirs() }
-        archive = DynamicPlaylistArchiveRepository(database)
+        scanner = StorageScanner(context)
+        archive = DynamicPlaylistArchiveRepository(database, scanner)
     }
 
     @After fun tearDown() { database.close(); root.deleteRecursively() }
@@ -95,7 +97,7 @@ class DynamicPlaylistArchiveAndIntegrityTest {
 
     @Test fun inaccessibleOrQuickScanNeverTriggersFolderPruning() = runBlocking {
         val playlistId = playlist("integrity")
-        val integrity = DynamicPlaylistIntegrityRepository(database)
+        val integrity = DynamicPlaylistIntegrityRepository(database, scanner)
         val denied = integrity.inspectAfterFullScan(StorageScanner.StorageAccess(false, false), LibraryScanMode.FULL)
         val quick = integrity.inspectAfterFullScan(StorageScanner.StorageAccess(true, true), LibraryScanMode.QUICK)
         assertNull(denied)
