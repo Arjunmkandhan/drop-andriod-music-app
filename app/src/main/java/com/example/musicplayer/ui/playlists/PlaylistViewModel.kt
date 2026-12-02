@@ -120,8 +120,16 @@ class PlaylistViewModel(
     }
 
     fun removeTrackFromPlaylist(playlistId: Long, mediaId: Long) {
+        removeTracksFromPlaylist(playlistId, listOf(mediaId))
+    }
+
+    /** Remove only playlist membership rows; never delete the underlying media or file. */
+    fun removeTracksFromPlaylist(playlistId: Long, mediaIds: Collection<Long>) {
+        val ids = mediaIds.distinct()
+        if (ids.isEmpty()) return
         viewModelScope.launch {
-            playlistDao.removeTrack(playlistId, mediaId)
+            ids.forEach { mediaId -> playlistDao.removeTrack(playlistId, mediaId) }
+            _message.value = "Removed " + ids.size + " track(s) from playlist"
         }
     }
 

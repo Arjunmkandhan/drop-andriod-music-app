@@ -33,6 +33,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -79,6 +81,14 @@ fun PlaylistDetailScreen(
     var draggingIndex by remember { mutableIntStateOf(-1) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
     var initialDragIndex by remember { mutableIntStateOf(-1) }
+    var isSelectionMode by remember { mutableStateOf(false) }
+    var selectedTrackIds by remember(playlistId) { mutableStateOf<Set<Long>>(emptySet()) }
+    var showBulkRemoveConfirmation by remember { mutableStateOf(false) }
+
+    LaunchedEffect(dbTracks) {
+        selectedTrackIds = selectedTrackIds.intersect(dbTracks.map { it.id }.toSet())
+        if (selectedTrackIds.isEmpty()) isSelectionMode = false
+    }
 
     LaunchedEffect(dbTracks) {
         if (draggingIndex == -1) {
@@ -108,14 +118,39 @@ fun PlaylistDetailScreen(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${localTracks.size} tracks • Drag ≡ to reorder",
+                    text = if (isSelectionMode) "${selectedTrackIds.size} of ${localTracks.size} selected"
+                    else "${localTracks.size} tracks • Drag ≡ to reorder",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (localTracks.isNotEmpty()) {
+                TextButton(onClick = {
+                    isSelectionMode = !isSelectionMode
+                    selectedTrackIds = emptySet()
+                }) { Text(if (isSelectionMode) "Cancel" else "Select") }
+            }
         }
 
-        if (localTracks.isNotEmpty()) {
+        if (isSelectionMode && localTracks.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = {
+                    selectedTrackIds = if (selectedTrackIds.size == localTracks.size) emptySet()
+                    else localTracks.map { it.id }.toSet()
+                }) {
+                    Text(if (selectedTrackIds.size == localTracks.size) "Deselect all" else "Select all")
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                TextButton(enabled = selectedTrackIds.isNotEmpty(), onClick = { showBulkRemoveConfirmation = true }) {
+                    Text("Remove (${selectedTrackIds.size})")
+                }
+            }
+        }
+
+        if (localTracks.isNotEmpty() && !isSelectionMode) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -169,6 +204,12 @@ fun PlaylistDetailScreen(
                         track = track,
                         isDragging = isDragging,
                         translationY = if (isDragging) dragOffsetY else 0f,
+                        isSelected = track.id in selectedTrackIds,
+                        selectionMode = isSelectionMode,
+                        onToggleSelection = {
+                            selectedTrackIds = if (track.id in selectedTrackIds) selectedTrackIds - track.id
+                            else selectedTrackIds + track.id
+                        },
                         onPlay = { viewModel.playPlaylist(localTracks, index, shuffle = false) },
                         onRemove = { viewModel.removeTrackFromPlaylist(playlistId, track.id) },
                         dragModifier = Modifier.pointerInput(track.id) {
@@ -219,12 +260,31 @@ fun PlaylistDetailScreen(
                                     localTracks = dbTracks
                                 },
                             )
-                        },
+                        }.takeIf { !isSelectionMode } ?: Modifier,
                     )
                 }
             }
         }
         }
+    }
+
+    if (showBulkRemoveConfirmation) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showBulkRemoveConfirmation = false },
+            title = { Text("Remove selected tracks?") },
+            text = { Text("The selected tracks will be removed from this playlist. Their files will remain on your device.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.removeTracksFromPlaylist(playlistId, selectedTrackIds)
+                    selectedTrackIds = emptySet()
+                    isSelectionMode = false
+                    showBulkRemoveConfirmation = false
+                }) { Text("Remove") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBulkRemoveConfirmation = false }) { Text("Cancel") }
+            },
+        )
     }
 }
 
@@ -233,6 +293,9 @@ private fun PlaylistTrackRow(
     track: MediaItemModel,
     isDragging: Boolean,
     translationY: Float,
+    isSelected: Boolean,
+    selectionMode: Boolean,
+    onToggleSelection: () -> Unit,
     onPlay: () -> Unit,
     onRemove: () -> Unit,
     dragModifier: Modifier,
@@ -254,11 +317,15 @@ private fun PlaylistTrackRow(
                     MaterialTheme.colorScheme.surface
                 },
             )
-            .clickable(onClick = onPlay)
+            .clickable(onClick = if (selectionMode) onToggleSelection else onPlay)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        if (selectionMode) {
+            Checkbox(checked = isSelected, onCheckedChange = { onToggleSelection() })
+        }
+
         LocalMediaArtwork(
             filePath = track.filePath,
             mediaType = track.mediaType,
@@ -284,16 +351,18 @@ private fun PlaylistTrackRow(
             )
         }
 
-        IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
-            Icon(
-                imageVector = Icons.Rounded.DeleteOutline,
-                contentDescription = "Remove from playlist",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
+        if (!selectionMode) {
+            IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
+                Icon(
+                    imageVector = Icons.Rounded.DeleteOutline,
+                    contentDescription = "Remove from playlist",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
 
-        Box(
+        if (!selectionMode) Box(
             modifier = dragModifier
                 .size(36.dp),
             contentAlignment = Alignment.Center,
