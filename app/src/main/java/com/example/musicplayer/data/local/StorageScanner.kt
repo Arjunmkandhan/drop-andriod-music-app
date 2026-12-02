@@ -29,6 +29,10 @@ class StorageScanner(private val context: Context) {
         }
     }
 
+    fun hasFullStorageAccess(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager()
+        else context.hasPermission(Manifest.permission.READ_EXTERNAL_STORAGE)
+
     fun storageAccess(): StorageAccess {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) {
             return StorageAccess(true, true)
