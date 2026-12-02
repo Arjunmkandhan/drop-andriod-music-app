@@ -99,6 +99,36 @@ class BatchJobDaoRecoveryTest {
     }
 
     @Test
+    fun retryFailedItemsLeavesSuccessfulAndAwaitingSelectionItemsUntouched() = runBlocking {
+        val (job, _) = createFixture(
+            jobStatus = BatchJobStatus.COMPLETED_WITH_ERRORS,
+            itemStatuses = listOf(
+                BatchJobItemStatus.SUCCEEDED,
+                BatchJobItemStatus.FAILED,
+                BatchJobItemStatus.AWAITING_SELECTION,
+                BatchJobItemStatus.FAILED,
+            ),
+        )
+
+        assertEquals(2, database.batchJobDao().resetFailedItemsForRetry(job.jobId))
+        val refreshed = database.batchJobDao().getJobItems(job.jobId)
+
+        assertEquals(
+            listOf(
+                BatchJobItemStatus.SUCCEEDED,
+                BatchJobItemStatus.QUEUED,
+                BatchJobItemStatus.AWAITING_SELECTION,
+                BatchJobItemStatus.QUEUED,
+            ),
+            refreshed.map { it.status },
+        )
+        assertTrue(refreshed.filter { it.status == BatchJobItemStatus.QUEUED }.all {
+            it.attemptCount == 0 && it.lastErrorCode == null &&
+                it.lastErrorMessage == null && it.nextRetryAt == null
+        })
+    }
+
+    @Test
     fun resumingRateLimitDoesNotClearTransientRetryDeadline() = runBlocking {
         val (job, items) = createFixture(
             jobStatus = BatchJobStatus.PAUSED_RATE_LIMITED,

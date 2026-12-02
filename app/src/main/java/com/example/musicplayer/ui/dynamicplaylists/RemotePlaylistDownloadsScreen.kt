@@ -22,12 +22,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.musicplayer.data.local.entity.BatchJobItemStatus
+import com.example.musicplayer.data.local.entity.BatchJobStatus
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,13 +69,22 @@ fun RemotePlaylistDownloadsScreen(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(Icons.Rounded.Download, contentDescription = null,
-                    modifier = Modifier.size(44.dp), tint = MaterialTheme.colorScheme.primary)
-                Text("No remote playlist downloads", style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold)
-                Text("Import a remote playlist from Playlists to see its download progress here.",
+                Icon(
+                    Icons.Rounded.Download,
+                    contentDescription = null,
+                    modifier = Modifier.size(44.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    "No remote playlist downloads",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "Import a remote playlist from Playlists to see its download progress here.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         } else {
             LazyColumn(
@@ -81,28 +97,96 @@ fun RemotePlaylistDownloadsScreen(
                         .sortedByDescending { it.createdAt }
                     val latest = playlistJobs.first()
                     val jobItems by viewModel.observeItems(latest.jobId).collectAsState(initial = emptyList())
-                    val completed = jobItems.count { it.status == com.example.musicplayer.data.local.entity.BatchJobItemStatus.SUCCEEDED }
-                    val failed = jobItems.count { it.status == com.example.musicplayer.data.local.entity.BatchJobItemStatus.FAILED }
+                    val completed = jobItems.count { it.status == BatchJobItemStatus.SUCCEEDED }
+                    val failed = jobItems.count { it.status == BatchJobItemStatus.FAILED }
+                    val awaitingSelection = jobItems.count {
+                        it.status == BatchJobItemStatus.AWAITING_SELECTION
+                    }
                     val active = jobItems.count {
-                        it.status == com.example.musicplayer.data.local.entity.BatchJobItemStatus.MATCHING ||
-                            it.status == com.example.musicplayer.data.local.entity.BatchJobItemStatus.DOWNLOADING
+                        it.status == BatchJobItemStatus.MATCHING ||
+                            it.status == BatchJobItemStatus.DOWNLOADING
+                    }
+                    val retryAt = jobItems.filter {
+                        it.status == BatchJobItemStatus.RETRY_WAIT && it.lastErrorCode == "RATE_LIMITED"
+                    }.mapNotNull { it.nextRetryAt }.maxOrNull()
+                    var currentTime by remember(latest.jobId) {
+                        mutableLongStateOf(System.currentTimeMillis())
+                    }
+                    LaunchedEffect(latest.jobId, latest.status, retryAt) {
+                        if (latest.status == BatchJobStatus.PAUSED_RATE_LIMITED && retryAt != null) {
+                            while (currentTime < retryAt) {
+                                currentTime = System.currentTimeMillis()
+                                if (currentTime >= retryAt) break
+                                delay(1_000)
+                            }
+                        }
+                    }
+                    val remainingSeconds = retryAt?.let {
+                        ((it - currentTime).coerceAtLeast(0L) + 999L) / 1_000L
+                    }
+                    val statusLabel = when (latest.status) {
+                        BatchJobStatus.COMPLETED_WITH_ERRORS -> "Completed with errors"
+                        BatchJobStatus.PAUSED_RATE_LIMITED -> "Paused by provider rate limit"
+                        else -> latest.status.name.lowercase().replace('_', ' ')
                     }
                     Card(
-                        modifier = Modifier.fillMaxWidth().clickable { onPlaylistClick(playlist.playlistId) },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        modifier = Modifier.fillMaxWidth().clickable {
+                            onPlaylistClick(playlist.playlistId)
+                        },
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        ),
                     ) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(playlist.displayName, style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold)
-                            Text(latest.status.name.lowercase().replace('_', ' '),
+                        Column(
+                            Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                playlist.displayName,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                statusLabel,
                                 color = MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.labelLarge)
-                            Text(latest.kind.name.lowercase().replace('_', ' '), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("$completed of ${jobItems.size} tracks downloaded • $active active • $failed failed",
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                            Text(
+                                latest.kind.name.lowercase().replace('_', ' '),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Open playlist downloads", style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                "$completed of ${jobItems.size} tracks downloaded • $active active • " +
+                                    "$failed failed • $awaitingSelection awaiting match",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (latest.status == BatchJobStatus.PAUSED_RATE_LIMITED) {
+                                Text(
+                                    remainingSeconds?.let { "Provider cooldown: ${it}s remaining" }
+                                        ?: "Provider cooldown is active",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                                TextButton(onClick = { viewModel.resumePausedJob(latest.jobId) }) {
+                                    Text("Resume")
+                                }
+                            }
+                            if (failed > 0 && latest.status in setOf(
+                                    BatchJobStatus.FAILED,
+                                    BatchJobStatus.COMPLETED_WITH_ERRORS,
+                                )
+                            ) {
+                                TextButton(onClick = { viewModel.retryFailedItems(latest.jobId) }) {
+                                    Text("Retry Failed ($failed)")
+                                }
+                            }
+                            Text(
+                                "Open playlist downloads",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
                         }
                     }
                 }
