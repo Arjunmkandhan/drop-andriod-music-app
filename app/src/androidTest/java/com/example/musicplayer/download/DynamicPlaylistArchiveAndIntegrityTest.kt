@@ -49,9 +49,11 @@ class DynamicPlaylistArchiveAndIntegrityTest {
     @After fun tearDown() { database.close(); root.deleteRecursively() }
 
     @Test fun sharedActivePlaylistReferencePreventsPhysicalDeletion() = runBlocking {
-        val first = playlist("first")
-        val second = playlist("second")
-        val file = File(root, "shared.mp3").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val firstDirectory = File(root, "first").apply { mkdirs() }
+        val secondDirectory = File(root, "second").apply { mkdirs() }
+        val first = playlist("first", firstDirectory)
+        val second = playlist("second", secondDirectory)
+        val file = File(firstDirectory, "shared.mp3").apply { writeBytes(byteArrayOf(1, 2, 3)) }
         val mediaId = media(file)
         val archivedId = entry(first, mediaId, "archived", DynamicPlaylistEntryState.ARCHIVED)
         entry(second, mediaId, "active", DynamicPlaylistEntryState.ACTIVE)
