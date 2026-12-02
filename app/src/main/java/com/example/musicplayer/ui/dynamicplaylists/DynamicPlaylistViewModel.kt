@@ -201,6 +201,29 @@ class DynamicPlaylistViewModel(
         }
     }
 
+    fun deleteRemotePlaylists(playlistIds: Set<Long>) {
+        if (playlistIds.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                val activeStatuses = setOf(
+                    BatchJobStatus.QUEUED,
+                    BatchJobStatus.RUNNING,
+                    BatchJobStatus.PAUSED_RATE_LIMITED,
+                )
+                val relatedJobs = jobs.value.filter {
+                    it.dynamicPlaylistId in playlistIds && it.status in activeStatuses
+                }
+                relatedJobs.forEach { jobsRepository.cancelJob(it.jobId) }
+                playlistIds.forEach { database.dynamicPlaylistDao().deletePlaylist(it) }
+                _message.value = "${playlistIds.size} remote playlist(s) deleted. Downloaded audio files were retained."
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _message.value = error.message ?: "Could not delete the selected remote playlists."
+            }
+        }
+    }
+
     fun observeItems(jobId: String): Flow<List<BatchJobItemEntity>> =
         jobsRepository.observeItems(jobId)
 
