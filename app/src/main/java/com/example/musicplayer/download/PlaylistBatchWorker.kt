@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.room.withTransaction
 import androidx.work.CoroutineWorker
@@ -95,6 +96,8 @@ class PlaylistBatchWorker(
     private val notificationMutex = Mutex()
     private val rateLimited = AtomicBoolean(false)
     private val retryRequired = AtomicBoolean(false)
+    @Volatile
+    private var lastForegroundUpdateAtMillis: Long = 0L
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val jobId = inputData.getString(KEY_JOB_ID)?.takeIf(String::isNotBlank)
@@ -206,15 +209,7 @@ class PlaylistBatchWorker(
                 return@withContext Result.retry()
             }
 
-            val needsSelection = latest.any { it.status == BatchJobItemStatus.AWAITING_SELECTION }
-            val failed = latest.any {
-                it.status == BatchJobItemStatus.FAILED || it.status == BatchJobItemStatus.CANCELLED
-            }
-            val finalStatus = if (needsSelection || failed) {
-                BatchJobStatus.COMPLETED_WITH_ERRORS
-            } else {
-                BatchJobStatus.COMPLETED
-            }
+            val finalStatus = resolveBatchJobFinalStatus(latest)
             database.withTransaction {
                 if (jobs.getJob(jobId)?.status != BatchJobStatus.CANCELLED) {
                     val completedAt = System.currentTimeMillis()
@@ -366,9 +361,28 @@ class PlaylistBatchWorker(
                     it.status == BatchJobItemStatus.SKIPPED ||
                     it.status == BatchJobItemStatus.AWAITING_SELECTION
             }
+            val now = SystemClock.elapsedRealtime()
+            // Throttle foreground notifications to at most four updates per second. Always allow
+            // the final update so the completed count is not hidden by the throttle window.
+            if (finished < items.size && now - lastForegroundUpdateAtMillis < NOTIFICATION_UPDATE_INTERVAL_MS) {
+                return
+            }
+            lastForegroundUpdateAtMillis = now
             val percent = (finished * 100 / items.size).coerceIn(0, 100)
+            val activeItem = items.firstOrNull { it.status == BatchJobItemStatus.DOWNLOADING }
+                ?: items.firstOrNull { it.status == BatchJobItemStatus.MATCHING }
+            val activeTitle = activeItem?.let {
+                database.dynamicPlaylistDao().getEntry(it.entryId)?.title
+            }?.takeIf(String::isNotBlank)
+            val activePosition = (finished + if (activeItem == null) 0 else 1).coerceAtMost(items.size)
+            val contentText = when {
+                activeItem == null -> "$finished/${items.size} tracks processed"
+                activeItem.status == BatchJobItemStatus.MATCHING ->
+                    "Matching $activePosition/${items.size}: ${activeTitle ?: "Track"}"
+                else -> "Downloading $activePosition/${items.size}: ${activeTitle ?: "Track"}"
+            }
             setProgress(androidx.work.workDataOf(KEY_PROGRESS to percent, KEY_FINISHED to finished, KEY_TOTAL to items.size))
-            setForeground(createForegroundInfo(jobId, BatchJobStatus.RUNNING, percent))
+            setForeground(createForegroundInfo(jobId, BatchJobStatus.RUNNING, percent, contentText))
         }
     }
 
@@ -653,11 +667,16 @@ class PlaylistBatchWorker(
         }
     }
 
-    private fun createForegroundInfo(jobId: String, status: BatchJobStatus, progress: Int): ForegroundInfo {
+    private fun createForegroundInfo(
+        jobId: String,
+        status: BatchJobStatus,
+        progress: Int,
+        contentText: String = status.name.lowercase().replace('_', ' '),
+    ): ForegroundInfo {
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle("Playlist download")
-            .setContentText(status.name.lowercase().replace('_', ' '))
+            .setContentText(contentText)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setProgress(100, progress, progress == 0)
@@ -685,6 +704,7 @@ class PlaylistBatchWorker(
         const val KEY_FINISHED = "batch_finished_items"
         const val KEY_TOTAL = "batch_total_items"
         private const val MIN_AUTO_MATCH_SCORE = 0.72
+        private const val NOTIFICATION_UPDATE_INTERVAL_MS = 250L
         private const val IO_BUFFER_BYTES = 64 * 1024
         private const val BASE_RETRY_MS = 30_000L
         private const val MAX_RETRY_MS = 30 * 60 * 1_000L
