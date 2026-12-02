@@ -16,7 +16,7 @@ class DynamicPlaylistArchiveRepository(
 ) {
     private fun storageAccess() = storageAccessOverride ?: storageScanner.storageAccess()
     suspend fun preview(playlistId: Long): DynamicPlaylistArchiveStats {
-        val access = storageScanner.storageAccess()
+        val access = storageAccess()
         val entries = database.dynamicPlaylistDao().getArchivedEntries(playlistId)
         val media = entries.mapNotNull { it.mediaId }.distinct().mapNotNull { database.mediaDao().findById(it) }
         var shared = 0
@@ -35,7 +35,7 @@ class DynamicPlaylistArchiveRepository(
     suspend fun purge(playlistId: Long): DynamicPlaylistPurgeResult {
         val playlist = database.dynamicPlaylistDao().getPlaylist(playlistId)
             ?: return DynamicPlaylistPurgeResult(0, 0, 0, 0)
-        val access = storageScanner.storageAccess()
+        val access = storageAccess()
         val archived = database.dynamicPlaylistDao().getArchivedEntries(playlistId)
         var removed = 0; var deleted = 0; var detached = 0; var failed = 0
         for (entry in archived) {
