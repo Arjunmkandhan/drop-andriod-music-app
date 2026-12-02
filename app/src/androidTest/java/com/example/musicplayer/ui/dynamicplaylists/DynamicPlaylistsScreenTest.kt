@@ -1,7 +1,6 @@
 package com.example.musicplayer.ui.dynamicplaylists
 
 import android.content.Context
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -33,6 +32,7 @@ class DynamicPlaylistsScreenTest {
             .allowMainThreadQueries()
             .build()
         viewModel = DynamicPlaylistViewModel(
+            context = context,
             database = database,
             jobsRepository = BatchJobRepository(context, database),
             parsers = emptyList(),
