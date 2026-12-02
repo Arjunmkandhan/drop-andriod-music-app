@@ -15,7 +15,7 @@
 - Any remote manifest that is private, unavailable, rate-limited, or incomplete must abort reconciliation before local DB/filesystem mutation.
 
 ## Implementation status note
-`IMPLEMENTED — CI remediation in progress` means the code and focused tests exist, but the full CI/device gate has not passed. Do not treat it as a verified build or device pass.
+`IMPLEMENTED — local verification pending` means implementation and focused tests exist, but no Gradle build, lint, instrumentation, CI, or device pass has been claimed. Do not treat it as a verified build or device pass.
 
 ## Tickets and dependency order
 
@@ -67,7 +67,7 @@ BATCH-00 through BATCH-03 are DONE and CI-verified as recorded above. BATCH-04 t
 - Re-added occurrences with an existing media mapping reuse that mapping and do not enqueue a duplicate download. Removed occurrences are archived only; no file is deleted. WorkManager enqueue occurs after commit, and a saved queued job remains recoverable by the existing pending-job reconciliation if enqueue fails.
 - Added Android integration coverage for add + source reorder + reactivation + archive in one reconciliation, reuse of an existing media mapping, creation of a job for only the genuinely missing local track, and aborting an incomplete manifest without changing entries or the last-successful-sync timestamp.
 - UI: the remote playlist detail screen now shows a Sync action, disables it when Dynamic Sync is off or a sync is already running, shows progress, and reports reconciliation counts. Existing ordering controls and ordinary playlists are unchanged.
-- Validation: no CI run per user request. The new instrumentation test and debug assembly have not been executed here. Keep the BATCH-11 lock until local validation is complete. BATCH-12+ remain blocked.
+- Validation: no CI run per user request. The new instrumentation test and debug assembly have not been executed here. Keep the BATCH-11, BATCH-12, and BATCH-13 locks until local validation is complete. BATCH-14 remains blocked.
 
 ## BATCH-04 implementation handoff
 - Added the additive Room v1→v2 migration and committed schema v2. Existing local media, ordinary playlists and playlist-track rows remain unchanged by migration.
