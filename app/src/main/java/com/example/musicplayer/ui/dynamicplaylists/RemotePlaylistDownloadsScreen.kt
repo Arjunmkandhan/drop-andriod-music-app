@@ -31,8 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.musicplayer.data.local.entity.BatchJobStatus
-import com.example.musicplayer.data.local.entity.DynamicPlaylistEntity
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,9 +96,7 @@ fun RemotePlaylistDownloadsScreen(
                             Text(latest.status.name.lowercase().replace('_', ' '),
                                 color = MaterialTheme.colorScheme.primary,
                                 style = MaterialTheme.typography.labelLarge)
-                            Text("$completed of $total tracks completed • $failed failed",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(latest.kind.name.lowercase().replace('_', ' '), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("Open playlist downloads", style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary)
                         }
