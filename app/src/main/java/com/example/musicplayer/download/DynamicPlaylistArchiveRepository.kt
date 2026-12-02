@@ -19,7 +19,7 @@ class DynamicPlaylistArchiveRepository(
         val access = storageAccess()
         val entries = database.dynamicPlaylistDao().getArchivedEntries(playlistId)
         val media = entries.mapNotNull { it.mediaId }.distinct().mapNotNull { database.mediaDao().findById(it) }
-        val fullAccess = storageAccessOverride != null || storageScanner.hasFullStorageAccess()
+        val fullAccess = access.canScan && (storageAccessOverride != null || storageScanner.hasFullStorageAccess())
         var shared = 0
         var missing = 0
         media.forEach { item ->
