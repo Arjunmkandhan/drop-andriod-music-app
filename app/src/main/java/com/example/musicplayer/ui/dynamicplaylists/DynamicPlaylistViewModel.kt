@@ -359,6 +359,14 @@ class DynamicPlaylistViewModel(
         }
     }
 
+    fun retryFailedItems(jobId: String) {
+        viewModelScope.launch {
+            runCatching { jobsRepository.retryFailedItems(jobId) }
+                .onSuccess { count -> _message.value = "Retrying $count failed track(s)." }
+                .onFailure { _message.value = it.message ?: "Could not retry failed tracks." }
+        }
+    }
+
     fun restartJob(jobId: String) {
         viewModelScope.launch {
             runCatching { jobsRepository.restartJob(jobId) }

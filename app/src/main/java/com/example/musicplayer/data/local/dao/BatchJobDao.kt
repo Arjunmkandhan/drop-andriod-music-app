@@ -177,6 +177,14 @@ interface BatchJobDao {
     )
     suspend fun resumeRateLimitedItems(jobId: String): Int
 
+    /** Retry only failed items; successful and manual-match items are left untouched. */
+    @Query(
+        "UPDATE batch_job_items SET status = 'QUEUED', attempt_count = 0, " +
+            "last_error_code = NULL, last_error_message = NULL, next_retry_at = NULL " +
+            "WHERE job_id = :jobId AND status = 'FAILED'",
+    )
+    suspend fun resetFailedItemsForRetry(jobId: String): Int
+
     /** User-requested job restart resets only unfinished/failed work; successful outputs stay done. */
     @Query(
         "UPDATE batch_job_items SET status = 'QUEUED', attempt_count = 0, " +

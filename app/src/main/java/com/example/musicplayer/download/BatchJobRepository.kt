@@ -596,6 +596,25 @@ class BatchJobRepository(
         enqueue(jobId, ExistingWorkPolicy.REPLACE)
     }
 
+    /** Retries only FAILED items, preserving successful outputs and items awaiting manual selection. */
+    suspend fun retryFailedItems(jobId: String): Int {
+        val resetCount = database.withTransaction {
+            val job = database.batchJobDao().getJob(jobId)
+                ?: throw IllegalArgumentException("Batch job does not exist.")
+            require(job.status == BatchJobStatus.FAILED ||
+                job.status == BatchJobStatus.COMPLETED_WITH_ERRORS
+            ) { "Only a finished job with errors can retry failed items." }
+            val count = database.batchJobDao().resetFailedItemsForRetry(jobId)
+            require(count > 0) { "This job has no failed items to retry." }
+            database.batchJobDao().updateJobStatus(
+                jobId, BatchJobStatus.QUEUED, System.currentTimeMillis(), null,
+            )
+            count
+        }
+        enqueue(jobId, ExistingWorkPolicy.REPLACE)
+        return resetCount
+    }
+
     /** Restarts unfinished/failed work after a job-level failure; successful outputs are preserved. */
     suspend fun restartJob(jobId: String) {
         database.withTransaction {
