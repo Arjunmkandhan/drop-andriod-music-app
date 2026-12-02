@@ -39,7 +39,7 @@ class DynamicPlaylistArchiveRepository(
         var missing = 0
         media.forEach { item ->
             if (item.mediaType !in access.accessibleTypes) return@forEach
-            if (database.dynamicPlaylistDao().countOtherActivePlaylistMappings(item.id, playlistId) > 0 ||
+            if (database.dynamicPlaylistDao().countOtherPlaylistMappings(item.id, playlistId) > 0 ||
                 database.mediaDao().countOrdinaryPlaylistReferences(item.id) > 0
             ) shared++
             if (fullAccess) {
