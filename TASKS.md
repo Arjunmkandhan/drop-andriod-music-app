@@ -152,3 +152,11 @@ V2.1.0 source changes are pushed to `feat/batch-dynamic-playlists`. No Gradle bu
 - Phase 1 (BATCH-001..003), Phase 2 (BATCH-008 plus BATCH-005/006/004 review), and Phase 3 (BATCH-007) implementation work is present on this branch.
 - BATCH-004..007 and BATCH-009..013 implementation/tests remain subject to local build and device verification. BATCH-008 CI passed on run `46882396427`. This closeout does not claim a fresh full-suite pass.
 - BATCH-14 is intentionally abandoned/out of scope. No merge to `main` is authorized or performed.
+
+
+## Integration merge — 2026-12-02 19:09 IST
+
+- Fast-forwarded `feat/batch-dynamic-playlists` from `65c9913a2bc82c6803ecee0d2fc5c9cb983d0683` to `a377f3c4ee0e47d673f9e0863d91dac397cf2e00`, incorporating all 23 commits from `fix/batch-008-worker-ui-audit`.
+- No divergence or merge conflict existed; the feature branch was an ancestor of the integration branch.
+- BATCH-014 remains abandoned/out of scope. No merge to `main` was performed.
+- Application verification remains pending as recorded above; this branch integration is not a test/build pass.
