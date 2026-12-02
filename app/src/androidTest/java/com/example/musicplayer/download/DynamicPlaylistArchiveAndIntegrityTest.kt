@@ -1,0 +1,138 @@
+package com.example.musicplayer.download
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.musicplayer.data.local.AppDatabase
+import com.example.musicplayer.data.local.LibraryScanMode
+import com.example.musicplayer.data.local.StorageScanner
+import com.example.musicplayer.data.local.entity.DynamicPlaylistEntity
+import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity
+import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryState
+import com.example.musicplayer.data.local.entity.MediaItemEntity
+import com.example.musicplayer.data.local.entity.MediaType
+import com.example.musicplayer.data.source.SourceProvider
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class DynamicPlaylistArchiveAndIntegrityTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private lateinit var database: AppDatabase
+    private lateinit var root: File
+    private lateinit var archive: DynamicPlaylistArchiveRepository
+
+    @Before fun setUp() {
+        database = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
+        root = File(context.cacheDir, "dynamic-archive-test").apply { mkdirs() }
+        archive = DynamicPlaylistArchiveRepository(database)
+    }
+
+    @After fun tearDown() { database.close(); root.deleteRecursively() }
+
+    @Test fun sharedActivePlaylistReferencePreventsPhysicalDeletion() = runBlocking {
+        val first = playlist("first")
+        val second = playlist("second")
+        val file = File(root, "shared.mp3").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val mediaId = media(file)
+        val archivedId = entry(first, mediaId, "archived", DynamicPlaylistEntryState.ARCHIVED)
+        entry(second, mediaId, "active", DynamicPlaylistEntryState.ACTIVE)
+
+        val stats = archive.preview(first)
+        assertEquals(1, stats.archivedOccurrences)
+        assertEquals(1, stats.sharedFiles)
+        val result = archive.purge(first)
+
+        assertEquals(1, result.removedOccurrences)
+        assertEquals(1, result.detachedSharedFiles)
+        assertTrue(file.exists())
+        assertNull(database.dynamicPlaylistDao().getEntry(archivedId))
+        assertNotNull(database.mediaDao().findById(mediaId))
+    }
+
+    @Test fun confirmedPurgeCleansMappingWhenFileIsAlreadyMissing() = runBlocking {
+        val playlist = playlist("missing")
+        val file = File(root, "already-gone.mp3")
+        val mediaId = media(file)
+        val entryId = entry(playlist, mediaId, "missing-entry", DynamicPlaylistEntryState.ARCHIVED)
+
+        val result = archive.purge(playlist)
+
+        assertEquals(1, result.removedOccurrences)
+        assertEquals(0, result.failedFiles)
+        assertNull(database.dynamicPlaylistDao().getEntry(entryId))
+        assertNull(database.mediaDao().findById(mediaId))
+    }
+
+    @Test fun failedDeletePreservesArchiveMappingForRetry() = runBlocking {
+        val playlist = playlist("retry")
+        val directoryAsFile = File(root, "not-empty.mp3").apply { mkdirs() }
+        File(directoryAsFile, "child").writeText("keep")
+        val mediaId = media(directoryAsFile)
+        val entryId = entry(playlist, mediaId, "retry-entry", DynamicPlaylistEntryState.ARCHIVED)
+
+        val failed = archive.purge(playlist)
+        assertEquals(1, failed.failedFiles)
+        assertNotNull(database.dynamicPlaylistDao().getEntry(entryId))
+        assertTrue(directoryAsFile.exists())
+
+        directoryAsFile.deleteRecursively()
+        val retried = archive.purge(playlist)
+        assertEquals(1, retried.removedOccurrences)
+        assertNull(database.dynamicPlaylistDao().getEntry(entryId))
+        assertNull(database.mediaDao().findById(mediaId))
+    }
+
+    @Test fun inaccessibleOrQuickScanNeverTriggersFolderPruning() = runBlocking {
+        val playlistId = playlist("integrity")
+        val integrity = DynamicPlaylistIntegrityRepository(database)
+        val denied = integrity.inspectAfterFullScan(StorageScanner.StorageAccess(false, false), LibraryScanMode.FULL)
+        val quick = integrity.inspectAfterFullScan(StorageScanner.StorageAccess(true, true), LibraryScanMode.QUICK)
+        assertNull(denied)
+        assertNull(quick)
+        assertNotNull(database.dynamicPlaylistDao().getPlaylist(playlistId))
+    }
+
+    @Test fun externallyDeletedFolderIsReportedWithoutDeletingPlaylistMetadata() = runBlocking {
+        val missingFolder = File(root, "removed-folder")
+        val playlistId = playlist("folder", missingFolder)
+        val report = DynamicPlaylistIntegrityRepository(database).inspectPlaylist(playlistId)
+        assertEquals(DynamicPlaylistFolderAvailability.MISSING, report.folderAvailability)
+        assertNotNull(database.dynamicPlaylistDao().getPlaylist(playlistId))
+    }
+
+    private suspend fun playlist(name: String, directory: File = root): Long {
+        val now = System.currentTimeMillis()
+        return database.dynamicPlaylistDao().insertPlaylist(DynamicPlaylistEntity(
+            provider = SourceProvider.YOUTUBE, remotePlaylistId = "PL-$name",
+            canonicalUrl = "https://www.youtube.com/playlist?list=PL-$name", displayName = name,
+            directoryPath = directory.absolutePath, orderedEnabled = true, dynamicSyncEnabled = false,
+            createdAt = now, updatedAt = now, lastSuccessfulSyncAt = null,
+        ))
+    }
+
+    private suspend fun media(file: File): Long = database.mediaDao().upsert(MediaItemEntity(
+        filePath = file.absolutePath, folderPath = file.parentFile!!.absolutePath, title = file.name,
+        artist = "Artist", album = "Album", durationMs = 1000, sizeBytes = 3,
+        dateAddedSec = System.currentTimeMillis() / 1000, mediaType = MediaType.AUDIO,
+    ))
+
+    private suspend fun entry(playlistId: Long, mediaId: Long, key: String, state: DynamicPlaylistEntryState): Long =
+        database.dynamicPlaylistDao().insertEntry(DynamicPlaylistEntryEntity(
+            playlistId = playlistId, occurrenceKey = key, providerTrackId = key, duplicateOrdinal = 0,
+            sourcePosition = 0, customPosition = 0, title = key, creator = null, durationMs = 1000,
+            canonicalTrackUrl = null, matchSnapshotJson = null, mediaId = mediaId, state = state,
+            archivedAt = if (state == DynamicPlaylistEntryState.ARCHIVED) System.currentTimeMillis() else null,
+            lastSeenInRemoteAt = System.currentTimeMillis(),
+        ))
+}
