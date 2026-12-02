@@ -23,6 +23,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +81,13 @@ fun RemotePlaylistDownloadsScreen(
                     val playlistJobs = jobs.filter { it.dynamicPlaylistId == playlist.playlistId }
                         .sortedByDescending { it.createdAt }
                     val latest = playlistJobs.first()
+                    val jobItems by viewModel.observeItems(latest.jobId).collectAsState(initial = emptyList())
+                    val completed = jobItems.count { it.status == com.example.musicplayer.data.local.entity.BatchJobItemStatus.SUCCEEDED }
+                    val failed = jobItems.count { it.status == com.example.musicplayer.data.local.entity.BatchJobItemStatus.FAILED }
+                    val active = jobItems.count {
+                        it.status == com.example.musicplayer.data.local.entity.BatchJobItemStatus.MATCHING ||
+                            it.status == com.example.musicplayer.data.local.entity.BatchJobItemStatus.DOWNLOADING
+                    }
                     Card(
                         modifier = Modifier.fillMaxWidth().clickable { onPlaylistClick(playlist.playlistId) },
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -91,6 +99,9 @@ fun RemotePlaylistDownloadsScreen(
                                 color = MaterialTheme.colorScheme.primary,
                                 style = MaterialTheme.typography.labelLarge)
                             Text(latest.kind.name.lowercase().replace('_', ' '), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("$completed of ${jobItems.size} tracks downloaded • $active active • $failed failed",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("Open playlist downloads", style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary)
                         }
