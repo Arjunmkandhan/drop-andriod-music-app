@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - main
+    - feat/batch-dynamic-playlists
   workflow_dispatch:
 
 concurrency:
