@@ -14,11 +14,13 @@ class DynamicPlaylistArchiveRepository(
     private val storageScanner: StorageScanner,
 ) {
     suspend fun preview(playlistId: Long): DynamicPlaylistArchiveStats {
+        val access = storageScanner.storageAccess()
         val entries = database.dynamicPlaylistDao().getArchivedEntries(playlistId)
         val media = entries.mapNotNull { it.mediaId }.distinct().mapNotNull { database.mediaDao().findById(it) }
         var shared = 0
         var missing = 0
         media.forEach { item ->
+            if (item.mediaType !in access.accessibleTypes) return@forEach
             if (database.dynamicPlaylistDao().countOtherActivePlaylistMappings(item.id, playlistId) > 0 ||
                 database.mediaDao().countOrdinaryPlaylistReferences(item.id) > 0) shared++
             val file = File(item.filePath)
@@ -31,6 +33,7 @@ class DynamicPlaylistArchiveRepository(
     suspend fun purge(playlistId: Long): DynamicPlaylistPurgeResult {
         val playlist = database.dynamicPlaylistDao().getPlaylist(playlistId)
             ?: return DynamicPlaylistPurgeResult(0, 0, 0, 0)
+        val access = storageScanner.storageAccess()
         val archived = database.dynamicPlaylistDao().getArchivedEntries(playlistId)
         var removed = 0; var deleted = 0; var detached = 0; var failed = 0
         for (entry in archived) {
@@ -44,6 +47,7 @@ class DynamicPlaylistArchiveRepository(
                 removed += database.withTransaction { database.dynamicPlaylistDao().deleteArchivedEntry(playlistId, entry.entryId) }
                 continue
             }
+            if (!access.canScan || media.mediaType !in access.accessibleTypes) { failed++; continue }
             val file = File(media.filePath)
             val ownedFile = isChildOf(file, File(playlist.directoryPath))
             if (!file.exists() && nearestReadableAncestor(file) == null) { failed++; continue }
