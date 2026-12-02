@@ -40,7 +40,8 @@ class DynamicPlaylistArchiveRepository(
         media.forEach { item ->
             if (item.mediaType !in access.accessibleTypes) return@forEach
             if (database.dynamicPlaylistDao().countOtherPlaylistMappings(item.id, playlistId) > 0 ||
-                database.mediaDao().countOrdinaryPlaylistReferences(item.id) > 0
+                database.mediaDao().countOrdinaryPlaylistReferences(item.id) > 0 ||
+                database.batchJobDao().countBatchOutputReferences(item.id) > 0
             ) shared++
             if (fullAccess) {
                 val file = File(item.filePath)
@@ -98,7 +99,8 @@ class DynamicPlaylistArchiveRepository(
                 continue
             }
             val shared = database.dynamicPlaylistDao().countOtherActivePlaylistMappings(mediaId, playlistId) > 0 ||
-                database.mediaDao().countOrdinaryPlaylistReferences(mediaId) > 0
+                database.mediaDao().countOrdinaryPlaylistReferences(mediaId) > 0 ||
+                database.batchJobDao().countOtherBatchOutputReferences(mediaId, entry.entryId) > 0
             if (shared || !ownedFile) {
                 val count = removeArchivedMapping(playlistId, entry.entryId)
                 removed += count
@@ -116,7 +118,8 @@ class DynamicPlaylistArchiveRepository(
                         4
                     } else {
                         val stillShared = database.dynamicPlaylistDao().countOtherOccurrenceMappings(mediaId, entry.entryId) > 0 ||
-                            database.mediaDao().countOrdinaryPlaylistReferences(mediaId) > 0
+                            database.mediaDao().countOrdinaryPlaylistReferences(mediaId) > 0 ||
+                            database.batchJobDao().countOtherBatchOutputReferences(mediaId, entry.entryId) > 0
                         if (stillShared) {
                             database.dynamicPlaylistDao().deleteArchivedEntry(playlistId, entry.entryId)
                             1
@@ -129,7 +132,8 @@ class DynamicPlaylistArchiveRepository(
                             }
                             val count = database.dynamicPlaylistDao().deleteArchivedEntry(playlistId, entry.entryId)
                             if (count > 0 && database.dynamicPlaylistDao().countAllOccurrenceMappings(mediaId) == 0 &&
-                                database.mediaDao().countOrdinaryPlaylistReferences(mediaId) == 0
+                                database.mediaDao().countOrdinaryPlaylistReferences(mediaId) == 0 &&
+                                database.batchJobDao().countBatchOutputReferences(mediaId) == 0
                             ) {
                                 database.mediaDao().deleteById(mediaId)
                             }
