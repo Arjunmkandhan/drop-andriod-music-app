@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.OndemandVideo
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Settings
@@ -31,6 +34,9 @@ fun MoreScreen(
     onSettingsClick: () -> Unit,
     onAboutClick: () -> Unit,
     onAddSongClick: () -> Unit,
+    onYouTubeClick: () -> Unit,
+    onDownloadsClick: () -> Unit,
+    onRemoteDownloadsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -49,6 +55,24 @@ fun MoreScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        MoreDestinationRow(
+            icon = Icons.Rounded.OndemandVideo,
+            title = "YouTube",
+            subtitle = "Search, browse and play YouTube videos",
+            onClick = onYouTubeClick,
+        )
+        MoreDestinationRow(
+            icon = Icons.Rounded.CloudDownload,
+            title = "Downloads",
+            subtitle = "Normal YouTube audio and video downloads",
+            onClick = onDownloadsClick,
+        )
+        MoreDestinationRow(
+            icon = Icons.AutoMirrored.Rounded.QueueMusic,
+            title = "Remote playlist downloads",
+            subtitle = "Track progress for imported playlists",
+            onClick = onRemoteDownloadsClick,
+        )
         MoreDestinationRow(
             icon = Icons.Rounded.Link,
             title = "Add song from link",
