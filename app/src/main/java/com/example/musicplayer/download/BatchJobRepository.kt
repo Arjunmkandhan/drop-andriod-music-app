@@ -683,3 +683,11 @@ class BatchJobRepository(
         private const val RATE_LIMIT_BACKOFF_SECONDS = 30L
     }
 }
+
+
+/** A persisted media row is usable only while its backing file is readable and non-empty. */
+internal fun isReadableNonEmptyMediaFile(path: String?): Boolean {
+    if (path.isNullOrBlank()) return false
+    val file = File(path)
+    return file.isFile && file.canRead() && file.length() > 0L
+}
