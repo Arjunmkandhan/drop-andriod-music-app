@@ -45,7 +45,7 @@ BATCH-00 through BATCH-03 are DONE and CI-verified as recorded above. BATCH-04 t
 - Added archived-occurrence statistics: occurrence count, unique mapped files, database-reported byte size, shared references, and safely observable missing files.
 - Added a confirmation dialog that presents counts/size and explains that shared files are retained. Cancel closes the dialog without invoking purge.
 - Added DynamicPlaylistArchiveRepository. Purge requires full storage access, processes occurrences independently, rechecks archive state, active-job ownership, and media references inside Room transactions, and deletes only canonical child files of the owning playlist directory.
-- Active/archived dynamic mappings, ordinary playlist references, and entries used by active batch jobs are protected. Shared or unmanaged files are detached from this archive mapping but remain in the media library.
+- Active/archived dynamic mappings, ordinary playlist references, other batch-output references, and entries used by active batch jobs are protected. Shared or unmanaged files are detached from this archive mapping but remain in the media library.
 - Missing files are cleaned only when a readable ancestor proves the path can be inspected. Failed deletes keep their archive row for retry; successful siblings remain committed.
 - Added instrumentation tests for active remote sharing, ordinary playlist sharing, missing files, permission denial, filesystem delete failure/retry, and partial purge.
 - Validation: CI, Gradle, lint, and device tests were not run per user request. Local verification remains pending.
