@@ -83,6 +83,25 @@ class DynamicPlaylistArchiveAndIntegrityTest {
         assertNotNull(database.mediaDao().findById(mediaId))
     }
 
+    @Test fun deniedStorageAccessNeverDeletesAnArchivedFile() = runBlocking {
+        val playlistId = playlist("permission-denied")
+        val file = File(root, "permission-denied.mp3").apply { writeBytes(byteArrayOf(7, 8)) }
+        val mediaId = media(file)
+        val entryId = entry(playlistId, mediaId, "denied-entry", DynamicPlaylistEntryState.ARCHIVED)
+        val deniedRepository = DynamicPlaylistArchiveRepository(
+            database,
+            scanner,
+            StorageScanner.StorageAccess(false, false),
+        )
+
+        val result = deniedRepository.purge(playlistId)
+
+        assertEquals(1, result.failedFiles)
+        assertTrue(file.exists())
+        assertNotNull(database.dynamicPlaylistDao().getEntry(entryId))
+        assertNotNull(database.mediaDao().findById(mediaId))
+    }
+
     @Test fun confirmedPurgeCleansMappingWhenFileIsAlreadyMissing() = runBlocking {
         val playlist = playlist("missing")
         val file = File(root, "already-gone.mp3")
