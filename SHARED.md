@@ -17,6 +17,7 @@
 
 ## 2. Active Module Locks
 
+| LIB-01..LIB-09 ordinary library/playlist/player UX (Issue #20) | GPT-6 | `LOCKED — LIB-01 active` | `ui/songs/**`, `ui/videos/**`, `ui/playlists/**`, `data/local/dao/PlaylistDao.kt`, selection/order tests (initial phase; later paths to be claimed before edit) | 2026-12-02 |
 | Module / Package | Assigned Agent | Status | Locked File Paths | Last Updated |
 | :--- | :--- | :--- | :--- | :--- |
 | `gradle/` & `AndroidManifest.xml` | Setup / Human | `DONE` | `gradle/libs.versions.toml`, `app/build.gradle.kts`, `AndroidManifest.xml` | 2026-11-21 |
