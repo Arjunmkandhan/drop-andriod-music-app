@@ -5,6 +5,8 @@ import com.example.musicplayer.data.local.AppDatabase
 import com.example.musicplayer.data.local.StorageScanner
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryState
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 data class DynamicPlaylistArchiveStats(
     val archivedOccurrences: Int,
@@ -30,7 +32,7 @@ class DynamicPlaylistArchiveRepository(
 ) {
     private fun storageAccess() = storageAccessOverride ?: storageScanner.storageAccess()
 
-    suspend fun preview(playlistId: Long): DynamicPlaylistArchiveStats {
+    suspend fun preview(playlistId: Long): DynamicPlaylistArchiveStats = withContext(Dispatchers.IO) {
         val access = storageAccess()
         val entries = database.dynamicPlaylistDao().getArchivedEntries(playlistId)
         val media = entries.mapNotNull { it.mediaId }.distinct().mapNotNull { database.mediaDao().findById(it) }
@@ -47,7 +49,7 @@ class DynamicPlaylistArchiveRepository(
                 if (!file.exists() && nearestReadableAncestor(file) != null) missing++
             }
         }
-        return DynamicPlaylistArchiveStats(
+        return@withContext DynamicPlaylistArchiveStats(
             archivedOccurrences = entries.size,
             uniqueFiles = media.size,
             totalBytes = media.sumOf { it.sizeBytes.coerceAtLeast(0L) },
@@ -58,13 +60,13 @@ class DynamicPlaylistArchiveRepository(
     }
 
     /** Invoke only after explicit user confirmation. Each occurrence is isolated for retryable partial cleanup. */
-    suspend fun purge(playlistId: Long): DynamicPlaylistPurgeResult {
+    suspend fun purge(playlistId: Long): DynamicPlaylistPurgeResult = withContext(Dispatchers.IO) {
         val playlist = database.dynamicPlaylistDao().getPlaylist(playlistId)
-            ?: return DynamicPlaylistPurgeResult(0, 0, 0, 0)
+            ?: return@withContext DynamicPlaylistPurgeResult(0, 0, 0, 0)
         val access = storageAccess()
         val archived = database.dynamicPlaylistDao().getArchivedEntries(playlistId)
         if (!access.canScan || (storageAccessOverride == null && !storageScanner.hasFullStorageAccess())) {
-            return DynamicPlaylistPurgeResult(0, 0, 0, archived.size)
+            return@withContext DynamicPlaylistPurgeResult(0, 0, 0, archived.size)
         }
 
         var removed = 0
@@ -151,7 +153,7 @@ class DynamicPlaylistArchiveRepository(
                 failed++
             }
         }
-        return DynamicPlaylistPurgeResult(removed, deleted, detached, failed)
+        return@withContext DynamicPlaylistPurgeResult(removed, deleted, detached, failed)
     }
 
     private suspend fun removeArchivedMapping(playlistId: Long, entryId: Long): Int = database.withTransaction {

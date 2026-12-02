@@ -25,3 +25,14 @@
 - **Fallback:** Preserve atomic non-empty temporary-file publication and transactional media registration; classify all-failed jobs as `FAILED`, partial successes as `COMPLETED_WITH_ERRORS`; throttle foreground notifications to at most four updates per second; expose failed-item retry, rate-limit cooldown/resume, and awaiting-selection counts.
 - **Regression coverage:** Added completion-state policy tests and a DAO test proving retry resets only failed items.
 - **Verification:** Pending ticket CI and Android instrumentation execution.
+
+
+## Final remediation implementation closeout — 2026-12-02
+
+- **Integration branch:** `fix/batch-008-worker-ui-audit` (based on the complete `feat/batch-dynamic-playlists` implementation, with Phase 1 corrections and BATCH-008 changes).
+- **Phase 1:** BATCH-001..003 fixes are included: partial import safety, terminal retry recovery, and valid-media reconciliation/self-healing.
+- **Phase 2:** BATCH-008 worker/UI audit is included; the earlier BATCH-004 Room migration/DAO, BATCH-005 safe publisher/registration, and BATCH-006 durable job repository implementations are retained and reviewed.
+- **Phase 3:** BATCH-007 bounded worker, serialized extraction, provider cooldown, retry/backoff, cancellation recovery, and aggregate progress are retained.
+- **Additional hardening:** Moved playlist directory creation/validation, filesystem integrity/archive inspection and purge, and synchronous provider parsing to `Dispatchers.IO` to avoid blocking the Compose/ViewModel main thread.
+- **Verification boundary:** BATCH-008 Android CI run `46882396427` passed. No fresh CI, local Gradle build, or physical-device run was requested/performed for this final closeout. Do not describe the full feature set as locally verified.
+- **Excluded:** BATCH-14 remains abandoned/out of scope. No merge to `main` was performed.

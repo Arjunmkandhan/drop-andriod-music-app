@@ -29,7 +29,9 @@ import java.io.File
 import java.nio.charset.StandardCharsets
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 
 /**
  * Owns durable batch state and its unique WorkManager request.
@@ -71,7 +73,7 @@ class BatchJobRepository(
         maxItemAttempts: Int = DEFAULT_MAX_ATTEMPTS,
         formatPreference: String = DEFAULT_FORMAT_PREFERENCE,
         entryIds: Set<Long>? = null,
-    ): BatchJobEntity {
+    ): BatchJobEntity = withContext(Dispatchers.IO) {
         require(manifest.isImportable) { "The playlist contains no downloadable tracks." }
         require(
             manifest.metadata.title.isNotBlank() &&
@@ -323,7 +325,7 @@ class BatchJobRepository(
                 if (restartedExistingJob) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
             )
         }
-        return job
+        return@withContext job
     }
 
     /**
@@ -333,7 +335,7 @@ class BatchJobRepository(
     suspend fun reconcileSyncManifest(
         playlistId: Long,
         manifest: PlaylistManifest,
-    ): DynamicPlaylistSyncCommit {
+    ): DynamicPlaylistSyncCommit = withContext(Dispatchers.IO) {
         validateSyncManifest(manifest)
         val now = System.currentTimeMillis()
         val commit = database.withTransaction {
@@ -485,7 +487,7 @@ class BatchJobRepository(
             )
         }
 
-        return commit
+        return@withContext commit
     }
 
     suspend fun enqueueCommittedJob(jobId: String) {

@@ -6,6 +6,8 @@ import com.example.musicplayer.data.local.LibraryScanMode
 import com.example.musicplayer.data.local.StorageScanner
 import com.example.musicplayer.data.local.entity.BatchJobItemStatus
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 enum class DynamicPlaylistFolderAvailability { AVAILABLE, MISSING, UNKNOWN }
 data class DynamicPlaylistIntegrityReport(
@@ -23,9 +25,9 @@ class DynamicPlaylistIntegrityRepository(
     private val storageAccessOverride: StorageScanner.StorageAccess? = null,
 ) {
     private fun storageAccess() = storageAccessOverride ?: storageScanner.storageAccess()
-    suspend fun inspectPlaylist(playlistId: Long): DynamicPlaylistIntegrityReport {
+    suspend fun inspectPlaylist(playlistId: Long): DynamicPlaylistIntegrityReport = withContext(Dispatchers.IO) {
         val playlist = database.dynamicPlaylistDao().getPlaylist(playlistId)
-            ?: return DynamicPlaylistIntegrityReport(DynamicPlaylistFolderAvailability.UNKNOWN, 0, 0, 0, false)
+            ?: return@withContext DynamicPlaylistIntegrityReport(DynamicPlaylistFolderAvailability.UNKNOWN, 0, 0, 0, false)
         val access = storageAccess()
         val folderState = if (access.canScan && (storageAccessOverride != null || storageScanner.hasFullStorageAccess()))
             folderAvailability(File(playlist.directoryPath))
@@ -53,7 +55,7 @@ class DynamicPlaylistIntegrityRepository(
                 if (output == null || (canInspectFiles && !output.exists() && nearestReadableAncestor(output) != null)) missingOutputs++
             }
         }
-        return DynamicPlaylistIntegrityReport(
+        return@withContext DynamicPlaylistIntegrityReport(
             folderAvailability = folderState,
             mismatchedJobEntryMappings = database.batchJobDao().countMismatchedJobEntryMappings(playlistId),
             completedItemsWithMissingFiles = missingOutputs,
@@ -66,20 +68,20 @@ class DynamicPlaylistIntegrityRepository(
     suspend fun inspectAfterFullScan(
         access: StorageScanner.StorageAccess,
         mode: LibraryScanMode,
-    ): List<Pair<Long, DynamicPlaylistIntegrityReport>>? {
+    ): List<Pair<Long, DynamicPlaylistIntegrityReport>>? = withContext(Dispatchers.IO) {
         if (mode != LibraryScanMode.FULL || !access.canScan ||
             (storageAccessOverride == null && !storageScanner.hasFullStorageAccess())
-        ) return null
-        return database.dynamicPlaylistDao().getAllPlaylists().map { playlist ->
+        ) return@withContext null
+        return@withContext database.dynamicPlaylistDao().getAllPlaylists().map { playlist ->
             playlist.playlistId to inspectPlaylist(playlist.playlistId).copy(checkedAfterFullScan = true)
         }
     }
 
     /** Recreate only inside the app-owned DynamicPlaylists root; never relocate or delete media. */
-    suspend fun recreatePlaylistFolder(playlistId: Long): Boolean {
-        val playlist = database.dynamicPlaylistDao().getPlaylist(playlistId) ?: return false
-        if (!storageAccess().canScan || (storageAccessOverride == null && !storageScanner.hasFullStorageAccess())) return false
-        return runCatching {
+    suspend fun recreatePlaylistFolder(playlistId: Long): Boolean = withContext(Dispatchers.IO) {
+        val playlist = database.dynamicPlaylistDao().getPlaylist(playlistId) ?: return@withContext false
+        if (!storageAccess().canScan || (storageAccessOverride == null && !storageScanner.hasFullStorageAccess())) return@withContext false
+        return@withContext runCatching {
             val root = File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
                 "${MediaDownloadWorker.APP_SUBFOLDER}/DynamicPlaylists",

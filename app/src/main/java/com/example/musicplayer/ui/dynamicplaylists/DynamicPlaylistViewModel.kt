@@ -43,6 +43,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 
 data class PlaylistImportOptions(
@@ -117,10 +119,9 @@ class DynamicPlaylistViewModel(
         previewJob = viewModelScope.launch {
             _preview.value = PlaylistPreviewState(url = input, isLoading = true)
             try {
-                val classification = SourceUrlClassifier.classifyShareLink(
-                    input,
-                    OkHttpShareLinkRedirectResolver(),
-                )
+                val classification = withContext(Dispatchers.IO) {
+                    SourceUrlClassifier.classifyShareLink(input, OkHttpShareLinkRedirectResolver())
+                }
                 val source = classification as? SourceUrlClassification.Playlist
                 if (source == null) {
                     val detail = when (classification) {
@@ -140,7 +141,7 @@ class DynamicPlaylistViewModel(
                     _preview.value = PlaylistPreviewState(url = input, error = "No importer is available for this provider.")
                     return@launch
                 }
-                when (val result = parser.parse(source)) {
+                when (val result = withContext(Dispatchers.IO) { parser.parse(source) }) {
                     is PlaylistParseResult.Complete -> {
                         val overLimit = result.manifest.tracks.size > MAX_REMOTE_PLAYLIST_TRACKS
                         _preview.value = PlaylistPreviewState(

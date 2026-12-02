@@ -8,6 +8,8 @@ import com.example.musicplayer.data.source.SourceUrlClassification
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -46,9 +48,9 @@ class DynamicPlaylistSyncRepository(
     suspend fun sync(
         playlistId: Long,
         onPhaseChanged: (DynamicPlaylistSyncPhase) -> Unit = {},
-    ): DynamicPlaylistSyncResult {
+    ): DynamicPlaylistSyncResult = withContext(Dispatchers.IO) {
         val mutex = locks.computeIfAbsent(playlistId) { Mutex() }
-        return mutex.withLock {
+        mutex.withLock {
             try {
                 onPhaseChanged(DynamicPlaylistSyncPhase.CHECKING_LOCAL_STATE)
                 val playlist = database.dynamicPlaylistDao().getPlaylist(playlistId)
