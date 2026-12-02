@@ -218,8 +218,12 @@ fun AppNavGraph(
                 )
             }
 
-            composable(ROUTE_YOUTUBE) { YouTubeScreen(viewModel = youTubeViewModel) }
-            composable(ROUTE_DOWNLOADS) { YouTubeDownloadsScreen(viewModel = youTubeViewModel) }
+            composable(ROUTE_YOUTUBE) {
+                YouTubeScreen(viewModel = youTubeViewModel, onBack = { navController.popBackStack() })
+            }
+            composable(ROUTE_DOWNLOADS) {
+                YouTubeDownloadsScreen(viewModel = youTubeViewModel, onBack = { navController.popBackStack() })
+            }
             composable(ROUTE_REMOTE_DOWNLOADS) {
                 RemotePlaylistDownloadsScreen(
                     viewModel = dynamicPlaylistViewModel,
