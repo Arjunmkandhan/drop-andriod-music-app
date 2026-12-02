@@ -128,7 +128,9 @@ class PlaylistViewModel(
         val ids = mediaIds.distinct()
         if (ids.isEmpty()) return
         viewModelScope.launch {
-            ids.forEach { mediaId -> playlistDao.removeTrack(playlistId, mediaId) }
+            playlistDao.removeTracks(playlistId, ids)
+            val remaining = playlistDao.observeTracks(playlistId).first().map(MediaItemEntity::toModel)
+            playerController.reconcilePlaylistQueue(playlistId, remaining)
             _message.value = "Removed " + ids.size + " track(s) from playlist"
         }
     }
@@ -144,20 +146,14 @@ class PlaylistViewModel(
                 _message.value = "Playlist changed before the new order could be saved. Please try again."
                 return@launch
             }
-            val activeIds = playerController.activeQueue.value.map { it.id }
-            if (activeIds.toSet() == orderedMediaIds.toSet() &&
-                fromIndex in activeIds.indices &&
-                toIndex in activeIds.indices
-            ) {
-                playerController.moveMediaItem(fromIndex, toIndex)
-            }
+            val updated = playlistDao.observeTracks(playlistId).first().map(MediaItemEntity::toModel)
+            playerController.reconcilePlaylistQueue(playlistId, updated)
         }
     }
 
-    fun playPlaylist(tracks: List<MediaItemModel>, startIndex: Int = 0, shuffle: Boolean = false) {
+    fun playPlaylist(playlistId: Long, tracks: List<MediaItemModel>, startIndex: Int = 0, shuffle: Boolean = false) {
         if (tracks.isEmpty()) return
-        playerController.setShuffleEnabled(shuffle)
-        playerController.playQueue(tracks, startIndex)
+        playerController.playPlaylistQueue(playlistId, tracks, startIndex, shuffle)
     }
 
     companion object {

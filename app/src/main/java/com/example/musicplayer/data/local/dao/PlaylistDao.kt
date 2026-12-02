@@ -49,6 +49,9 @@ interface PlaylistDao {
     @Query("DELETE FROM playlist_tracks WHERE playlist_id = :playlistId AND media_id = :mediaId")
     suspend fun removeTrack(playlistId: Long, mediaId: Long)
 
+    @Query("DELETE FROM playlist_tracks WHERE playlist_id = :playlistId AND media_id IN (:mediaIds)")
+    suspend fun removeTracks(playlistId: Long, mediaIds: List<Long>): Int
+
     @Query("SELECT media_id FROM playlist_tracks WHERE playlist_id = :playlistId ORDER BY position ASC")
     suspend fun getTrackIds(playlistId: Long): List<Long>
 

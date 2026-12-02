@@ -158,7 +158,7 @@ fun PlaylistDetailScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Button(
-                    onClick = { viewModel.playPlaylist(localTracks, 0, shuffle = false) },
+                    onClick = { viewModel.playPlaylist(playlistId, localTracks, 0, shuffle = false) },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(14.dp),
                 ) {
@@ -167,7 +167,7 @@ fun PlaylistDetailScreen(
                     Text("Play All")
                 }
                 OutlinedButton(
-                    onClick = { viewModel.playPlaylist(localTracks, 0, shuffle = true) },
+                    onClick = { viewModel.playPlaylist(playlistId, localTracks, 0, shuffle = true) },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(14.dp),
                 ) {
@@ -210,7 +210,7 @@ fun PlaylistDetailScreen(
                             selectedTrackIds = if (track.id in selectedTrackIds) selectedTrackIds - track.id
                             else selectedTrackIds + track.id
                         },
-                        onPlay = { viewModel.playPlaylist(localTracks, index, shuffle = false) },
+                        onPlay = { viewModel.playPlaylist(playlistId, localTracks, index, shuffle = false) },
                         onRemove = { viewModel.removeTrackFromPlaylist(playlistId, track.id) },
                         dragModifier = Modifier.pointerInput(track.id) {
                             detectVerticalDragGestures(
