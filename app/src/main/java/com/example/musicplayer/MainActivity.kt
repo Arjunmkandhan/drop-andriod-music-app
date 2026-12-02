@@ -111,7 +111,7 @@ class MainActivity : ComponentActivity() {
                 )
                 val batchJobRepository = remember { BatchJobRepository(appContext, database) }
                 val dynamicPlaylistViewModel: DynamicPlaylistViewModel = viewModel(
-                    factory = DynamicPlaylistViewModel.factory(database, batchJobRepository),
+                    factory = DynamicPlaylistViewModel.factory(appContext, database, batchJobRepository),
                 )
                 val linkImportViewModel: LinkImportViewModel = viewModel(
                     factory = LinkImportViewModel.factory(
