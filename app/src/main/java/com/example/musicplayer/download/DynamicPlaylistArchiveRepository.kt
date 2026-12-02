@@ -15,7 +15,8 @@ class DynamicPlaylistArchiveRepository(private val database: AppDatabase) {
         var shared = 0
         var missing = 0
         media.forEach { item ->
-            if (database.dynamicPlaylistDao().countOtherActivePlaylistMappings(item.id, playlistId) > 0) shared++
+            if (database.dynamicPlaylistDao().countOtherActivePlaylistMappings(item.id, playlistId) > 0 ||
+                database.mediaDao().countOrdinaryPlaylistReferences(item.id) > 0) shared++
             val file = File(item.filePath)
             if (!file.exists() && nearestReadableAncestor(file) != null) missing++
         }
