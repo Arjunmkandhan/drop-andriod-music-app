@@ -174,3 +174,11 @@ BATCH-00 through BATCH-03 are DONE and CI-verified as recorded above. BATCH-04 t
 - Added occurrence-aware playback queue construction. The queue follows the exact displayed occurrence order, skips entries without a registered local media file, and preserves repeated occurrences that point to the same media row. The existing PlayerController and Media3 queue are reused; ordinary playlists and the single-download path are unchanged.
 - Added JVM tests for source/custom ordering, metadata-sort independence, case-insensitive creator ordering, and unknown-duration placement.
 - Validation: no CI run per user instruction. This environment did not run Gradle or device tests; local `testDebugUnitTest` and `assembleDebug` are pending. Keep the BATCH-10 lock until the user confirms the local build/test result.
+
+
+## V2.1.0 release increment (2026-12-02)
+- Current supported remote playlist import size: maximum 100 songs. Any manifest whose declared or observed count exceeds 100 is rejected before a Room playlist/job is created. User-facing preview explains that 100+ song support is deferred.
+- Bottom navigation: Songs → Playlists → Browse → Videos → More.
+- YouTube browser/playback and normal downloads are separate More destinations. Remote playlist downloads have their own More destination and open the existing per-playlist job detail.
+- App version: 2.1.0, versionCode 3. This remains a V2 release.
+- Local build/test/device validation pending; CI intentionally not triggered.
