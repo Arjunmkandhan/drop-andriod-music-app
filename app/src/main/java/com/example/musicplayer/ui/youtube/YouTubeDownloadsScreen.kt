@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 @Composable
 fun YouTubeDownloadsScreen(
     viewModel: YouTubeViewModel,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val downloads by viewModel.downloads.collectAsState()
@@ -51,6 +52,11 @@ fun YouTubeDownloadsScreen(
                         Text("Downloads", fontWeight = FontWeight.SemiBold)
                         Text("Audio and video downloads", style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
