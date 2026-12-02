@@ -215,6 +215,7 @@ class DynamicPlaylistSyncReconciliationTest {
                 DynamicPlaylistSyncPhase.FETCHING_MANIFEST,
                 DynamicPlaylistSyncPhase.VALIDATING_MANIFEST,
                 DynamicPlaylistSyncPhase.RECONCILING,
+                DynamicPlaylistSyncPhase.ENQUEUING_DOWNLOADS,
                 DynamicPlaylistSyncPhase.SUCCEEDED,
             ),
             phases,
@@ -223,7 +224,9 @@ class DynamicPlaylistSyncReconciliationTest {
         assertEquals(DynamicPlaylistEntryState.ACTIVE, entries.single { it.entryId == omittedId }.state)
         assertEquals("Must not replace", entries.single { it.occurrenceKey.endsWith("existing") }.title)
         assertNull(database.dynamicPlaylistDao().getPlaylist(playlistId)?.lastSuccessfulSyncAt)
-        assertEquals(0, database.batchJobDao().countJobs())
+        assertEquals(1, database.batchJobDao().countJobs())
+        val syncJob = (result as DynamicPlaylistSyncResult.Success).commit.downloadJob!!
+        assertEquals(2, database.batchJobDao().getJobItems(syncJob.jobId).size)
     }
 
     private suspend fun insertEntry(
