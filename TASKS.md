@@ -160,3 +160,22 @@ V2.1.0 source changes are pushed to `feat/batch-dynamic-playlists`. No Gradle bu
 - No divergence or merge conflict existed; the feature branch was an ancestor of the integration branch.
 - BATCH-014 remains abandoned/out of scope. No merge to `main` was performed.
 - Application verification remains pending as recorded above; this branch integration is not a test/build pass.
+
+
+## Phase 10: Local Library & Ordinary Playlist UX — Issue #20
+
+| ID | Scope | Target areas | Status |
+|---|---|---|---|
+| LIB-01 | Multi-select mode for Songs, Videos and ordinary playlist entries; select/deselect all; bulk remove from playlist without deleting files; safe deletion semantics | `ui/songs/**`, `ui/videos/**`, `ui/playlists/**`, `data/local/dao/PlaylistDao.kt`, focused tests | IN_PROGRESS |
+| LIB-02 | Unified sort model for Videos and ordinary playlists (Title, Artist where applicable, Duration, Recent, Size, Custom); persist custom order; accessible reorder | `ui/videos/**`, `ui/playlists/**`, `data/local/**`, focused tests | BLOCKED by LIB-01 data/UI surface review |
+| LIB-03 | Reconcile active Media3 queue on membership/order edits, preserving playing identity/index and shuffle/repeat semantics | `player/PlayerController.kt`, playlist ViewModel/DAO, focused tests | BLOCKED by LIB-01/LIB-02 |
+| LIB-04 | Wavy expanded-player progress animation while playing; static when paused/ended | `ui/components/FullPlayerSheet.kt`, focused Compose tests | NOT STARTED |
+| LIB-05 | Playback history for audio/video from all app entry points; day grouping, deduplication, clear/retention behavior; More > History | `data/local/**`, `player/**`, `ui/more/**`, `ui/navigation/**`, Room schema/migration if required, tests | NOT STARTED |
+| LIB-06 | Re-tap active Songs/Videos destination scrolls to top without breaking saved tab state; consider Browse consistently | `ui/navigation/AppNavGraph.kt`, library screens, tests | NOT STARTED |
+| LIB-07 | Right-side fast scroller with position indicator for long Songs, Browse, Videos and playlist lists | reusable Compose component + relevant screens + tests | NOT STARTED |
+| LIB-08 | Complete ordinary playlist basics: create/rename/delete, add/remove, play/shuffle, play next/add queue, duplicate handling, empty states, safe confirmation and share where supported | `ui/playlists/**`, `player/**`, focused tests | NOT STARTED |
+| LIB-09 | Regression tests, docs/changelog, build/device acceptance and handoff | tests, `TASKS.md`, `SHARED.md`, `LOGS.md`, `CHANGELOG_AGENT.md` | NOT STARTED |
+
+**Single umbrella task:** [#20 — Local library and playlist management UX](https://github.com/Arjunmkandhan/drop-andriod-music-app/issues/20). Target remains `feat/batch-dynamic-playlists`; no branch creation, push, or merge to main. Ordinary playlist removal must only remove playlist-track relations; remote dynamic-playlist ORDERED/CUSTOM/SYNC/ARCHIVE/PURGE contracts remain separate. See issue #20 for full acceptance criteria.
+
+**Initial state (2026-12-02):** IN_PROGRESS. Repository Markdown review and baseline branch inspection completed; implementation not yet started. No build/tests/device checks run in this session.
