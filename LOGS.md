@@ -438,3 +438,19 @@
 - Added instrumentation tests for shared-file protection, missing files, denied permissions, failed/partial deletion and retry, missing-folder preservation, and full/quick/partial scan behavior; added JVM tests for stale-row pruning safety.
 - BATCH-11 implementation is recorded as complete; BATCH-09, BATCH-10, BATCH-11, BATCH-12 and BATCH-13 local validation remains pending.
 - CI, Gradle builds, lint, and device tests were not run, per user instruction. BATCH-14 was not started.
+
+
+## 2026-12-02 — V2.1.0 navigation and playlist cap
+**Branch:** `feat/batch-dynamic-playlists`  
+**Version:** `2.1.0` (versionCode 3)
+
+- Added a provider-neutral 100-track import boundary. A manifest with more than 100 observed or declared tracks is rejected before job creation. The preview explains that the current cap is 100 songs per playlist and that 100+ support is planned for a later update. Exactly 100 tracks remain eligible when the provider returns a complete manifest.
+- Reordered the bottom navigation to Songs, Playlists, Browse, Videos, More. YouTube browsing/playback is now a More destination.
+- Removed the Downloads segment from the YouTube hub. Normal WorkManager audio/video downloads now have their own More destination; remote playlist jobs have a separate More destination that links into each playlist's detailed batch progress/actions.
+- Added back navigation to the nested YouTube and normal-download destinations. Updated the More hub and its Compose callback test.
+- Added unit tests for the 100/101 track boundary and declared totals above 100.
+- Kept the feature branch out of Android CI push triggers so the user can perform local validation as requested.
+
+**Validation:** Source changes and focused tests were committed and pushed. No Gradle build, unit tests, instrumentation tests, lint, or device validation were run. V2.1.0 remains implementation-complete with local verification pending.
+
+**Next:** Pull the branch, run ` .\gradlew.bat :app:assembleDebug ` and ` .\gradlew.bat :app:testDebugUnitTest `, then run connected instrumentation/device checks. Fix any compile/test issues before treating V2.1.0 as verified.
