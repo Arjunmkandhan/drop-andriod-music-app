@@ -188,6 +188,10 @@ class DynamicPlaylistArchiveAndIntegrityTest {
         val quick = integrity.inspectAfterFullScan(StorageScanner.StorageAccess(true, true), LibraryScanMode.QUICK)
         assertNull(denied)
         assertNull(quick)
+        val deniedInspector = DynamicPlaylistIntegrityRepository(
+            database, scanner, StorageScanner.StorageAccess(false, false),
+        )
+        assertEquals(DynamicPlaylistFolderAvailability.UNKNOWN, deniedInspector.inspectPlaylist(playlistId).folderAvailability)
         assertNotNull(database.dynamicPlaylistDao().getPlaylist(playlistId))
     }
 
