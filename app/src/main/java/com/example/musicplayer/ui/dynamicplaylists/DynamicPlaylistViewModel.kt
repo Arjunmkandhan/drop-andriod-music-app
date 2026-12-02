@@ -1,9 +1,9 @@
 package com.example.musicplayer.ui.dynamicplaylists
 
-import androidx.lifecycle.ViewModel
+import android.content.Context\nimport androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.example.musicplayer.data.local.AppDatabase
+import com.example.musicplayer.data.local.AppDatabase\nimport com.example.musicplayer.data.local.StorageScanner
 import com.example.musicplayer.data.local.entity.BatchJobEntity
 import com.example.musicplayer.data.local.entity.BatchJobItemEntity
 import com.example.musicplayer.data.local.entity.BatchJobKind
@@ -330,7 +330,7 @@ class DynamicPlaylistViewModel(
         entry.matchSnapshotJson?.let { runCatching { YouTubeMatchSnapshotCodec().decode(it) }.getOrNull() }
 
     companion object {
-        fun factory(database: AppDatabase, jobsRepository: BatchJobRepository): ViewModelProvider.Factory {
+        fun factory(context: Context, database: AppDatabase, jobsRepository: BatchJobRepository): ViewModelProvider.Factory {
             val parsers = listOf(
                 com.example.musicplayer.data.source.SpotifyEmbedPlaylistParser(),
                 NewPipePlaylistParser(SourceProvider.YOUTUBE, NewPipePlaylistPageSource()),
@@ -339,7 +339,7 @@ class DynamicPlaylistViewModel(
             return object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                    DynamicPlaylistViewModel(database, jobsRepository, parsers) as T
+                    DynamicPlaylistViewModel(context.applicationContext, database, jobsRepository, parsers) as T
             }
         }
     }
