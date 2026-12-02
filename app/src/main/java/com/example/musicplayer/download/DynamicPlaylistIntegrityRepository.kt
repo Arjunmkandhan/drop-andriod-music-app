@@ -24,7 +24,8 @@ class DynamicPlaylistIntegrityRepository(
     suspend fun inspectPlaylist(playlistId: Long): DynamicPlaylistIntegrityReport {
         val playlist = database.dynamicPlaylistDao().getPlaylist(playlistId)
             ?: return DynamicPlaylistIntegrityReport(DynamicPlaylistFolderAvailability.UNKNOWN, 0, 0, 0, false)
-        val folderState = if (storageScanner.storageAccess().canScan) folderAvailability(File(playlist.directoryPath))
+        val access = storageScanner.storageAccess()
+        val folderState = if (access.canScan) folderAvailability(File(playlist.directoryPath))
             else DynamicPlaylistFolderAvailability.UNKNOWN
         val entries = database.dynamicPlaylistDao().getEntriesIncludingArchived(playlistId)
         val invalidLinks = entries.count { entry ->
@@ -36,7 +37,7 @@ class DynamicPlaylistIntegrityRepository(
         jobs.forEach { job ->
             database.batchJobDao().getJobItems(job.jobId).filter { it.status == BatchJobItemStatus.SUCCEEDED }.forEach { item ->
                 val output = item.outputPath?.takeIf(String::isNotBlank)?.let(::File)
-                if (output == null || (!output.exists() && nearestReadableAncestor(output) != null)) missingOutputs++
+                if (output == null || (access.canScan && !output.exists() && nearestReadableAncestor(output) != null)) missingOutputs++
             }
         }
         return DynamicPlaylistIntegrityReport(
@@ -62,6 +63,7 @@ class DynamicPlaylistIntegrityRepository(
     /** Recreate only inside the app-owned DynamicPlaylists root; never relocate or delete media. */
     suspend fun recreatePlaylistFolder(playlistId: Long): Boolean {
         val playlist = database.dynamicPlaylistDao().getPlaylist(playlistId) ?: return false
+        if (!storageScanner.storageAccess().canScan) return false
         return runCatching {
             val root = File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
