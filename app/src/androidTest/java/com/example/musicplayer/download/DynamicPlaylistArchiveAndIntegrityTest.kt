@@ -7,6 +7,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.musicplayer.data.local.AppDatabase
 import com.example.musicplayer.data.local.LibraryScanMode
 import com.example.musicplayer.data.local.StorageScanner
+import com.example.musicplayer.data.local.entity.BatchJobEntity
+import com.example.musicplayer.data.local.entity.BatchJobItemEntity
+import com.example.musicplayer.data.local.entity.BatchJobItemStatus
+import com.example.musicplayer.data.local.entity.BatchJobKind
+import com.example.musicplayer.data.local.entity.BatchJobStatus
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntity
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryState
@@ -100,6 +105,47 @@ class DynamicPlaylistArchiveAndIntegrityTest {
         assertTrue(file.exists())
         assertNotNull(database.dynamicPlaylistDao().getEntry(entryId))
         assertNotNull(database.mediaDao().findById(mediaId))
+    }
+
+    @Test fun activeBatchJobKeepsArchivedOccurrenceAndFileUntilJobFinishes() = runBlocking {
+        val playlistId = playlist("active-job")
+        val file = File(root, "active-job.mp3").apply { writeBytes(byteArrayOf(9, 10)) }
+        val mediaId = media(file)
+        val entryId = entry(playlistId, mediaId, "active-job-entry", DynamicPlaylistEntryState.ARCHIVED)
+        val now = System.currentTimeMillis()
+        val job = BatchJobEntity(
+            jobId = "active-archive-test",
+            dynamicPlaylistId = playlistId,
+            kind = BatchJobKind.INITIAL_IMPORT,
+            status = BatchJobStatus.RUNNING,
+            concurrencyLimit = 1,
+            maxItemAttempts = 3,
+            formatPreference = "audio_best",
+            createdAt = now,
+            updatedAt = now,
+            lastError = null,
+        )
+        val item = BatchJobItemEntity(
+            jobId = job.jobId,
+            entryId = entryId,
+            status = BatchJobItemStatus.DOWNLOADING,
+            attemptCount = 1,
+            lastErrorCode = null,
+            lastErrorMessage = null,
+            nextRetryAt = null,
+            selectedVideoId = null,
+            selectedVideoCanonicalUrl = null,
+            formatPreference = "audio_best",
+            outputMediaId = null,
+            outputPath = null,
+        )
+        assertTrue(database.batchJobDao().createJobWithItems(job, listOf(item)))
+
+        val result = archive.purge(playlistId)
+
+        assertEquals(1, result.failedFiles)
+        assertTrue(file.exists())
+        assertNotNull(database.dynamicPlaylistDao().getEntry(entryId))
     }
 
     @Test fun confirmedPurgeCleansMappingWhenFileIsAlreadyMissing() = runBlocking {
