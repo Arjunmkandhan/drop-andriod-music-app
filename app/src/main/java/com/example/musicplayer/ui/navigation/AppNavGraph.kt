@@ -56,6 +56,8 @@ import com.example.musicplayer.ui.songs.SongsScreen
 import com.example.musicplayer.ui.songs.SongsViewModel
 import com.example.musicplayer.ui.youtube.YouTubeScreen
 import com.example.musicplayer.ui.youtube.YouTubeViewModel
+import com.example.musicplayer.ui.youtube.YouTubeDownloadsScreen
+import com.example.musicplayer.ui.dynamicplaylists.RemotePlaylistDownloadsScreen
 import com.example.musicplayer.ui.videos.VideosScreen
 import com.example.musicplayer.ui.videos.VideosViewModel
 
@@ -65,10 +67,9 @@ private enum class TopTab(
     val icon: ImageVector,
 ) {
     SONGS("songs", "Songs", Icons.Rounded.MusicNote),
-    VIDEOS("videos", "Videos", Icons.Rounded.VideoLibrary),
-    BROWSE("browse", "Browse", Icons.Rounded.FolderOpen),
     PLAYLISTS("playlists", "Playlists", Icons.AutoMirrored.Rounded.QueueMusic),
-    YOUTUBE("youtube", "YouTube", Icons.Rounded.OndemandVideo),
+    BROWSE("browse", "Browse", Icons.Rounded.FolderOpen),
+    VIDEOS("videos", "Videos", Icons.Rounded.VideoLibrary),
     MORE("more", "More", Icons.Rounded.MoreHoriz),
 }
 
@@ -76,6 +77,9 @@ private const val ROUTE_PLAYLIST_DETAIL = "playlist_detail/{playlistId}"
 private const val ROUTE_SETTINGS = "more/settings"
 private const val ROUTE_ABOUT = "more/about"
 private const val ROUTE_LINK_IMPORT = "more/add-song"
+private const val ROUTE_YOUTUBE = "more/youtube"
+private const val ROUTE_DOWNLOADS = "more/downloads"
+private const val ROUTE_REMOTE_DOWNLOADS = "more/remote-downloads"
 private const val ROUTE_REMOTE_PLAYLISTS = "playlists/remote"
 private const val ROUTE_REMOTE_PLAYLIST_DETAIL = "playlists/remote/{playlistId}"
 
@@ -117,7 +121,7 @@ fun AppNavGraph(
                         val selected = currentDestination?.hierarchy?.any { destination ->
                             destination.route == tab.route ||
                                 (tab == TopTab.PLAYLISTS && destination.route in setOf(ROUTE_PLAYLIST_DETAIL, ROUTE_REMOTE_PLAYLISTS, ROUTE_REMOTE_PLAYLIST_DETAIL)) ||
-                                (tab == TopTab.MORE && destination.route in setOf(ROUTE_SETTINGS, ROUTE_ABOUT, ROUTE_LINK_IMPORT))
+                                (tab == TopTab.MORE && destination.route in setOf(ROUTE_SETTINGS, ROUTE_ABOUT, ROUTE_LINK_IMPORT, ROUTE_YOUTUBE, ROUTE_DOWNLOADS, ROUTE_REMOTE_DOWNLOADS))
                         } == true
 
                         NavigationBarItem(
@@ -214,8 +218,14 @@ fun AppNavGraph(
                 )
             }
 
-            composable(TopTab.YOUTUBE.route) {
-                YouTubeScreen(viewModel = youTubeViewModel)
+            composable(ROUTE_YOUTUBE) { YouTubeScreen(viewModel = youTubeViewModel) }
+            composable(ROUTE_DOWNLOADS) { YouTubeDownloadsScreen(viewModel = youTubeViewModel) }
+            composable(ROUTE_REMOTE_DOWNLOADS) {
+                RemotePlaylistDownloadsScreen(
+                    viewModel = dynamicPlaylistViewModel,
+                    onBack = { navController.popBackStack() },
+                    onPlaylistClick = { playlistId -> navController.navigate("playlists/remote/$playlistId") },
+                )
             }
 
             composable(TopTab.MORE.route) {
@@ -223,6 +233,9 @@ fun AppNavGraph(
                     onSettingsClick = { navController.navigate(ROUTE_SETTINGS) },
                     onAboutClick = { navController.navigate(ROUTE_ABOUT) },
                     onAddSongClick = { navController.navigate(ROUTE_LINK_IMPORT) },
+                    onYouTubeClick = { navController.navigate(ROUTE_YOUTUBE) },
+                    onDownloadsClick = { navController.navigate(ROUTE_DOWNLOADS) },
+                    onRemoteDownloadsClick = { navController.navigate(ROUTE_REMOTE_DOWNLOADS) },
                 )
             }
 
