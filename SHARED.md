@@ -17,7 +17,7 @@
 
 ## 2. Active Module Locks
 
-| LIB-01..LIB-09 ordinary library/playlist/player UX (Issue #20) | GPT-6 | `LOCKED — LIB-01 active` | `ui/songs/**`, `ui/videos/**`, `ui/playlists/**`, `data/local/dao/PlaylistDao.kt`, selection/order tests (initial phase; later paths to be claimed before edit) | 2026-12-02 |
+| LIB-01..LIB-09 ordinary library/playlist/player UX (Issue #20) | GPT-6 | `IN_PROGRESS — local verification pending` | `ui/songs/**`, `ui/videos/**`, `ui/playlists/**`, `ui/history/**`, `ui/components/FastScroller.kt`, `ui/navigation/AppNavGraph.kt`, `ui/more/MoreScreen.kt`, `player/PlayerController.kt`, `data/local/**`, focused tests | 2026-12-03 |
 | Module / Package | Assigned Agent | Status | Locked File Paths | Last Updated |
 | :--- | :--- | :--- | :--- | :--- |
 | `gradle/` & `AndroidManifest.xml` | Setup / Human | `DONE` | `gradle/libs.versions.toml`, `app/build.gradle.kts`, `AndroidManifest.xml` | 2026-11-21 |
@@ -214,3 +214,6 @@ BATCH-05 implementation is complete: safe target-folder resolution, portable fil
 
 
 * **[2026-12-02 19:09 IST] [AGENT: Codex] [MODEL: GPT-6] [BRANCH INTEGRATION]** - Fast-forwarded `feat/batch-dynamic-playlists` to integration head `a377f3c4ee0e47d673f9e0863d91dac397cf2e00` from `fix/batch-008-worker-ui-audit`. The source branch was 23 commits ahead and the feature branch had 0 unique commits; no conflict resolution was needed. Both branch refs are retained. No app build/tests/device verification were run. Next: user pulls `feat/batch-dynamic-playlists` and performs local validation; do not merge to `main` without explicit authorization.
+
+
+* **[2026-12-03] [AGENT: Codex] [MODEL: GPT-6] [LIB-01..09 ISSUE #20]** - Updated status after the first implementation checkpoint. Playlist selection/removal, video Artist metadata sort, playlist queue reconciliation, animated seek line, Room history integration and scroller integrations are committed. Main-library selection, persistent custom sort, tab re-tap-to-top, additional list scrollers, schema export and local verification remain open. Keep lock active until follow-up implementation and validation.

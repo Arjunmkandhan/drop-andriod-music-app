@@ -36,3 +36,15 @@
 - **Additional hardening:** Moved playlist directory creation/validation, filesystem integrity/archive inspection and purge, and synchronous provider parsing to `Dispatchers.IO` to avoid blocking the Compose/ViewModel main thread.
 - **Verification boundary:** BATCH-008 Android CI run `46882396427` passed. No fresh CI, local Gradle build, or physical-device run was requested/performed for this final closeout. Do not describe the full feature set as locally verified.
 - **Excluded:** BATCH-14 remains abandoned/out of scope. No merge to `main` was performed.
+
+
+## 2026-12-03 — Issue #20: local library and playlist UX (partial)
+
+- Added safe bulk selection/removal to ordinary playlist details; removal changes playlist membership only.
+- Added an Artist sort dimension for video metadata (not available as a meaningful field for the Videos screen, so disabled there).
+- Reconciles playlist-owned queues on reorder/removal while preserving playback when possible; manual queue insertions are kept separate.
+- Added animated wavy seek progress while playing and a static seek line while paused/scrubbing.
+- Added local playback-history snapshot persistence, More > History, day grouping, and clear-history confirmation.
+- Added fast scrolling to the shared Songs/Videos list, Browse folder list, and History list.
+- Remaining acceptance criteria are tracked in TASKS.md and GitHub Issue #20; no full completion claim.
+- Android build/tests/device verification remains pending; do not treat GitHub tree validation as a build pass.

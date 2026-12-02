@@ -179,3 +179,12 @@ V2.1.0 source changes are pushed to `feat/batch-dynamic-playlists`. No Gradle bu
 **Single umbrella task:** [#20 — Local library and playlist management UX](https://github.com/Arjunmkandhan/drop-andriod-music-app/issues/20). Target remains `feat/batch-dynamic-playlists`; no branch creation, push, or merge to main. Ordinary playlist removal must only remove playlist-track relations; remote dynamic-playlist ORDERED/CUSTOM/SYNC/ARCHIVE/PURGE contracts remain separate. See issue #20 for full acceptance criteria.
 
 **Initial state (2026-12-02):** IN_PROGRESS. Repository Markdown review and baseline branch inspection completed; implementation not yet started. No build/tests/device checks run in this session.
+
+
+## Phase 10 progress checkpoint — 2026-12-03
+
+- **Implemented in branch:** ordinary playlist multi-select with select-all/deselect-all and bulk playlist-only removal; video Artist sort option; active ordinary-playlist queue reconciliation; animated wavy expanded-player seek line; Room v3 playback-history data model, DAO, migration, playback transition capture, day-grouped History destination under More, and clear-history confirmation; reusable fast scroller in shared Songs/Videos media list, Browse folders, and History.
+- **Still open:** main Songs/Videos list multi-select; video and ordinary playlist Custom sort + persisted manual order; playlist sort selector options; re-tap active Songs/Videos tabs to top; fast scroller for playlist detail and other long lists; History migration schema export and tests; duplicate occurrence queue semantics; full unit/instrumentation/device checks.
+- Existing ordinary playlist create/rename/delete/add/remove/play/shuffle/manual reorder behavior was already present before this task.
+- Current task status: **IN_PROGRESS — verification pending**. No local Android build/test or device run was executed by the remote GitHub workflow in this session.
+- Issue: #20. Branch: `feat/batch-dynamic-playlists`. No new branch or main-branch changes.
