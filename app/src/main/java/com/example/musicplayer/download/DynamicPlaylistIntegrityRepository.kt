@@ -31,8 +31,8 @@ class DynamicPlaylistIntegrityRepository(private val database: AppDatabase) {
         val jobs = database.batchJobDao().getAllJobs().filter { it.dynamicPlaylistId == playlistId }
         jobs.forEach { job ->
             database.batchJobDao().getJobItems(job.jobId).filter { it.status == BatchJobItemStatus.SUCCEEDED }.forEach { item ->
-                val output = item.outputPath?.let(::File)
-                if (output != null && !output.exists() && nearestReadableAncestor(output) != null) missingOutputs++
+                val output = item.outputPath?.takeIf(String::isNotBlank)?.let(::File)
+                if (output == null || (!output.exists() && nearestReadableAncestor(output) != null)) missingOutputs++
             }
         }
         return DynamicPlaylistIntegrityReport(
