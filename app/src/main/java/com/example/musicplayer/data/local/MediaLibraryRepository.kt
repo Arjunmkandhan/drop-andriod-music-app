@@ -77,7 +77,7 @@ class MediaLibraryRepository(
                 if (pending.isNotEmpty()) mediaDao.upsertAll(pending)
 
                 // A full scan that skipped any inaccessible directory is partial and must not prune.
-                val scanComplete = storageScanner.lastDiscoveryComplete
+                val scanComplete = storageScanner.lastDiscoveryComplete && storageScanner.hasFullStorageAccess()
                 val stale = selectStaleMediaPaths(
                     remainingExisting.values.toList(), access, mode, scanComplete,
                 )
