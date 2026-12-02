@@ -77,6 +77,12 @@ interface MediaDao {
     @Delete
     suspend fun delete(item: MediaItemEntity)
 
+    @Query("SELECT COUNT(*) FROM playlist_tracks WHERE media_id = :mediaId")
+    suspend fun countOrdinaryPlaylistReferences(mediaId: Long): Int
+
+    @Query("DELETE FROM media_items WHERE media_id = :mediaId")
+    suspend fun deleteById(mediaId: Long): Int
+
     @Query("DELETE FROM media_items WHERE file_path IN (:paths)")
     suspend fun deleteByPaths(paths: List<String>)
 }
