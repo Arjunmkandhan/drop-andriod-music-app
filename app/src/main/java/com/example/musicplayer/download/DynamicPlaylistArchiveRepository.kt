@@ -12,7 +12,9 @@ data class DynamicPlaylistPurgeResult(val removedOccurrences: Int, val deletedFi
 class DynamicPlaylistArchiveRepository(
     private val database: AppDatabase,
     private val storageScanner: StorageScanner,
+    private val storageAccessOverride: StorageScanner.StorageAccess? = null,
 ) {
+    private fun storageAccess() = storageAccessOverride ?: storageScanner.storageAccess()
     suspend fun preview(playlistId: Long): DynamicPlaylistArchiveStats {
         val access = storageScanner.storageAccess()
         val entries = database.dynamicPlaylistDao().getArchivedEntries(playlistId)
