@@ -44,8 +44,8 @@ BATCH-00 through BATCH-03 are DONE and CI-verified as recorded above. BATCH-04 t
 ## BATCH-12 implementation handoff
 - Added archived-occurrence statistics: occurrence count, unique mapped files, database-reported byte size, shared references, and safely observable missing files.
 - Added a confirmation dialog that presents counts/size and explains that shared files are retained. Cancel closes the dialog without invoking purge.
-- Added DynamicPlaylistArchiveRepository. Purge requires full storage access, processes occurrences independently, rechecks archive state and references inside Room transactions, and deletes only canonical child files of the owning playlist directory.
-- Active/archived dynamic mappings and ordinary playlist references are protected. Shared or unmanaged files are detached from this archive mapping but remain in the media library.
+- Added DynamicPlaylistArchiveRepository. Purge requires full storage access, processes occurrences independently, rechecks archive state, active-job ownership, and media references inside Room transactions, and deletes only canonical child files of the owning playlist directory.
+- Active/archived dynamic mappings, ordinary playlist references, and entries used by active batch jobs are protected. Shared or unmanaged files are detached from this archive mapping but remain in the media library.
 - Missing files are cleaned only when a readable ancestor proves the path can be inspected. Failed deletes keep their archive row for retry; successful siblings remain committed.
 - Added instrumentation tests for active remote sharing, ordinary playlist sharing, missing files, permission denial, filesystem delete failure/retry, and partial purge.
 - Validation: CI, Gradle, lint, and device tests were not run per user request. Local verification remains pending.
@@ -53,7 +53,7 @@ BATCH-00 through BATCH-03 are DONE and CI-verified as recorded above. BATCH-04 t
 ## BATCH-13 implementation handoff
 - Dynamic playlist directories are stored as canonical paths by the existing import repository. The detail screen now reports AVAILABLE, MISSING, or UNKNOWN; UNKNOWN is used when full storage access is absent.
 - A missing directory does not delete playlist metadata or media mappings. The user can explicitly recreate only a path beneath the app-managed Music/MusicPlayer2/DynamicPlaylists root.
-- Full scans now track File.walkTopDown failures. Any inaccessible directory marks the scan partial, preventing stale-media pruning and preventing the scan from being recorded as a completed full scan.
+- Full scans now track File.walkTopDown failures. Any inaccessible directory or missing full-storage permission marks the scan incomplete, preventing stale-media pruning and preventing the scan from being recorded as a completed full scan.
 - Quick scans and denied access continue to perform no stale pruning.
 - A completed full scan with full storage access triggers read-only dynamic-playlist integrity diagnostics. Checks cover mismatched job/occurrence ownership, succeeded job items with missing outputs, and invalid occurrence/output media links.
 - Added tests for missing-folder reporting without metadata deletion, permission-denied/quick-scan non-pruning, partial-scan non-pruning, and full-scan reporting. Folder repair is constrained to the canonical app-owned root.
