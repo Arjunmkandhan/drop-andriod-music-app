@@ -13,8 +13,6 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.OndemandVideo
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -84,7 +82,7 @@ private const val ROUTE_REMOTE_PLAYLISTS = "playlists/remote"
 private const val ROUTE_REMOTE_PLAYLIST_DETAIL = "playlists/remote/{playlistId}"
 
 /**
- * Root navigation host for Songs, Videos, Browse, Playlists, YouTube, and More.
+ * Root navigation host for Songs, Playlists, Browse, Videos, and More.
  * The persistent mini-player and full player remain outside destination content.
  */
 @Composable
