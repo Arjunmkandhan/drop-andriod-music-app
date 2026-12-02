@@ -364,6 +364,7 @@ private fun PlaylistImportDialog(
                     viewModel.importPreview(onImported)
                 },
                 enabled = preview.manifest?.completeness == ManifestCompleteness.COMPLETE &&
+                    preview.error == null &&
                     !preview.isLoading,
             ) {
                 if (preview.isLoading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
