@@ -66,6 +66,9 @@ import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity
 import com.example.musicplayer.data.source.ManifestCompleteness
 import com.example.musicplayer.data.source.PlaylistManifest
 import com.example.musicplayer.data.source.SourceProvider
+import com.example.musicplayer.download.DynamicPlaylistArchiveStats
+import com.example.musicplayer.download.DynamicPlaylistFolderAvailability
+import com.example.musicplayer.download.DynamicPlaylistIntegrityReport
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -348,6 +351,12 @@ fun DynamicPlaylistDetailScreen(
     val syncPhases by viewModel.syncPhases.collectAsState()
     val syncPhase = syncPhases[playlistId]
     val playlist = detail.playlist
+    val archiveStats by viewModel.archiveStats.collectAsState()
+    val integrityReports by viewModel.integrityReports.collectAsState()
+    val maintenanceStats = archiveStats[playlistId]
+    val integrityReport = integrityReports[playlistId]
+    var showPurgeConfirmation by remember(playlistId) { mutableStateOf(false) }
+    LaunchedEffect(playlistId, detail.entries.size) { viewModel.refreshMaintenance(playlistId) }
     val latestJob = detail.jobs.maxByOrNull { it.createdAt }
     val items by (latestJob?.let { viewModel.observeItems(it.jobId) }
         ?: kotlinx.coroutines.flow.flowOf(emptyList<BatchJobItemEntity>())).collectAsState(initial = emptyList())
@@ -388,6 +397,12 @@ fun DynamicPlaylistDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item {
+                    ArchiveAndIntegrityCard(
+                        stats = maintenanceStats,
+                        integrity = integrityReport,
+                        onPurge = { showPurgeConfirmation = true },
+                        onRecreateFolder = { viewModel.recreatePlaylistFolder(playlistId) },
+                    )
                     PlaylistPreferences(
                         playlist = playlist,
                         viewModel = viewModel,
@@ -463,7 +478,82 @@ fun DynamicPlaylistDetailScreen(
             }
         }
     }
+    if (showPurgeConfirmation && maintenanceStats != null) {
+        AlertDialog(
+            onDismissRequest = { showPurgeConfirmation = false },
+            title = { Text("Permanently purge archived tracks?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("${maintenanceStats.archivedOccurrences} archived occurrences • ${maintenanceStats.uniqueFiles} unique files")
+                    Text("Storage represented: ${formatArchiveBytes(maintenanceStats.totalBytes)}")
+                    Text("${maintenanceStats.sharedFiles} files are referenced by another playlist and will be retained.")
+                    if (maintenanceStats.missingFiles > 0) Text("${maintenanceStats.missingFiles} files are already missing; their stale archive mappings can be cleaned.")
+                    Text("Files outside this playlist's managed folder are never deleted.")
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showPurgeConfirmation = false
+                    viewModel.purgeArchived(playlistId)
+                }) { Text("Purge archive") }
+            },
+            dismissButton = { TextButton(onClick = { showPurgeConfirmation = false }) { Text("Cancel") } },
+        )
+    }
 }
+
+@Composable
+private fun ArchiveAndIntegrityCard(
+    stats: DynamicPlaylistArchiveStats?,
+    integrity: DynamicPlaylistIntegrityReport?,
+    onPurge: () -> Unit,
+    onRecreateFolder: () -> Unit,
+) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("Archive & storage", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            if (stats == null) {
+                Text("Checking archived tracks…", style = MaterialTheme.typography.bodySmall)
+            } else {
+                Text("${stats.archivedOccurrences} archived tracks • ${formatArchiveBytes(stats.totalBytes)}")
+                Text("${stats.sharedFiles} shared files protected • ${stats.missingFiles} already missing",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onClick = onPurge, enabled = stats.archivedOccurrences > 0, modifier = Modifier.fillMaxWidth()) {
+                    Text("Review and purge archive")
+                }
+            }
+            integrity?.let { report ->
+                val folderText = when (report.folderAvailability) {
+                    DynamicPlaylistFolderAvailability.AVAILABLE -> "Playlist folder available"
+                    DynamicPlaylistFolderAvailability.MISSING -> "Playlist folder is missing"
+                    DynamicPlaylistFolderAvailability.UNKNOWN -> "Playlist folder access is unknown"
+                }
+                Text(folderText, style = MaterialTheme.typography.bodySmall,
+                    color = if (report.folderAvailability == DynamicPlaylistFolderAvailability.MISSING) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                if (report.folderAvailability == DynamicPlaylistFolderAvailability.MISSING) {
+                    OutlinedButton(onClick = onRecreateFolder, modifier = Modifier.fillMaxWidth()) {
+                        Text("Recreate playlist folder")
+                    }
+                }
+                val issueCount = report.mismatchedJobEntryMappings + report.completedItemsWithMissingFiles + report.invalidEntryMediaLinks
+                Text("Integrity checks: $issueCount issue(s) • ${report.completedItemsWithMissingFiles} completed outputs missing",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (report.folderAvailability == DynamicPlaylistFolderAvailability.UNKNOWN) {
+                    Text("Storage may be inaccessible. Playlist metadata and media were left untouched.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+private fun formatArchiveBytes(bytes: Long): String = when {
+    bytes < 1024L -> "$bytes B"
+    bytes < 1024L * 1024L -> "%.1f KB".format(bytes / 1024.0)
+    bytes < 1024L * 1024L * 1024L -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
+    else -> "%.2f GB".format(bytes / (1024.0 * 1024.0 * 1024.0))
+}
+
 
 @Composable
 private fun PlaylistPreferences(
