@@ -81,6 +81,13 @@ sealed interface PlaylistParseResult {
     data class Failure(val error: PlaylistSourceError) : PlaylistParseResult
 }
 
+const val MAX_REMOTE_PLAYLIST_TRACKS = 100
+
+fun PlaylistManifest.exceedsCurrentImportLimit(): Boolean =
+    tracks.size > MAX_REMOTE_PLAYLIST_TRACKS ||
+        observedTrackCount > MAX_REMOTE_PLAYLIST_TRACKS ||
+        (declaredTrackCount ?: 0) > MAX_REMOTE_PLAYLIST_TRACKS
+
 /** Provider-specific implementations return metadata only; stream URLs are never resolved here. */
 interface PlaylistSourceParser {
     val provider: SourceProvider
