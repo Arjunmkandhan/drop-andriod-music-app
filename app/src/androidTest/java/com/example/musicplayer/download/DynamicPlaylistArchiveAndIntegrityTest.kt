@@ -194,7 +194,7 @@ class DynamicPlaylistArchiveAndIntegrityTest {
     @Test fun externallyDeletedFolderIsReportedWithoutDeletingPlaylistMetadata() = runBlocking {
         val missingFolder = File(root, "removed-folder")
         val playlistId = playlist("folder", missingFolder)
-        val report = DynamicPlaylistIntegrityRepository(database).inspectPlaylist(playlistId)
+        val report = DynamicPlaylistIntegrityRepository(database, scanner, StorageScanner.StorageAccess(true, true)).inspectPlaylist(playlistId)
         assertEquals(DynamicPlaylistFolderAvailability.MISSING, report.folderAvailability)
         assertNotNull(database.dynamicPlaylistDao().getPlaylist(playlistId))
     }
@@ -222,7 +222,7 @@ class DynamicPlaylistArchiveAndIntegrityTest {
     @Test fun successfulFullScanCanReportMissingFolderButNeverDeletesMetadata() = runBlocking {
         val missingFolder = File(root, "full-scan-missing")
         val playlistId = playlist("full-scan", missingFolder)
-        val report = DynamicPlaylistIntegrityRepository(database).inspectAfterFullScan(
+        val report = DynamicPlaylistIntegrityRepository(database, scanner, StorageScanner.StorageAccess(true, true)).inspectAfterFullScan(
             StorageScanner.StorageAccess(true, true),
             LibraryScanMode.FULL,
         )
