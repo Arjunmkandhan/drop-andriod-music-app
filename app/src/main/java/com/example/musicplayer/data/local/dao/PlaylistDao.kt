@@ -37,6 +37,13 @@ interface PlaylistDao {
     @Query("DELETE FROM playlists WHERE playlist_id = :playlistId")
     suspend fun delete(playlistId: Long)
 
+    @Query("DELETE FROM playlists WHERE playlist_id IN (:playlistIds)")
+    suspend fun deletePlaylistRows(playlistIds: List<Long>): Int
+
+    @Transaction
+    suspend fun deletePlaylists(playlistIds: List<Long>): Int =
+        if (playlistIds.isEmpty()) 0 else deletePlaylistRows(playlistIds)
+
     @Query(
         "SELECT media_items.* FROM media_items INNER JOIN playlist_tracks " +
             "ON media_items.media_id = playlist_tracks.media_id " +
