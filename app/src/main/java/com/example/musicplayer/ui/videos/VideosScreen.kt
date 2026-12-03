@@ -64,6 +64,12 @@ fun VideosScreen(
     val state by viewModel.uiState.collectAsState()
     val currentPlaying by playerController.currentMediaItem.collectAsState()
     val isPlaying by playerController.isPlaying.collectAsState()
+    val sortPreferences = LocalContext.current.getSharedPreferences("section_sort_preferences", android.content.Context.MODE_PRIVATE)
+    LaunchedEffect(Unit) {
+        val savedDirection = sortPreferences.getBoolean("direction:videos", true)
+        if ((viewModel.uiState.value.sortDirection == VideoSortDirection.DESCENDING) != savedDirection) viewModel.toggleSortDirection()
+        sortPreferences.getString("selected:videos", null)?.let { key -> VideoSortOrder.entries.firstOrNull { it.name == key }?.let(viewModel::onSortOrderChange) }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     var videoForPlaylistDialog by remember { mutableStateOf<MediaItemModel?>(null) }
     var isSelectionMode by remember { mutableStateOf(false) }
@@ -154,44 +160,20 @@ fun VideosScreen(
                     .padding(horizontal = 16.dp, vertical = 6.dp),
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                LazyRow(
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(VideoSortOrder.entries) { order ->
-                        FilterChip(
-                            selected = state.sortOrder == order,
-                            onClick = { viewModel.onSortOrderChange(order) },
-                            label = { Text(order.label) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            ),
-                        )
-                    }
-                }
-
-                IconButton(
-                    enabled = state.sortOrder != VideoSortOrder.CUSTOM,
-                    onClick = viewModel::toggleSortDirection,
-                    modifier = Modifier.padding(end = 8.dp),
-                ) {
-                    Icon(
-                        imageVector = if (state.sortDirection == VideoSortDirection.ASCENDING) {
-                            Icons.Rounded.ArrowUpward
-                        } else {
-                            Icons.Rounded.ArrowDownward
-                        },
-                        contentDescription = "Sort ${state.sortDirection.toggled().label.lowercase()}",
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
+            SortChipBar(
+                sectionKey = "videos",
+                options = VideoSortOrder.entries.filter { it != VideoSortOrder.CUSTOM }.map { it.name to it.label },
+                selectedKey = state.sortOrder.name,
+                descending = state.sortDirection == VideoSortDirection.DESCENDING,
+                onSelect = { key ->
+                    sortPreferences.edit().putString("selected:videos", key).apply()
+                    VideoSortOrder.entries.firstOrNull { it.name == key }?.let(viewModel::onSortOrderChange)
+                },
+                onToggleDirection = {
+                    viewModel.toggleSortDirection()
+                    sortPreferences.edit().putBoolean("direction:videos", state.sortDirection != VideoSortDirection.DESCENDING).apply()
+                },
+            )
 
             if (isSelectionMode) {
                 Row(
