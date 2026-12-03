@@ -69,6 +69,7 @@ fun VideosScreen(
     var isSelectionMode by remember { mutableStateOf(false) }
     var selectedVideoIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var showBulkPlaylistDialog by remember { mutableStateOf(false) }
+    BackHandler(enabled = isSelectionMode) { isSelectionMode = false; selectedVideoIds = emptySet() }
     LaunchedEffect(state.videos) { selectedVideoIds = selectedVideoIds.intersect(state.videos.map { it.id }.toSet()) }
 
     LaunchedEffect(state.statusMessage) {
@@ -192,12 +193,16 @@ fun VideosScreen(
                 }
             }
 
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { isSelectionMode = !isSelectionMode; selectedVideoIds = emptySet() }) { Text(if (isSelectionMode) "Cancel selection" else "Select") }
-                if (isSelectionMode) {
-                    TextButton(onClick = { selectedVideoIds = if (selectedVideoIds.size == state.videos.size) emptySet() else state.videos.map { it.id }.toSet() }) { Text(if (selectedVideoIds.size == state.videos.size) "Deselect all" else "Select all") }
+            if (isSelectionMode) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = { isSelectionMode = false; selectedVideoIds = emptySet() }) { Text("Close") }
+                    Text("${selectedVideoIds.size} selected", style = MaterialTheme.typography.titleSmall)
                     Spacer(Modifier.weight(1f))
-                    TextButton(enabled = selectedVideoIds.isNotEmpty(), onClick = { showBulkPlaylistDialog = true }) { Text("Add (${selectedVideoIds.size}) to playlist") }
+                    TextButton(onClick = { selectedVideoIds = if (selectedVideoIds.size == state.videos.size) emptySet() else state.videos.map { it.id }.toSet() }) { Text(if (selectedVideoIds.size == state.videos.size) "Clear all" else "Select all") }
+                    TextButton(enabled = selectedVideoIds.isNotEmpty(), onClick = { showBulkPlaylistDialog = true }) { Text("Add to playlist") }
                 }
             }
             if (state.videos.isEmpty()) {
@@ -234,6 +239,8 @@ fun VideosScreen(
                     onMoveCustomItem = viewModel::moveVideo,
                     selectionMode = isSelectionMode,
                     selectedIds = selectedVideoIds,
+                    onToggleSelection = { id -> selectedVideoIds = if (id in selectedVideoIds) selectedVideoIds - id else selectedVideoIds + id },
+                    onLongPressSelection = { id -> isSelectionMode = true; selectedVideoIds = selectedVideoIds + id },
                     onToggleSelection = { id -> selectedVideoIds = if (id in selectedVideoIds) selectedVideoIds - id else selectedVideoIds + id },
                 )
             }
