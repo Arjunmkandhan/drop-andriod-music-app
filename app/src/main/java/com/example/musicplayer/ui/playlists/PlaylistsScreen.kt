@@ -139,7 +139,7 @@ fun PlaylistsScreen(
                                 )
                                 DropdownMenuItem(
                                     text = { Text("List") },
-                                    leadingIcon = { Icon(Icons.Rounded.ViewList, null) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Rounded.ViewList, null) },
                                     trailingIcon = { if (!isGrid) Text("✓") },
                                     onClick = { isGrid = false; displayPreferences.edit().putBoolean("grid", false).apply(); menuExpanded = false },
                                 )
@@ -463,7 +463,7 @@ private fun RemotePlaylistActionsMenu(
                 text = { Text(if (playlist.dynamicSyncEnabled) "Disable dynamic sync" else "Enable dynamic sync") },
                 onClick = { expanded = false; onToggleDynamicSync(playlist) },
             )
-            Divider()
+            HorizontalDivider()
             DropdownMenuItem(
                 text = { Text("Delete playlist") },
                 leadingIcon = { Icon(Icons.Rounded.Delete, null) },
