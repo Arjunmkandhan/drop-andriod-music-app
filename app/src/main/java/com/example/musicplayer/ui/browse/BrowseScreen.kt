@@ -3,6 +3,8 @@ package com.example.musicplayer.ui.browse
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,6 +71,15 @@ fun BrowseScreen(
     val isPlaying by playerController.isPlaying.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var trackForPlaylistDialog by remember { mutableStateOf<MediaItemModel?>(null) }
+    var isSelectionMode by remember { mutableStateOf(false) }
+    var selectedTrackIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var showBulkPlaylistDialog by remember { mutableStateOf(false) }
+    BackHandler(enabled = isSelectionMode || state.selectedFolderPath != null) {
+        if (isSelectionMode) { isSelectionMode = false; selectedTrackIds = emptySet() }
+        else viewModel.clearSelectedFolder()
+    }
+
+    LaunchedEffect(state.folderSongs) { selectedTrackIds = selectedTrackIds.intersect(state.folderSongs.map { it.id }.toSet()) }
 
     LaunchedEffect(state.statusMessage) {
         val message = state.statusMessage ?: return@LaunchedEffect
@@ -170,6 +181,19 @@ fun BrowseScreen(
             }
         }
 
+        if (isSelectionMode) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = { isSelectionMode = false; selectedTrackIds = emptySet() }) { Text("Close") }
+                Text("${selectedTrackIds.size} selected", style = MaterialTheme.typography.titleSmall)
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                TextButton(onClick = { selectedTrackIds = if (selectedTrackIds.size == state.folderSongs.size) emptySet() else state.folderSongs.map { it.id }.toSet() }) { Text("Select all") }
+                TextButton(enabled = selectedTrackIds.isNotEmpty(), onClick = { showBulkPlaylistDialog = true }) { Text("Add to playlist") }
+            }
+        }
+
         val selectedFolder = state.selectedFolderPath
         if (selectedFolder == null) {
             LibraryFoldersList(
@@ -209,6 +233,10 @@ fun BrowseScreen(
                     onAddToQueue = viewModel::addToQueue,
                     onAddToPlaylist = { track -> trackForPlaylistDialog = track },
                     onScanRequested = viewModel::fullScanLibrary,
+                    selectionMode = isSelectionMode,
+                    selectedIds = selectedTrackIds,
+                    onToggleSelection = { id -> selectedTrackIds = if (id in selectedTrackIds) selectedTrackIds - id else selectedTrackIds + id },
+                    onLongPressSelection = { id -> isSelectionMode = true; selectedTrackIds = selectedTrackIds + id },
                 )
             }
         }
@@ -221,6 +249,18 @@ fun BrowseScreen(
                 .padding(bottom = 12.dp),
         )
         }
+    }
+
+    if (showBulkPlaylistDialog) {
+        AddToPlaylistDialog(
+            trackTitle = "${selectedTrackIds.size} selected files",
+            playlists = state.playlists,
+            onSelectPlaylist = { playlist ->
+                viewModel.addTracksToPlaylist(playlist.playlistId, playlist.name, selectedTrackIds.toList())
+                selectedTrackIds = emptySet(); isSelectionMode = false; showBulkPlaylistDialog = false
+            },
+            onDismiss = { showBulkPlaylistDialog = false },
+        )
     }
 
     trackForPlaylistDialog?.let { selectedTrack ->
