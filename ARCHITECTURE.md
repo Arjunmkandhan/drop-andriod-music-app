@@ -180,7 +180,7 @@ Folder browsing is now rendered by `ui/browse/BrowseScreen.kt`. It reuses `Songs
 
 
 ### T-16 implementation status (feature branch)
-The Videos destination uses `ui/videos/VideosViewModel.kt` and `VideosScreen.kt`. It filters the existing `MediaLibraryRepository.mediaItems` Flow to `MediaType.VIDEO`, searches by title, and sorts by Recent, Size, Resolution, Title, Artist, or Duration in either direction. Resolution sorts by pixel area and keeps unknown dimensions last. Sync delegates to the existing `refreshLibrary()` operation. Video playback, queue actions, and playlist insertion reuse `PlayerController` and `PlaylistDao`; no Room schema, scanner, or repository changes were needed. MainActivity owns the ViewModel and AppNavGraph renders it at Videos. Build verification remains pending.
+The Videos destination uses `ui/videos/VideosViewModel.kt` and `VideosScreen.kt`. It filters the existing `MediaLibraryRepository.mediaItems` Flow to `MediaType.VIDEO`, searches by title, and sorts by Recent, Size, Resolution, Title, Artist, or Duration in either direction. Resolution sorts by pixel area and keeps unknown dimensions last. Sync delegates to the existing `refreshLibrary()` operation. Video playback, queue actions, and playlist insertion reuse `PlayerController` and `PlaylistDao`. Room v4 persists width/height metadata and a one-time scan-attempt flag so existing indexed videos are backfilled on the next eligible scan. MainActivity owns the ViewModel and AppNavGraph renders it at Videos. Build verification remains pending.
 
 
 ## App preferences (T-17)
@@ -216,7 +216,7 @@ The scanner produces a lazy sequence rather than materializing every discovered 
 ## v2.0 reliability boundaries — 2026-11-30
 
 - Download output is staged in a hidden same-directory .part file and renamed to its final media name only after successful transfer or mux. Work cancellation is propagated; transient network errors use bounded WorkManager retries.
-- Room schema export is enabled and schema output is configured at app/schemas. The compiler-generated v1 schema baseline is committed at app/schemas/com.example.musicplayer.data.local.AppDatabase/1.json.
+- Room schema export is enabled and schema output is configured at app/schemas. The compiler-generated v1 schema baseline is committed at app/schemas/com.example.musicplayer.data.local.AppDatabase/1.json; schema v4 adds video dimensions, a metadata-attempt flag, and playlist `updated_at` (v4 snapshot pending final hosted KSP export).
 - Backup is allowlisted to drop_app_settings.xml; library paths, playlists, and transient signed retry URLs are excluded.
 - PlayerController releases pending MediaController futures and reconstructs the active queue from metadata preserved in the MediaSession timeline.
 - Playlist DAO rejects reorder inputs that are not complete, unique permutations of the playlist's current track IDs.
