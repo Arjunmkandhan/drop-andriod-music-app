@@ -283,6 +283,6 @@ V2.1.0 source changes are pushed to `feat/batch-dynamic-playlists`. No Gradle bu
 
 | ID | Task | Status |
 |---|---|---|
-| UIX-08 | Apply the canonical mobile-android-ui-ux skill to close remaining collection UX gaps: local playlist artwork mosaics, remote playlist item actions, persisted video resolution metadata/sorting, and true local playlist Last Modified tracking. Preserve existing architecture and add focused regression/migration tests. | IN_PROGRESS — CI deferred until implementation is complete |
+| UIX-08 | Apply the canonical mobile-android-ui-ux skill to close remaining collection UX gaps: local playlist artwork mosaics, remote playlist item actions, persisted video resolution metadata/sorting, and true local playlist Last Modified tracking. Preserve existing architecture and add focused regression/migration tests. | IMPLEMENTED — HOSTED CI PENDING; source, Room migration, and regression-test work completed |
 
 **Acceptance criteria:** all visible menu actions perform real operations with safe destructive confirmation; playlist art is derived only from actual media artwork with graceful placeholders; video resolution sorting uses persisted width/height metadata and deterministic null handling; playlist Last Modified reflects rename/membership/reorder mutations; Room migration preserves existing user data; logs, handoff, and tests reflect actual verification. No emulator/device execution unless separately requested.
