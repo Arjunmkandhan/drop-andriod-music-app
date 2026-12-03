@@ -165,10 +165,10 @@ class AppDatabaseMigrationTest {
         val mediaDao = database.mediaDao()
         val playlistId = playlistDao.create(PlaylistEntity(name = "Timestamped", createdAt = 1L))
         val firstId = mediaDao.upsert(
-            MediaItemEntity("/Music/a.mp3", "/Music", "A", "Artist", "Album", 1000, 100, 1, MediaType.AUDIO),
+            MediaItemEntity(filePath = "/Music/a.mp3", folderPath = "/Music", title = "A", artist = "Artist", album = "Album", durationMs = 1000, sizeBytes = 100, dateAddedSec = 1, mediaType = MediaType.AUDIO),
         )
         val secondId = mediaDao.upsert(
-            MediaItemEntity("/Music/b.mp3", "/Music", "B", "Artist", "Album", 1000, 100, 1, MediaType.AUDIO),
+            MediaItemEntity(filePath = "/Music/b.mp3", folderPath = "/Music", title = "B", artist = "Artist", album = "Album", durationMs = 1000, sizeBytes = 100, dateAddedSec = 1, mediaType = MediaType.AUDIO),
         )
 
         assertEquals(1L, playlistDao.observePlaylists().first().single().updatedAt)
