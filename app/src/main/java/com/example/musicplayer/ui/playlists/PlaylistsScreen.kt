@@ -58,6 +58,7 @@ fun PlaylistsScreen(
 ) {
     val localPlaylists by viewModel.playlists.collectAsState()
     val localArtwork by viewModel.playlistArtwork.collectAsState()
+    val localMessage by viewModel.message.collectAsState()
     val remotePlaylists by (remoteViewModel?.playlists ?: remember { MutableStateFlow(emptyList<DynamicPlaylistEntity>()) }).collectAsState()
     val remoteArtwork by (remoteViewModel?.playlistArtwork ?: remember { MutableStateFlow<Map<Long, List<PlaylistArtworkItem>>>(emptyMap()) }).collectAsState()
     val remoteSyncingIds by (remoteViewModel?.syncingPlaylistIds ?: remember { MutableStateFlow<Set<Long>>(emptySet()) }).collectAsState()
@@ -104,6 +105,14 @@ fun PlaylistsScreen(
         else scope.launch { pagerState.animateScrollToPage(0) }
     }
     val snackbar = remember { SnackbarHostState() }
+
+    LaunchedEffect(localMessage) {
+        val message = localMessage
+        if (!message.isNullOrBlank()) {
+            snackbar.showSnackbar(message)
+            viewModel.clearMessage()
+        }
+    }
 
     LaunchedEffect(remoteMessage) {
         val message = remoteMessage
