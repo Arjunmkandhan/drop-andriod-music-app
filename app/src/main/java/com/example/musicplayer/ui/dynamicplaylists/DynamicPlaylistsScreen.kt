@@ -498,6 +498,7 @@ fun DynamicPlaylistDetailScreen(
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("${selectedEntryIds.size} selected", style = MaterialTheme.typography.titleSmall)
                             Spacer(Modifier.weight(1f))
+                            TextButton(onClick = { selectedEntryIds = if (selectedEntryIds.size == displayedEntries.size) emptySet() else displayedEntries.map { it.entryId }.toSet() }) { Text("Select all") }
                             TextButton(onClick = { selectedEntryIds = emptySet() }) { Text("Close") }
                             TextButton(onClick = {
                                 val selected = displayedEntries.filter { it.entryId in selectedEntryIds && it.mediaId != null }
@@ -769,6 +770,7 @@ private fun JobActions(job: BatchJobEntity, viewModel: DynamicPlaylistViewModel)
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BatchEntryRow(
     entry: DynamicPlaylistEntryEntity,
