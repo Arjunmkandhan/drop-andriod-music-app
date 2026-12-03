@@ -46,7 +46,7 @@ data class MediaItemEntity(
     val videoWidthPx: Int? = null,
     @ColumnInfo(name = "video_height_px")
     val videoHeightPx: Int? = null,
-    @ColumnInfo(name = "video_metadata_attempted")
+    @ColumnInfo(name = "video_metadata_attempted", defaultValue = "0")
     val videoMetadataAttempted: Boolean = false,
 )
 
