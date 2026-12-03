@@ -227,6 +227,7 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `media_items` ADD COLUMN `video_width_px` INTEGER")
                 db.execSQL("ALTER TABLE `media_items` ADD COLUMN `video_height_px` INTEGER")
+                db.execSQL("ALTER TABLE `media_items` ADD COLUMN `video_metadata_attempted` INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE `playlists` ADD COLUMN `updated_at` INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("UPDATE `playlists` SET `updated_at` = `created_at` WHERE `updated_at` = 0")
             }
