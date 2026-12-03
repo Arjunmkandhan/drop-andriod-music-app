@@ -2,7 +2,7 @@
 
 A native Android music player built with **Kotlin** and **Jetpack Compose**. Drop brings your on-device music library, custom playlists, background playback, an in-app YouTube browser, and a multi-format download manager into one application.
 
-> **Project status:** This repository contains an Android Studio project. The app is configured for Android 8.0 (API 26) and newer. YouTube extraction depends on NewPipe Extractor and may be affected by upstream YouTube changes.
+> **App version:** `3.0.0-beta` (versionCode `4`). Beta candidate, not a stable release. Supports Android 8.0 (API 26) and newer. YouTube extraction depends on NewPipe Extractor and may be affected by upstream changes.
 
 ## Features
 
@@ -34,6 +34,19 @@ A native Android music player built with **Kotlin** and **Jetpack Compose**. Dro
 - Playlist data and ordering are persisted locally with Room.
 - Reordering is synchronized with the active playback queue when that queue represents the playlist.
 
+### Remote and dynamic playlists
+- Import public YouTube, YouTube Music and Spotify playlists without provider sign-in.
+- Preview manifests, configure batch downloads, and choose ranked YouTube candidates for Spotify tracks.
+- Durable batch jobs support per-item progress, retry, rate-limit cooldown/resume, cancellation and restart recovery.
+- Source order, custom order and metadata sorting remain separate; playback follows the displayed occurrence order.
+- Explicit remote sync, archive handling, confirmation-based purge and folder-integrity recovery.
+
+### Playback history and library controls
+- Persist audio/video playback history with day grouping and clear-history support.
+- Multi-select Songs/Videos and bulk add to playlists; removing playlist membership does not delete media.
+- Sort/reorder Videos and ordinary playlists, with accessible custom-order controls.
+- Fast-scroll long library, folder, playlist and history lists.
+
 ### YouTube browse and playback
 - Search YouTube and load a discovery/trending feed in the app.
 - Browse video thumbnails, titles, uploader names, durations, and view counts.
@@ -62,7 +75,7 @@ A native Android music player built with **Kotlin** and **Jetpack Compose**. Dro
 | UI | Jetpack Compose, Material 3, Material Icons |
 | Navigation | Navigation Compose 2.9.0 |
 | Playback | AndroidX Media3 ExoPlayer, MediaSession, Media3 UI 1.11.1 |
-| Local persistence | Room 2.8.0 (SQLite), KSP |
+| Local persistence | Room 2.8.5 (SQLite), KSP |
 | Background work | WorkManager 2.12.0 |
 | YouTube extraction | NewPipe Extractor 0.26.5 |
 | HTTP networking | OkHttp 4.12.0 |
@@ -135,8 +148,8 @@ The Android module currently declares:
 | Minimum SDK | 26 (Android 8.0) |
 | Compile SDK | 36 |
 | Target SDK | 36 |
-| Version name | 1.0 |
-| Version code | 1 |
+| Version name | 3.0.0-beta |
+| Version code | 4 |
 | Java compatibility | 17 |
 | Gradle daemon JVM | 21 |
 
@@ -262,3 +275,8 @@ See [AGENTS.md](AGENTS.md), [AGENT_PROTOCOL.md](AGENT_PROTOCOL.md), and [ARCHITE
 ## License
 
 No license file was present in the repository at the time this README was prepared. Unless a license is added, the project remains under the default copyright restrictions; do not assume it is open source or that reuse, redistribution, or modification is permitted.
+
+
+## Beta verification boundary
+
+Hosted GitHub Actions runs JVM unit tests, Android lint, debug/release APK assembly, Room/serialization dependency checks, and compiles the Android instrumentation-test APK. It does not launch emulators or execute connected tests. Local emulator/physical-device acceptance remains required; report defects before treating the app as stable.

@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlinx.coroutines.flow.SharedFlow
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,6 +37,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -71,6 +74,7 @@ import com.example.musicplayer.data.local.entity.MediaType
 import com.example.musicplayer.data.local.entity.PlaylistModel
 import com.example.musicplayer.player.PlayerController
 import com.example.musicplayer.ui.components.EqualizerIndicator
+import com.example.musicplayer.ui.components.FastScroller
 import com.example.musicplayer.ui.components.LocalMediaArtwork
 import com.example.musicplayer.ui.components.formatDurationMs
 import java.io.File
@@ -92,6 +96,10 @@ fun SongsScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     var trackForPlaylistDialog by remember { mutableStateOf<MediaItemModel?>(null) }
+    var isSelectionMode by remember { mutableStateOf(false) }
+    var selectedTrackIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var showBulkPlaylistDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(state.songs) { selectedTrackIds = selectedTrackIds.intersect(state.songs.map { it.id }.toSet()) }
 
     LaunchedEffect(state.statusMessage) {
         val msg = state.statusMessage ?: return@LaunchedEffect
@@ -159,6 +167,14 @@ fun SongsScreen(
                 }
             }
 
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { isSelectionMode = !isSelectionMode; selectedTrackIds = emptySet() }) { Text(if (isSelectionMode) "Cancel selection" else "Select") }
+                if (isSelectionMode) {
+                    TextButton(onClick = { selectedTrackIds = if (selectedTrackIds.size == state.songs.size) emptySet() else state.songs.map { it.id }.toSet() }) { Text(if (selectedTrackIds.size == state.songs.size) "Deselect all" else "Select all") }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(enabled = selectedTrackIds.isNotEmpty(), onClick = { showBulkPlaylistDialog = true }) { Text("Add (${selectedTrackIds.size}) to playlist") }
+                }
+            }
             LibraryTracksList(
                 tracks = state.songs,
                 currentTrackId = currentPlaying?.id,
@@ -168,6 +184,10 @@ fun SongsScreen(
                 onAddToQueue = viewModel::addToQueue,
                 onAddToPlaylist = { track -> trackForPlaylistDialog = track },
                 onScanRequested = viewModel::fullScanLibrary,
+                scrollToTopEvents = viewModel.scrollToTopRequests,
+                selectionMode = isSelectionMode,
+                selectedIds = selectedTrackIds,
+                onToggleSelection = { id -> selectedTrackIds = if (id in selectedTrackIds) selectedTrackIds - id else selectedTrackIds + id },
             )
         }
 
@@ -178,6 +198,13 @@ fun SongsScreen(
                 .padding(bottom = 12.dp),
         )
         }
+    }
+
+    if (showBulkPlaylistDialog) {
+        AddToPlaylistDialog(trackTitle = "${selectedTrackIds.size} selected songs", playlists = state.playlists, onSelectPlaylist = { playlist ->
+            viewModel.addTracksToPlaylist(playlist.playlistId, playlist.name, selectedTrackIds.toList())
+            selectedTrackIds = emptySet(); isSelectionMode = false; showBulkPlaylistDialog = false
+        }, onDismiss = { showBulkPlaylistDialog = false })
     }
 
     trackForPlaylistDialog?.let { selectedTrack ->
@@ -248,32 +275,53 @@ fun LibraryTracksList(
     onAddToQueue: (MediaItemModel) -> Unit,
     onAddToPlaylist: (MediaItemModel) -> Unit,
     onScanRequested: () -> Unit,
+    scrollToTopEvents: SharedFlow<Unit>? = null,
+    customReorder: Boolean = false,
+    onMoveCustomItem: (Long, Int) -> Unit = { _, _ -> },
+    selectionMode: Boolean = false,
+    selectedIds: Set<Long> = emptySet(),
+    onToggleSelection: (Long) -> Unit = {},
 ) {
     if (tracks.isEmpty()) {
         EmptyLibraryPlaceholder(onScanRequested = onScanRequested)
         return
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        items(
-            items = tracks,
-            key = { it.id },
-            contentType = { "track" },
-        ) { track ->
-            SongRow(
-                track = track,
-                isCurrent = track.id == currentTrackId,
-                isPlaying = isPlaying && track.id == currentTrackId,
-                onClick = { onPlay(track) },
-                onPlayNext = { onPlayNext(track) },
-                onAddToQueue = { onAddToQueue(track) },
-                onAddToPlaylist = { onAddToPlaylist(track) },
-            )
+    val listState = rememberLazyListState()
+    LaunchedEffect(scrollToTopEvents) { scrollToTopEvents?.collect { listState.animateScrollToItem(0) } }
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            items(
+                items = tracks,
+                key = { it.id },
+                contentType = { "track" },
+            ) { track ->
+                SongRow(
+                    track = track,
+                    isCurrent = track.id == currentTrackId,
+                    isPlaying = isPlaying && track.id == currentTrackId,
+                    onClick = { onPlay(track) },
+                    onPlayNext = { onPlayNext(track) },
+                    onAddToQueue = { onAddToQueue(track) },
+                    onAddToPlaylist = { onAddToPlaylist(track) },
+                    selectionMode = selectionMode,
+                    isSelected = track.id in selectedIds,
+                    onToggleSelection = { onToggleSelection(track.id) },
+                    customReorder = customReorder,
+                    onMoveUp = { onMoveCustomItem(track.id, -1) },
+                    onMoveDown = { onMoveCustomItem(track.id, 1) },
+                )
+            }
         }
+        FastScroller(
+            listState = listState,
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 2.dp, top = 8.dp, bottom = 8.dp),
+        )
     }
 }
 
@@ -286,6 +334,12 @@ private fun SongRow(
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     onAddToPlaylist: () -> Unit,
+    selectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onToggleSelection: () -> Unit = {},
+    customReorder: Boolean = false,
+    onMoveUp: () -> Unit = {},
+    onMoveDown: () -> Unit = {},
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -300,11 +354,12 @@ private fun SongRow(
                     MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)
                 },
             )
-            .clickable(onClick = onClick)
+            .clickable(onClick = if (selectionMode) onToggleSelection else onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (selectionMode) Checkbox(checked = isSelected, onCheckedChange = { onToggleSelection() })
         LocalMediaArtwork(
             filePath = track.filePath,
             mediaType = track.mediaType,
@@ -364,7 +419,13 @@ private fun SongRow(
             )
         }
 
-        Box {
+        if (!selectionMode && customReorder) {
+            Column {
+                TextButton(onClick = onMoveUp) { Text("↑") }
+                TextButton(onClick = onMoveDown) { Text("↓") }
+            }
+        }
+        if (!selectionMode && !customReorder) Box {
             IconButton(
                 onClick = { menuExpanded = true },
                 modifier = Modifier.size(32.dp),

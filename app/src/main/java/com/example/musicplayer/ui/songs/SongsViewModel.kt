@@ -14,6 +14,7 @@ import java.io.File
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -48,6 +49,8 @@ class SongsViewModel(
     private val selectedFolderPath = MutableStateFlow<String?>(null)
     private val isScanning = MutableStateFlow(false)
     private val statusMessage = MutableStateFlow<String?>(null)
+    val scrollToTopRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    fun requestScrollToTop() { scrollToTopRequests.tryEmit(Unit) }
 
     @OptIn(FlowPreview::class)
     private val debouncedQuery = searchQuery.debounce(200L)
@@ -119,6 +122,14 @@ class SongsViewModel(
     }
     fun playNext(song: MediaItemModel) { playerController.playNext(song); statusMessage.value = "Playing \"" + song.title + "\" next" }
     fun addToQueue(song: MediaItemModel) { playerController.addToQueue(song); statusMessage.value = "Added \"" + song.title + "\" to queue" }
+    fun addTracksToPlaylist(playlistId: Long, playlistName: String, mediaIds: List<Long>) {
+        viewModelScope.launch {
+            val added = playlistDao.addTracksAtEnd(playlistId, mediaIds)
+            statusMessage.value = if (added == 0) "All selected items were already in " + playlistName
+                else "Added " + added + " item(s) to " + playlistName
+        }
+    }
+
     fun addToPlaylist(playlistId: Long, playlistName: String, mediaId: Long) {
         viewModelScope.launch {
             val inserted = playlistDao.addTrackAtEnd(playlistId, mediaId)

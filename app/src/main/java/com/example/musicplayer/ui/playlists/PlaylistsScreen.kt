@@ -65,6 +65,7 @@ import com.example.musicplayer.data.local.entity.PlaylistModel
 fun PlaylistsScreen(
     viewModel: PlaylistViewModel,
     onPlaylistClick: (Long) -> Unit,
+    onRemotePlaylistsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val playlists by viewModel.playlists.collectAsState()
@@ -96,12 +97,15 @@ fun PlaylistsScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                 )
-                IconButton(onClick = { showCreateDialog = true }) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = "Create playlist",
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onRemotePlaylistsClick) { Text("Remote playlists") }
+                    IconButton(onClick = { showCreateDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "Create playlist",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
 

@@ -5,16 +5,26 @@ on:
     branches:
       - main
       - "release/**"
+      - "feat/batch-dynamic-playlists"
+      - "fix/**"
   pull_request:
     branches:
       - main
+      - "feat/batch-dynamic-playlists"
+  workflow_dispatch:
+
+concurrency:
+  group: android-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  verify:
+  unit-and-build:
+    name: JVM tests, lint, and APK builds
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -33,24 +43,47 @@ jobs:
       - name: Install Android 36 SDK packages
         run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
-      # Use the declared Gradle version directly. REL-001 is intentionally left unchanged;
-      # this CI path does not depend on the repository's machine-local wrapper distribution URL.
+      # REL-001: the checked-in wrapper uses a machine-local Windows file URL.
+      # Use the project's documented Gradle version directly until that is resolved.
       - name: Set up Gradle 9.5.0
         uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "9.5.0"
           validate-wrappers: false
 
-      - name: Run unit tests, lint, and debug/release assembly
-        run: gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+      - name: Inventory automated tests
+        shell: bash
+        run: |
+          echo "JVM test classes:"
+          find app/src/test -type f -name '*Test.kt' -print | sort
+          echo "Android instrumentation test classes (compiled in CI; execution is local):"
+          find app/src/androidTest -type f -name '*Test.kt' -print | sort
 
-      - name: Upload reports
+
+      - name: Verify Room and serialization runtime alignment
+        shell: bash
+        run: |
+          gradle :app:dependencyInsight --dependency androidx.room:room-testing --configuration debugAndroidTestRuntimeClasspath
+          DEBUG_CORE="$(gradle -q :app:dependencyInsight --dependency kotlinx-serialization-core --configuration debugRuntimeClasspath)"
+          ANDROID_TEST_CORE="$(gradle -q :app:dependencyInsight --dependency kotlinx-serialization-core --configuration debugAndroidTestRuntimeClasspath)"
+          DEBUG_CORE_HEADER="${DEBUG_CORE%%$'\n'*}"
+          ANDROID_TEST_CORE_HEADER="${ANDROID_TEST_CORE%%$'\n'*}"
+          printf '%s\n' "$DEBUG_CORE"
+          printf '%s\n' "$ANDROID_TEST_CORE"
+          if [[ ! "$DEBUG_CORE_HEADER" =~ ^org\.jetbrains\.kotlinx:kotlinx-serialization-core(-jvm)?:1\.8\.1$ ]]; then echo "Unexpected debug serialization core: $DEBUG_CORE_HEADER"; exit 1; fi
+          if [[ ! "$ANDROID_TEST_CORE_HEADER" =~ ^org\.jetbrains\.kotlinx:kotlinx-serialization-core(-jvm)?:1\.8\.1$ ]]; then echo "Unexpected Android-test serialization core: $ANDROID_TEST_CORE_HEADER"; exit 1; fi
+          gradle :app:dependencyInsight --dependency kotlinx-serialization-json --configuration debugAndroidTestRuntimeClasspath
+
+      - name: Run all JVM tests, lint, and debug/release builds
+        run: gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest --continue --stacktrace
+
+      - name: Upload JVM, lint, and Room schema reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: android-verification-reports
+          name: android-build-reports
           path: |
-            **/build/reports/tests/**
-            **/build/reports/lint-results*
+            **/build/reports/**
+            **/build/test-results/**
             app/schemas/**
-          if-no-files-found: ignore
+          if-no-files-found: warn

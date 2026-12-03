@@ -1,178 +1,165 @@
 # Agent Protocol — MusicPlayer2
 
-> **READ THIS FIRST.** Every AI agent (Antigravity, Codex, Claude Code, Gemini, etc.)
-> MUST read this file before touching any source code. It tells you exactly how to
-> get up to speed quickly, what to build next, and how to hand off cleanly.
+> **READ THIS FIRST.** Mandatory for every AI agent (Antigravity, Codex, Claude Code, Gemini, and others). Read `AGENTS.md` first, then this protocol, before any action. No exceptions for small fixes or documentation-only work.
+
+## 0. Highest-priority operating contract
+
+1. **Startup gate:** Read `AGENTS.md`, then this entire file, then the latest `LOGS.md` entries. Continue with `TASKS.md`, `SHARED.md`, relevant `CONTEXT.md` and `ARCHITECTURE.md` sections. Inspect branch, remote head, and working-tree status before editing.
+2. **Logs are mandatory:** Every meaningful task/session must append to `LOGS.md`. This includes implementation, bug fixes, investigations that alter the plan, protocol/documentation changes, failed attempts, and interrupted work. Never finish a task or session with no handoff record.
+3. **Model identity is mandatory in logs:** Use `[MODEL: <actual-model-id>]` on every log and handoff entry. Record the actual model identity supplied by the runtime; do not substitute an alias or invent a variant. Example format: `[2026-12-02 18:30 IST] [AGENT: Codex] [MODEL: GPT-6]`.
+4. **Version control is mandatory:** Use a dedicated branch, inspect status before work, make atomic Conventional Commits, fetch before pushing, and record commit SHA/branch. Never discard work, force-push, merge to main, or push without the user's authorization.
+5. **Truthful status:** `DONE` means the required build/tests passed. If builds/CI/device tests are skipped or unavailable, use `IMPLEMENTED — VERIFICATION PENDING` and state exactly what remains.
+6. **Durable context:** Keep decisions, constraints, current state, and resume instructions in repository docs. Chat is not the project's source of truth. Never claim ChatGPT Memory was saved unless explicitly confirmed by the product.
+7. **Handoff:** Update `TASKS.md`, `SHARED.md`, and `LOGS.md` together at each meaningful task boundary. Include completed work, paths, validation, unresolved risks, current branch/commit, and the exact next step.
+
+If the required docs conflict or are missing, stop and reconcile them before coding. Do not begin implementation until startup and lock checks are complete.
 
 ---
 
-## 1. Fast Onboarding (< 5 min read order)
+## 1. Fast onboarding sequence
 
-Read these files IN ORDER. Stop reading a file once you have enough context:
+| Order | File / action | Purpose |
+|---|---|---|
+| 1 | `AGENTS.md` | Highest-priority rules and mandatory logging/version control |
+| 2 | `AGENT_PROTOCOL.md` | This complete operating procedure |
+| 3 | Latest relevant `LOGS.md` entries | Recent changes, regressions, validation and handoff |
+| 4 | `TASKS.md` | Select the next eligible task and verify dependencies |
+| 5 | `SHARED.md` | Locks, frozen contracts, current handoff |
+| 6 | Relevant `CONTEXT.md` sections | Product scope and locked versions |
+| 7 | Relevant `ARCHITECTURE.md` sections | Package layout, ownership and data flow |
+| 8 | Git state | Branch, upstream, latest remote SHA and clean/dirty working tree |
 
-| Order | File | What it tells you |
-|-------|------|-------------------|
-| 1 | `AGENT_PROTOCOL.md` ← **you are here** | How to work on this project |
-| 2 | `LOGS.md` | Chronological change history — fastest way to see what's done |
-| 3 | `TASKS.md` | Which tickets are TODO vs DONE — pick your next task |
-| 4 | `SHARED.md` | Active module locks + frozen interface contracts |
-| 5 | `CONTEXT.md` | Product spec, locked dependency versions |
-| 6 | `ARCHITECTURE.md` | Full package layout + subsystem specs |
+Do not read unrelated source files. Read the exact files required for the claimed task.
 
-**Skip reading source files** you are not about to modify. The docs above give you
-everything you need to pick up where the last agent left off.
+## 2. Before editing
 
----
-
-## 2. Before You Write Code
-
+```text
+[ ] Read AGENTS.md and AGENT_PROTOCOL.md
+[ ] Read the latest LOGS.md entries and understand pending work
+[ ] Read the relevant TASKS.md row and verify dependencies
+[ ] Inspect current branch, upstream, remote head and git status
+[ ] Read SHARED.md §2 and check for conflicting locks
+[ ] Claim the relevant lock in SHARED.md before touching source files
+[ ] Read relevant CONTEXT.md / ARCHITECTURE.md contracts
+[ ] Identify acceptance criteria and validation commands
 ```
-[ ] Read LOGS.md — understand recent breaking changes
-[ ] Read TASKS.md — find a TODO ticket whose dependencies are DONE
-[ ] Read SHARED.md § 2 — confirm target files are not LOCKED by another agent
-[ ] Claim your lock in SHARED.md § 2 (add your row with status = LOCKED)
-[ ] Read ARCHITECTURE.md § for your subsystem — understand the expected shape
-[ ] Read the existing files you will touch (skim, do not deep-dive others)
-```
 
----
+If the task is documentation-only, still follow the startup sequence and log the change; a source-code lock may not be necessary, but do not edit around another agent's active documentation ownership.
 
-## 3. Coding Rules (non-negotiable)
+## 3. Coding and platform rules
 
 | Rule | Detail |
-|------|--------|
-| **Package** | All Kotlin under `com.example.musicplayer` |
-| **Threading** | I/O (File, Room, OkHttp, MediaMuxer) → `Dispatchers.IO` only |
-| **UI** | Jetpack Compose + Material 3 (`MusicPlayerTheme`) |
-| **Images** | `coil3.compose.AsyncImage` (Coil 3.0.4) |
-| **No FFmpeg** | Use `android.media.MediaMuxer` for muxing |
-| **No Kotlin Android plugin** | AGP 9.3.3 compiles Kotlin natively — do not add `org.jetbrains.kotlin.android` |
-| **No kotlinOptions** | Same reason above |
-| **Versions** | Never change `libs.versions.toml` without a [BREAKING CHANGE] log in both SHARED.md and LOGS.md |
+|---|---|
+| Kotlin namespace | `com.example.musicplayer` |
+| I/O threading | File traversal, Room, OkHttp, MediaMetadataRetriever, MediaMuxer → I/O dispatcher; never block Main |
+| UI | Jetpack Compose + Material 3 (`MusicPlayerTheme`) |
+| Images | Existing Coil 3 APIs (`coil3.compose.AsyncImage`) |
+| No FFmpeg | Use Android `MediaExtractor` + `MediaMuxer` |
+| Kotlin Gradle plugin | Do not add `org.jetbrains.kotlin.android` or legacy `kotlinOptions`; AGP 9.3.3 compiles Kotlin natively |
+| Versions | Do not change `libs.versions.toml` without verified need and a [BREAKING CHANGE] entry in both SHARED.md and LOGS.md |
+| Secrets | Never log or commit credentials, tokens, private keys or user secrets |
 
----
+## 4. Mandatory logs and project memory
 
-## 4. After You Write Code
+### 4.1 LOGS.md — compulsory
 
-```
-[ ] Run: gradlew compileDebugKotlin (or assembleDebug) — must be BUILD SUCCESSFUL
-[ ] Update TASKS.md — mark your ticket DONE
-[ ] Release lock in SHARED.md § 2 — change status LOCKED → DONE
-[ ] Append entry to LOGS.md — use the standard format at top of that file
-[ ] Append entry to SHARED.md § 4 handoff log
-[ ] Create a clean local Git commit (see § 4.1 below) — never push unless asked
-```
+Append a new entry after every meaningful task boundary and before ending a session. Include:
+- Timestamp with timezone (IST when working in this project context).
+- Agent identity and exact model identifier, e.g. `[AGENT: Codex] [MODEL: GPT-6]`.
+- Branch and task/phase.
+- Commit SHA (or explicitly state uncommitted).
+- Every changed path.
+- What changed, why, important decisions and compatibility implications.
+- Exact commands/tests/builds run and their outcomes.
+- Explicitly list tests/builds/CI/device checks not run.
+- Remaining risks, next task and exact next command/action.
 
-### 4.1 Version Control & Git Commit Protocol
-- **Check `git status` before starting** so you never mix unrelated uncommitted work.
-- **Only commit verified, compiling states** (`.\gradlew.bat compileDebugKotlin` or `assembleDebug` passing). Every commit must serve as a safe rollback point.
-- **Use Conventional Commits** (`<type>(<scope>): <imperative summary>`):
-  - `feat(scope):` new feature (e.g., `feat(download): add retry and delete actions`)
-  - `fix(scope):` bug fix
-  - `build(deps):` Gradle, SDK, or dependency changes
-  - `refactor(scope):` code cleanup without behavior change
-  - `docs(scope):` documentation, `LOGS.md`, `AGENT_PROTOCOL.md` updates
-  - `chore(scope):` repo maintenance, `.gitignore`, tooling
-- **Keep commits atomic & scoped**: commit one logical feature/fix per commit rather than bundling unrelated changes.
-- **Never commit secrets or machine artifacts**: `local.properties`, `*.keystore`, `*.jks`, `.gradle/`, `build/`, `*.apk`, `.gemini/`, `.claude/`.
-- **Do NOT push to any remote** unless the user explicitly asks you to push.
-- **Milestone tags**: tag verified stable milestones (e.g., `v0.1.0-stable`) so the user can easily reset/checkout a known good state.
+Use this format:
 
----
-
-## 5. Token Budget Management
-
-If you are running low on tokens during a session:
-
-1. **Finish the current file** you are writing (do not leave partial files)
-2. **Commit your LOGS.md entry** — this is the most important handoff artifact
-3. **Update TASKS.md** — mark your ticket IN_PROGRESS (not DONE if unfinished) so the next agent knows exactly where to resume
-4. **Write a "RESUME POINT" comment** at the top of any partially-built file:
-   ```kotlin
-   // RESUME POINT [AGENT: X] [DATE: YYYY-MM-DD]
-   // Built up to: <what is done>
-   // Next: <what still needs to be added>
-   ```
-5. **Update SHARED.md § 4** with a "Session ended mid-task" note
-
----
-
-## 6. Current Project State (last updated: 2026-11-30)
-
-### ✅ Done (All Planned Phases T-01..T-10 Implemented & Verified via `assembleDebug`)
-- Build system (AGP 9.3.3, Kotlin 2.2.10, KSP 2.2.10-2.0.2, OkHttp 4.12.0, Compose BOM 2025.02.00)
-- Room DB — entities, DAOs, AppDatabase (T-01)
-- StorageScanner + MediaLibraryRepository (T-02)
-- PlaybackService + PlayerController — Media3 (T-03)
-- YouTube extraction — `OkHttpDownloader`, `YouTubeModels`, `YouTubeRepository` (T-04)
-- Background downloads & 4K muxing — `NativeMediaMuxer`, `MediaDownloadWorker`, `DownloadRepository` (T-05)
-- Core UI components — `PermissionGate`, `MediaArtwork` (12 MB LRU cache + equalizer), `MiniPlayerBar`, `FullPlayerSheet` (T-06)
-- Songs & Folders UI — `SongsViewModel`, `SongsScreen` (T-07)
-- Playlists & drag-reorder UI — `PlaylistViewModel`, `PlaylistsScreen`, `PlaylistDetailScreen` (T-08)
-- YouTube Hub & Downloads UI — `YouTubeViewModel`, `YouTubeScreen`, `YouTubePlayerView`, `FormatSelectionSheet`, `DownloadsTab` (T-09)
-- App Entry & Navigation — `MusicPlayerApplication`, `AppNavGraph`, `MainActivity` (T-10)
-
-### ⏭️ Recommended Next Steps
-- Emulator / physical-device QA: All Files Access grant flow, `.nomedia` scanning, drag-reorder persistence, live YouTube extraction & 1080p/4K `MediaMuxer` download.
-- Unit & Compose UI tests (`app/src/test/` and `app/src/androidTest/`).
-
-### ⚠️ Known Issues / Breaking Changes
-- OkHttp locked at 4.12.0 (NOT 5.x) — see LOGS.md 2026-11-29 23:32 entry
-- Compose BOM locked at 2025.02.00 — do not upgrade without Kotlin 2.4+
-- Gradle wrapper reads from local file: `C:\Users\arjun\Downloads\gradle-9.5.0-bin.zip`
-- compileSdk = 36, do NOT bump to 37 yet
-- `NewPipeExtractor 0.26.5`: `Downloader` overrides `execute(Request)` (NOT `get`/`post`), and `Stream.content` + `VideoStream.getResolution()` replace deprecated `getUrl()`/`resolution` fields.
-
-### 🗺️ Quick File Map (Zero-Discovery Reference)
-- `MusicPlayerApplication.kt` → calls `YouTubeRepository.ensureNewPipeInitialized()`
-- `MainActivity.kt` → constructs `AppDatabase`, repos, `PlayerController`, ViewModels; wraps `AppNavGraph` in `PermissionGate`
-- `ui/components/MediaArtwork.kt` → `LocalMediaArtwork` (LRU-cached embedded art), `EqualizerIndicator`, `formatDurationMs`, `formatBytes`
-- `ui/youtube/YouTubePlayerView.kt` → dedicated lifecycle-aware `ExoPlayer` using `MergingMediaSource` for adaptive HD/4K streams
-- `download/DownloadRepository.kt` → attaches `title:` / `label:` WorkManager tags and persists retry payloads + dismissed IDs in `download_state_prefs` `SharedPreferences`; retry refreshes selected YouTube stream URLs so multi-format downloads remain retryable after URL expiry
-- `app/src/main/res/drawable-nodpi/app_logo_art.png` → supplied launcher logo; used by adaptive Android 8+ and legacy bitmap icons
-
----
-
-## 7. Dependency Quick Reference
-
-```toml
-# Key versions (gradle/libs.versions.toml)
-agp            = "9.3.3"
-kotlin         = "2.2.10"
-ksp            = "2.2.10-2.0.2"
-composeBom     = "2025.02.00"
-media3         = "1.11.1"
-room           = "2.8.0"
-work           = "2.12.0"
-coil           = "3.0.4"          # Use coil3.compose.AsyncImage
-okhttp         = "4.12.0"         # NOT 5.x — requires compileSdk 37
-newpipe        = "0.26.5"
-navigation     = "2.9.0"
-desugar        = "2.1.5"
+```markdown
+## [YYYY-MM-DD HH:MM IST] [AGENT: <agent>] [MODEL: <actual model>] — <short title>
+**Branch:** `<branch>`
+**Commit:** `<sha | pending>`
+**Phase/Task:** <ticket or task>
+**Files changed:** <paths>
+**Summary:** <what changed and why>
+**Validation:** <exact commands and results>
+**Not run / limitations:** <honest list>
+**Next agent should:** <exact next action>
 ```
 
+Do not rewrite history or silently remove old log entries. If a previous log entry is inaccurate, append a correction with a link/reference.
+
+### 4.2 Repository as durable memory
+
+- Put long-lived requirements in `AGENTS.md` / `AGENT_PROTOCOL.md`.
+- Put product decisions in `CONTEXT.md` / relevant design docs.
+- Put current work and ticket status in `TASKS.md`.
+- Put ownership, locks, contracts and resume state in `SHARED.md`.
+- Put chronological activity and exact validation in `LOGS.md`.
+- At handoff, ensure a new agent can resume from these files without needing the previous chat.
+- ChatGPT's personal Memory is separate and may be updated asynchronously; repository records are the authoritative project memory. Do not claim Memory changed unless the product confirms it.
+
+## 5. Definition of Done
+
+A task is DONE only if:
+1. The implementation matches acceptance criteria and relevant architecture contracts.
+2. Modified code is reviewed for correctness, error paths, lifecycle, threading and regressions.
+3. Required unit/instrumentation tests and build checks actually ran and passed.
+4. `TASKS.md` says DONE only after that verification.
+5. The lock in `SHARED.md` is released and a concise handoff is appended.
+6. `LOGS.md` records changed paths, model, commit, exact validation, limitations and next step.
+7. A scoped Conventional Commit exists and contains only the logical task.
+
+If the user explicitly requests skipping CI/build/device tests, obey that request, but use `IMPLEMENTED — VERIFICATION PENDING`; record skipped checks. Never fabricate a passing result.
+
+## 6. Version control and commit protocol
+
+### 6.1 Before work
+- Run `git status --short --branch`, `git branch --show-current`, inspect upstream and fetch remote refs.
+- Preserve unrelated local changes. Never use `reset --hard`, `clean -fd`, or destructive checkout commands without explicit authorization.
+- Work on a dedicated feature/fix/docs branch, not `main`.
+
+### 6.2 Commits
+- Use Conventional Commits: `feat(scope): ...`, `fix(scope): ...`, `test(scope): ...`, `refactor(scope): ...`, `docs(scope): ...`, `build(scope): ...`, `chore(scope): ...`.
+- One logical change per commit; stage only intended paths; inspect the staged diff before committing.
+- Prefer buildable checkpoints. If a user explicitly asks for a commit while verification is pending, commit atomically but document the exact pending checks; never call it verified.
+- Never commit `local.properties`, secrets, keystores, `.gradle/`, `build/`, APKs or generated machine artifacts.
+
+### 6.3 Pushes and releases
+- Push only when the user explicitly asks.
+- Before pushing, fetch and inspect the remote branch head. Push fast-forward only; never force-push unless explicitly authorized.
+- After push, verify the branch head and record remote branch, commit SHA and pull instructions in LOGS.md.
+- Create version tags only for user-approved, fully verified stable milestones. Never tag an unverified build as stable.
+- Never merge to `main` unless explicitly requested.
+
+## 7. Multi-agent coordination
+
+- Read `SHARED.md` before editing.
+- Claim non-overlapping locks before source changes; do not edit locked files owned by another agent.
+- Respect frozen interface contracts. A contract change requires a [BREAKING CHANGE] notice and coordination.
+- Update lock status and handoff after each ticket.
+- Keep each agent's work bounded to its assigned ticket. Do not opportunistically change unrelated modules.
+
+## 8. Session / token handoff
+
+If work cannot be completed:
+1. Finish the current file; never leave malformed partial content.
+2. Update `TASKS.md` to IN_PROGRESS / VERIFICATION PENDING, not DONE.
+3. Append a model-identified entry to `LOGS.md`.
+4. Update `SHARED.md` with current branch/commit, completed items, pending work, blockers and exact next step.
+5. Commit the handoff documentation when possible.
+
 ---
 
-## 8. UI Design System
+## 9. Project-specific toolchain and design reference
 
-The app uses a **dark-first VLC-inspired** Material 3 theme:
-- Theme entry point: `ui/theme/MusicPlayerTheme` (see `ui/theme/Theme.kt`)
-- Color palette: dark background, accent orange/amber for playback controls
-- All screens are Compose-only — no XML layouts
-- Navigation target: 6-tab `NavigationBar` (Songs | Videos | Browse | Playlists | YouTube | More); T-14 is implemented on the feature branch but awaits local build verification. MiniPlayer remains above it
-- Component library lives in `ui/components/` — reuse before creating new composables
+- AGP: 9.3.3; Kotlin: 2.2.10 (AGP built-in compiler).
+- KSP: 2.2.10-2.0.2; Compose BOM: 2025.02.00.
+- Media3: 1.11.1; Room: 2.8.5; WorkManager: 2.12.0.
+- Coil: 3.0.4; OkHttp: 4.12.0; NewPipeExtractor: 0.26.5.
+- `compileSdk = 36`; do not bump without verified compatibility and an approved breaking-change record.
+- Gradle wrapper currently uses a machine-specific distribution URL; record this as a local verification prerequisite.
+- Theme: dark-first VLC-inspired Material 3; use existing components and navigation conventions.
 
-
----
-
-## 9. Shared-Project Agent Coordination (Required)
-
-This repository is worked on by multiple independent AI agents. Keep handoffs concise and actionable:
-- Read the startup docs and current `TASKS.md` ticket before exploring unrelated source.
-- Work only on the ticket claimed in `SHARED.md`; respect file locks and frozen contracts.
-- Use a dedicated feature/fix branch. Make one small, coherent Conventional Commit per completed phase or ticket; do not bundle unrelated work.
-- Keep each intermediate commit runnable/buildable where practical. Never mark a ticket DONE without the stated verification; record unavailable build/device checks honestly.
-- After each ticket, update `TASKS.md`, release/update the lock in `SHARED.md`, and append a short entry to `LOGS.md` with changed paths, behavior, validation, and the exact next ticket.
-- Save durable decisions in the relevant Markdown file, not only in chat. Prefer a short source-of-truth note over duplicated long explanations.
-- Do not guess at app identity, legal/company details, behavior, or test results. Verify from repository evidence or leave the detail unspecified.
-- Before starting a later ticket, reread only the latest log entry, task row, relevant lock/contract, and the files named by the handoff.
+For additional subsystem details, read the relevant section of `ARCHITECTURE.md` and the most recent task handoff in `LOGS.md`.

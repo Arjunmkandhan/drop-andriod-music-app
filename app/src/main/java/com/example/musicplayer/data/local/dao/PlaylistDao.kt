@@ -49,6 +49,9 @@ interface PlaylistDao {
     @Query("DELETE FROM playlist_tracks WHERE playlist_id = :playlistId AND media_id = :mediaId")
     suspend fun removeTrack(playlistId: Long, mediaId: Long)
 
+    @Query("DELETE FROM playlist_tracks WHERE playlist_id = :playlistId AND media_id IN (:mediaIds)")
+    suspend fun removeTracks(playlistId: Long, mediaIds: List<Long>): Int
+
     @Query("SELECT media_id FROM playlist_tracks WHERE playlist_id = :playlistId ORDER BY position ASC")
     suspend fun getTrackIds(playlistId: Long): List<Long>
 
@@ -70,6 +73,20 @@ interface PlaylistDao {
                 position = nextTrackPosition(playlistId),
             ),
         ) != -1L
+
+    /** Atomically appends a de-duplicated bulk selection without changing existing positions. */
+    @Transaction
+    suspend fun addTracksAtEnd(playlistId: Long, mediaIds: List<Long>): Int {
+        var position = nextTrackPosition(playlistId)
+        var inserted = 0
+        mediaIds.distinct().forEach { mediaId ->
+            if (addTrack(PlaylistTrackCrossRef(playlistId, mediaId, position)) != -1L) {
+                inserted++
+                position++
+            }
+        }
+        return inserted
+    }
 
     /** Persists the displayed order atomically after a drag-and-drop operation. */
     @Transaction

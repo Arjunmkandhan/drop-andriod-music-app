@@ -26,3 +26,10 @@ Private-use v2.0.0 candidate for local build/device validation before the user m
 - GitHub Actions runs JVM tests, lint, debug assembly, and release assembly using Gradle 9.5.0 installed directly in CI.
 - The checked-in Gradle wrapper local file URL is intentionally unchanged per user instruction.
 - This is not yet a certified stable release: CI and the user's local build/device acceptance must pass first.
+
+
+---
+
+## Historical status — superseded by Drop 3.0.0-beta
+
+These notes describe the earlier v2.0.0 stabilization candidate and are retained as historical release documentation. The current branch's beta release is documented in `V3_BETA_RELEASE_NOTES.md`, with Android versionName `3.0.0-beta`, versionCode 4 and Room schema v3. Do not treat this v2 note as the current app version.

@@ -89,10 +89,11 @@ class YouTubeRepository {
                     .filter { it.isUrl && it.content.isNotBlank() }
                     .sortedByDescending { it.averageBitrate }
 
+                // MP4 muxing requires a compatible AAC/M4A audio track. Never pair a WebM/Opus
+                // stream with MP4 video; fall back to a muxed stream if no M4A track exists.
                 val bestM4aAudioUrl = audioStreams
                     .firstOrNull { it.format == MediaFormat.M4A }
                     ?.content
-                    ?: audioStreams.firstOrNull()?.content
 
                 val options = mutableListOf<YouTubeStreamOption>()
 
@@ -122,26 +123,29 @@ class YouTubeRepository {
                     .groupBy { it.height }
                     .toSortedMap(compareByDescending { it })
 
-                bestByResolution.forEach { (height, candidates) ->
-                    val preferred = selectBestAdaptiveVideo(candidates) ?: return@forEach
-                    val resLabel = preferred.getResolution().orEmpty().ifBlank { "${height}p" }
-                    val friendlyTag = when {
-                        height >= 2160 -> "$resLabel (4K)"
-                        height >= 1440 -> "$resLabel (2K)"
-                        else -> resLabel
+                if (bestM4aAudioUrl != null) {
+                    bestByResolution.forEach { (height, candidates) ->
+                        if (height < 480) return@forEach
+                        val preferred = selectBestAdaptiveVideo(candidates) ?: return@forEach
+                        val resLabel = preferred.getResolution().orEmpty().ifBlank { "${height}p" }
+                        val friendlyTag = when {
+                            height >= 2160 -> "$resLabel (4K)"
+                            height >= 1440 -> "$resLabel (2K)"
+                            else -> resLabel
+                        }
+                        val ext = preferred.format?.suffix ?: "mp4"
+                        options += YouTubeStreamOption(
+                            id = "video_${preferred.itag}_$height",
+                            kind = StreamKind.VIDEO_ONLY,
+                            label = "$friendlyTag ${ext.uppercase()}",
+                            resolution = resLabel,
+                            bitrateKbps = (preferred.bitrate / 1000).coerceAtLeast(0),
+                            extension = ext,
+                            sizeBytes = preferred.itagItem?.contentLength?.coerceAtLeast(0L) ?: 0L,
+                            streamUrl = preferred.content,
+                            pairedAudioUrl = bestM4aAudioUrl,
+                        )
                     }
-                    val ext = preferred.format?.suffix ?: "mp4"
-                    options += YouTubeStreamOption(
-                        id = "video_${preferred.itag}_$height",
-                        kind = StreamKind.VIDEO_ONLY,
-                        label = "$friendlyTag ${ext.uppercase()}",
-                        resolution = resLabel,
-                        bitrateKbps = (preferred.bitrate / 1000).coerceAtLeast(0),
-                        extension = ext,
-                        sizeBytes = preferred.itagItem?.contentLength?.coerceAtLeast(0L) ?: 0L,
-                        streamUrl = preferred.content,
-                        pairedAudioUrl = if (height >= 480) bestM4aAudioUrl else null,
-                    )
                 }
 
                 // 3. Audio-only streams (M4A and Opus/WebM sorted by bitrate descending).
@@ -154,13 +158,22 @@ class YouTubeRepository {
         }
 
     private fun selectBestAdaptiveVideo(candidates: List<VideoStream>): VideoStream? {
-        // Prefer MPEG_4 / AVC1 (H.264) because Android's MediaMuxer MUXER_OUTPUT_MPEG_4 handles it reliably.
-        return candidates.sortedWith(
-            compareByDescending<VideoStream> { it.format == MediaFormat.MPEG_4 }
-                .thenByDescending { it.codec?.contains("avc", ignoreCase = true) == true }
-                .thenByDescending { it.fps }
-                .thenByDescending { it.bitrate },
-        ).firstOrNull()
+        // Android's MP4 MediaMuxer cannot reliably remux VP9/AV1 or WebM tracks without
+        // re-encoding. Offer adaptive video only when the container and codec are compatible.
+        return candidates
+            .filter { stream ->
+                val codec = stream.codec.orEmpty()
+                stream.format == MediaFormat.MPEG_4 &&
+                    (codec.contains("avc", ignoreCase = true) ||
+                        codec.contains("h264", ignoreCase = true) ||
+                        codec.contains("hevc", ignoreCase = true))
+            }
+            .sortedWith(
+                compareByDescending<VideoStream> { it.codec?.contains("avc", ignoreCase = true) == true }
+                    .thenByDescending { it.fps }
+                    .thenByDescending { it.bitrate },
+            )
+            .firstOrNull()
     }
 
     private fun AudioStream.toAudioOption(index: Int): YouTubeStreamOption {

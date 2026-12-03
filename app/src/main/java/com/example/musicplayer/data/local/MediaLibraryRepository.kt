@@ -1,6 +1,7 @@
 package com.example.musicplayer.data.local
 
 import android.content.Context
+import com.example.musicplayer.download.DynamicPlaylistIntegrityRepository
 import com.example.musicplayer.data.local.dao.MediaDao
 import com.example.musicplayer.data.local.entity.MediaItemEntity
 import com.example.musicplayer.data.local.entity.MediaItemModel
@@ -18,6 +19,7 @@ class MediaLibraryRepository(
     private val mediaDao: MediaDao,
     private val storageScanner: StorageScanner,
     private val scanStateRepository: LibraryScanStateRepository? = null,
+    private val dynamicPlaylistIntegrityRepository: DynamicPlaylistIntegrityRepository? = null,
 ) {
     data class ScanSummary(
         val accessGranted: Boolean,
@@ -74,13 +76,20 @@ class MediaLibraryRepository(
                 }
                 if (pending.isNotEmpty()) mediaDao.upsertAll(pending)
 
-                // Quick scans never delete rows. Full scans only reconcile types actually accessible.
-                val stale = selectStaleMediaPaths(remainingExisting.values.toList(), access, mode)
+                // A full scan that skipped any inaccessible directory is partial and must not prune.
+                val scanComplete = storageScanner.lastDiscoveryComplete && storageScanner.hasFullStorageAccess()
+                val stale = selectStaleMediaPaths(
+                    remainingExisting.values.toList(), access, mode, scanComplete,
+                )
                 stale.chunked(DELETE_BATCH_SIZE).forEach { batch -> mediaDao.deleteByPaths(batch) }
 
                 // Persist only after a full scan has completed successfully. The state lives in a
                 // separate preferences file and is intentionally excluded from device backup.
-                if (mode == LibraryScanMode.FULL) scanStateRepository?.markFullScanCompleted()
+                if (mode == LibraryScanMode.FULL && scanComplete) {
+                    scanStateRepository?.markFullScanCompleted()
+                    // Read-only diagnostics run only after a complete full scan with granted access.
+                    runCatching { dynamicPlaylistIntegrityRepository?.inspectAfterFullScan(access, mode) }
+                }
 
                 ScanSummary(true, discoveredCount, updatedCount, stale.size, mode)
             }
@@ -97,7 +106,7 @@ class MediaLibraryRepository(
             else -> return@withContext null
         }
         val candidate = StorageScanner.DiscoveredFile(file, type, file.length(), file.lastModified() / 1_000L)
-        val entity = storageScanner.readMetadata(candidate, mediaDao.findByPath(file.absolutePath)?.id ?: 0)
+        val entity = storageScanner.readMetadata(candidate)
         val id = mediaDao.upsert(entity)
         entity.copy(id = if (entity.id == 0L) id else entity.id).toModel()
     }
@@ -107,10 +116,12 @@ class MediaLibraryRepository(
         private const val DELETE_BATCH_SIZE = 500
         fun create(context: Context): MediaLibraryRepository {
             val database = AppDatabase.getInstance(context)
+            val scanner = StorageScanner(context.applicationContext)
             return MediaLibraryRepository(
                 database.mediaDao(),
-                StorageScanner(context.applicationContext),
+                scanner,
                 LibraryScanStateRepository(context.applicationContext),
+                DynamicPlaylistIntegrityRepository(database, scanner),
             )
         }
         private val AUDIO_EXTENSIONS = setOf("mp3", "flac", "m4a", "wav", "ogg", "opus", "aac", "wma")
@@ -123,8 +134,9 @@ internal fun selectStaleMediaPaths(
     remainingExistingItems: List<MediaItemEntity>,
     access: StorageScanner.StorageAccess,
     mode: LibraryScanMode,
+    scanComplete: Boolean = true,
 ): List<String> {
-    if (mode == LibraryScanMode.QUICK) return emptyList()
+    if (mode == LibraryScanMode.QUICK || !scanComplete) return emptyList()
     return remainingExistingItems.asSequence()
         .filter { it.mediaType in access.accessibleTypes }
         .filter { isSafelyMissingMediaPath(it.filePath) }

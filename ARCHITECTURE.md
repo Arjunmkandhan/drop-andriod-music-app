@@ -225,3 +225,14 @@ The scanner produces a lazy sequence rather than materializing every discovered 
 ## Startup scan completion state — 2026-11-30
 
 LibraryScanStateRepository stores whether a full scan has completed in a separate app-private SharedPreferences file. Startup uses FULL until that flag is successfully recorded, then QUICK on later launches. The state file is excluded from backup so a restored installation performs its own initial full scan. Explicit Full Scan is never downgraded.
+
+
+## Drop 3.0.0-beta architecture snapshot — 2026-12-03
+
+The current beta extends the single-module Compose/Room/Media3 application with three connected feature areas:
+
+- **Remote playlists:** `data/source` parses public provider manifests; `data/youtube` ranks YouTube candidates; Room entities/DAOs persist dynamic playlist occurrences and batch jobs; `BatchJobRepository` and `PlaylistBatchWorker` coordinate durable, bounded downloads; `ui/linkimport` and `ui/dynamicplaylists` expose import, job, sync, archive and integrity flows.
+- **Playback history:** `PlaybackHistoryEntity`, `PlaybackHistoryDao` and the `MIGRATION_2_3` Room migration persist audio/video playback snapshots; `ui/history` displays day-grouped history.
+- **Library/queue UX:** Songs/Videos multi-select and bulk playlist operations, custom sorting/reordering, queue reconciliation, scroll-to-top and reusable fast-scrolling components build on existing Room and Media3 ownership.
+
+Current app metadata is `3.0.0-beta` / versionCode 4; Room schema is v3. Hosted CI runs JVM tests, lint, debug/release assembly, dependency alignment and Android instrumentation APK compilation. It does not execute instrumentation tests or launch an emulator. Local device acceptance remains pending; this is a beta, not a stable certification.

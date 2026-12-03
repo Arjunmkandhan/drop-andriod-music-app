@@ -12,13 +12,19 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.musicplayer.data.local.AppDatabase
 import com.example.musicplayer.data.local.MediaLibraryRepository
 import com.example.musicplayer.data.youtube.YouTubeRepository
+import com.example.musicplayer.data.source.SpotifyTrackMetadataRepository
 import com.example.musicplayer.download.DownloadRepository
+import com.example.musicplayer.download.BatchJobRepository
+import com.example.musicplayer.ui.dynamicplaylists.DynamicPlaylistViewModel
 import com.example.musicplayer.player.PlayerController
 import com.example.musicplayer.ui.components.PermissionGate
 import com.example.musicplayer.ui.navigation.AppNavGraph
@@ -29,6 +35,8 @@ import com.example.musicplayer.ui.theme.MusicPlayerTheme
 import com.example.musicplayer.ui.settings.AppSettingsRepository
 import com.example.musicplayer.ui.settings.AppThemeMode
 import com.example.musicplayer.ui.youtube.YouTubeViewModel
+import com.example.musicplayer.ui.linkimport.LinkImportViewModel
+import com.example.musicplayer.ui.history.HistoryViewModel
 
 /**
  * Single-Activity Jetpack Compose host wiring Room repositories, Media3 [PlayerController],
@@ -45,6 +53,7 @@ class MainActivity : ComponentActivity() {
         val database = AppDatabase.getInstance(appContext)
         val mediaRepository = MediaLibraryRepository.create(appContext)
         val youTubeRepository = YouTubeRepository()
+        val spotifyTrackMetadataRepository = SpotifyTrackMetadataRepository()
         val downloadRepository = DownloadRepository.create(appContext)
         playerController = PlayerController(appContext)
         val settingsRepository = AppSettingsRepository(appContext)
@@ -83,6 +92,18 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                val historyViewModel: HistoryViewModel = viewModel(
+                    factory = HistoryViewModel.factory(database.playbackHistoryDao()),
+                )
+
+                LaunchedEffect(playerController, historyViewModel) {
+                    playerController.playbackStarted.collect { item ->
+                        withContext(Dispatchers.IO) {
+                            historyViewModel.recordPlayback(item)
+                        }
+                    }
+                }
+
                 val songsViewModel: SongsViewModel = viewModel(
                     factory = SongsViewModel.factory(
                         mediaRepository = mediaRepository,
@@ -92,6 +113,7 @@ class MainActivity : ComponentActivity() {
                 )
                 val videosViewModel: VideosViewModel = viewModel(
                     factory = VideosViewModel.factory(
+                        context = applicationContext,
                         mediaRepository = mediaRepository,
                         playlistDao = database.playlistDao(),
                         playerController = playerController,
@@ -101,6 +123,17 @@ class MainActivity : ComponentActivity() {
                     factory = PlaylistViewModel.factory(
                         playlistDao = database.playlistDao(),
                         playerController = playerController,
+                    ),
+                )
+                val batchJobRepository = remember { BatchJobRepository(appContext, database) }
+                val dynamicPlaylistViewModel: DynamicPlaylistViewModel = viewModel(
+                    factory = DynamicPlaylistViewModel.factory(appContext, database, batchJobRepository),
+                )
+                val linkImportViewModel: LinkImportViewModel = viewModel(
+                    factory = LinkImportViewModel.factory(
+                        youTubeRepository = youTubeRepository,
+                        downloadRepository = downloadRepository,
+                        spotifyMetadataRepository = spotifyTrackMetadataRepository,
                     ),
                 )
                 val youTubeViewModel: YouTubeViewModel = viewModel(
@@ -122,6 +155,9 @@ class MainActivity : ComponentActivity() {
                         videosViewModel = videosViewModel,
                         playlistViewModel = playlistViewModel,
                         youTubeViewModel = youTubeViewModel,
+                        linkImportViewModel = linkImportViewModel,
+                        dynamicPlaylistViewModel = dynamicPlaylistViewModel,
+                        historyViewModel = historyViewModel,
                         playerController = playerController,
                         settingsRepository = settingsRepository,
                     )

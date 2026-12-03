@@ -82,11 +82,12 @@ The feature branch `feat/library-navigation-refresh-settings` contains Songs, Vi
 * **Kotlin & KSP:** Kotlin `2.2.10`, KSP `2.2.10-2.0.2`.
 * **Key Libraries (`gradle/libs.versions.toml`):**
     * `androidx.media3` (`media3-exoplayer`, `media3-session`, `media3-ui`): `1.11.1`
-    * `androidx.room` (`room-runtime`, `room-ktx`, `room-compiler`): `2.8.0`
+    * `androidx.room` (`room-runtime`, `room-ktx`, `room-compiler`, `room-testing`): `2.8.5`
+    * `org.jetbrains.kotlinx:kotlinx-serialization-bom`: `1.8.1` (keeps Room migration JSON and NewPipe runtime on one compatible core version)
     * `androidx.work:work-runtime-ktx`: `2.12.0`
     * `com.github.teamnewpipe:newpipeextractor`: `0.26.5` (via JitPack)
     * `com.squareup.okhttp3:okhttp`: `4.12.0` *(downgraded from 5.5.1 — see SHARED.md `[2026-11-29] ANTIGRAVITY BREAKING CHANGE`; OkHttp 5.x requires compileSdk ≥ 37 which is not yet a stable SDK)*
-    * `io.coil-kt.coil3` (`coil-compose`, `coil-network-okhttp`): `3.6.3`
+    * `io.coil-kt.coil3` (`coil-compose`, `coil-network-okhttp`): `3.0.4`
     * `androidx.navigation:navigation-compose`: `2.9.0`
 * **ProGuard / Keep Rules:** Located at `app/src/main/keepRules/rules.keep` (must preserve `org.mozilla.javascript.**` for NewPipeExtractor).
 
@@ -137,3 +138,13 @@ REL-001 remains intentionally unchanged. Do not change it unless the user later 
 - Room v1 generated schema snapshot is committed at app/schemas/com.example.musicplayer.data.local.AppDatabase/1.json.
 - REL-001 remains intentionally untouched; Play Store distribution is out of scope.
 - CI complete-gate status is still pending. User local build/device acceptance is also pending; do not merge/tag until both are satisfied.
+
+
+## Drop 3.0.0-beta release handoff — 2026-12-03
+
+- App version: `3.0.0-beta`; Android `versionCode = 4`.
+- Beta integrates batch/dynamic playlists, ordinary library and playlist UX, playback history, and hosted Android CI.
+- Room database schema is v3. Additive `MIGRATION_2_3` creates playback history; generated snapshot is checked in at `app/schemas/com.example.musicplayer.data.local.AppDatabase/3.json`.
+- Hosted CI runs JVM tests, lint, debug/release APK assembly, Room/serialization alignment and instrumentation APK compilation only; it does not boot emulators or execute connected tests.
+- Runs #407/#408 passed on prior workflow commit `9ef9360e6291b188877852617c99b5e50bdc06f7`; fresh CI is required for the final beta commit.
+- User authorized merging this branch to `main` as a beta despite local device acceptance remaining pending. Do not call this stable or device-verified; no stable tag/release is created here.
