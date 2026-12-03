@@ -1,20 +1,18 @@
 package com.example.musicplayer.ui.components
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,19 +31,16 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -63,19 +58,19 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import com.example.musicplayer.data.local.entity.MediaItemModel
 import com.example.musicplayer.player.PlayerController
+import com.example.musicplayer.ui.components.WavyProgressTrack
 import kotlinx.coroutines.delay
 
 /**
  * Full-screen expandable player modal sheet with artwork showcase, smooth seekbar scrubbing,
  * shuffle/3-state repeat controls, and an interactive live queue with move up/down & jump actions.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FullPlayerSheet(
     playerController: PlayerController,
     onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val currentItem by playerController.currentMediaItem.collectAsState()
     val isPlaying by playerController.isPlaying.collectAsState()
     val positionMs by playerController.currentPositionMs.collectAsState()
@@ -94,20 +89,27 @@ fun FullPlayerSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.background,
-        contentColor = MaterialTheme.colorScheme.onBackground,
+    val track = currentItem
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .pointerInput(Unit) {
+                var totalDrag = 0f
+                detectVerticalDragGestures(
+                    onDragEnd = { if (totalDrag > 120f) onDismiss(); totalDrag = 0f },
+                    onDragCancel = { totalDrag = 0f },
+                    onVerticalDrag = { change, dragAmount ->
+                        if (dragAmount > 0f) totalDrag += dragAmount
+                        change.consume()
+                    },
+                )
+            }
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val track = currentItem
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -185,10 +187,12 @@ fun FullPlayerSheet(
                 }
 
                 Box(modifier = Modifier.fillMaxWidth()) {
-                    WavySeekTrack(
+                    WavyProgressTrack(
                         progress = sliderValue / effectiveDuration.toFloat(),
                         isPlaying = isPlaying && !isScrubbing,
                         modifier = Modifier.align(Alignment.Center).fillMaxWidth().height(24.dp),
+                        activeColor = MaterialTheme.colorScheme.primary,
+                        inactiveColor = MaterialTheme.colorScheme.surfaceVariant,
                     )
                     Slider(
                     value = sliderValue,
@@ -346,65 +350,6 @@ fun FullPlayerSheet(
     }
 }
 
-
-@Composable
-private fun WavySeekTrack(
-    progress: Float,
-    isPlaying: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val phaseTransition = rememberInfiniteTransition(label = "seek-wave")
-    val phase by phaseTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * Math.PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1_200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "seek-wave-phase",
-    )
-    val activeColor = MaterialTheme.colorScheme.primary
-    val inactiveColor = MaterialTheme.colorScheme.surfaceVariant
-
-    Canvas(modifier = modifier) {
-        val centerY = size.height / 2f
-        val amplitude = if (isPlaying) size.height * 0.24f else 0f
-        val wavelength = (size.width / 7f).coerceAtLeast(1f)
-        val activePath = androidx.compose.ui.graphics.Path().apply {
-            moveTo(0f, centerY)
-            val samples = size.width.toInt().coerceAtLeast(1)
-            for (sample in 0..samples) {
-                val x = sample.toFloat()
-                val displacement = if (isPlaying) {
-                    kotlin.math.sin(x / wavelength * (2f * Math.PI) + phase) * amplitude
-                } else {
-                    0.0
-                }
-                lineTo(x, centerY + displacement.toFloat())
-            }
-        }
-
-        drawLine(
-            color = inactiveColor,
-            start = androidx.compose.ui.geometry.Offset(0f, centerY),
-            end = androidx.compose.ui.geometry.Offset(size.width, centerY),
-            strokeWidth = 3.dp.toPx(),
-        )
-        drawPath(
-            path = activePath,
-            color = activeColor,
-            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()),
-        )
-        drawCircle(
-            color = activeColor,
-            radius = 4.dp.toPx(),
-            center = androidx.compose.ui.geometry.Offset(
-                x = size.width * progress.coerceIn(0f, 1f),
-                y = centerY,
-            ),
-        )
-    }
-}
 
 @Composable
 private fun QueueItemRow(
