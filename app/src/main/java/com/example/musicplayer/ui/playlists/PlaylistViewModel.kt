@@ -115,13 +115,16 @@ class PlaylistViewModel(
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
             runCatching { playlistDao.rename(playlistId, trimmed, System.currentTimeMillis() / 1_000L) }
-                .onFailure { _message.value = "Could not rename playlist" }
+                .onSuccess { _message.value = "Playlist renamed." }
+                .onFailure { _message.value = it.message ?: "Could not rename playlist." }
         }
     }
 
     fun deletePlaylist(playlistId: Long) {
         viewModelScope.launch {
-            playlistDao.delete(playlistId)
+            runCatching { playlistDao.delete(playlistId) }
+                .onSuccess { _message.value = "Playlist deleted. Media files remain in your library." }
+                .onFailure { _message.value = it.message ?: "Could not delete playlist." }
         }
     }
 
