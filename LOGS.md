@@ -504,3 +504,16 @@
 **Validation:** Reviewed the reported line and confirmed both theme lookups are now evaluated in composable scope. GitHub source diff and branch update are the validation available in this environment.  
 **Not run / limitations:** No local Android Gradle build or test suite is available in this session; `.\\gradlew.bat :app:assembleDebug`, `.\\gradlew.bat :app:testDebugUnitTest`, instrumentation, and device checks remain pending.  
 **Next agent should:** Pull the latest branch and rerun `.\\gradlew.bat :app:assembleDebug`; if it succeeds, run `.\\gradlew.bat :app:testDebugUnitTest` and continue the outstanding Room schema/instrumentation/device verification. Keep the LIB-01..LIB-09 lock active until required verification is complete.
+
+
+## [2026-12-03 12:XX IST] [AGENT: Codex] [MODEL: GPT-6] — Fix PlaylistDetailScreen missing-else compiler error
+**Branch:** `feat/batch-dynamic-playlists`  
+**Commit:** pending  
+**Phase/Task:** LIB-01..LIB-09 / Issue #20 follow-up build correction  
+**Files changed:** `app/src/main/java/com/example/musicplayer/ui/playlists/PlaylistDetailScreen.kt`, `TASKS.md`, `SHARED.md`, `LOGS.md`, `CHANGELOG_AGENT.md`  
+**Investigation:** Re-read `AGENTS.md`, the full `AGENT_PROTOCOL.md`, latest `LOGS.md` entries, `TASKS.md`, `SHARED.md`, `CONTEXT.md`, and `ARCHITECTURE.md`; inspected the Android Compose skill from the canonical `agent-skills` repository; inspected the current branch head and commits `d97d1663d4a9d945a4c2c0c94953b259136a7427` and `4014d60117d55191b1e3daa1bc1c1ee4502e5b41`, plus the playlist-detail implementation introduced in `0c9bbc759425aea54d82c2c490b3f3d82047f535`. The current branch head before this fix was `5f29b5674d75cca473bc37d57fea8558fde0f4ad` (lock-claim docs commit).  
+**Root cause:** `dragModifier = if (sortOrder == CUSTOM) Modifier.pointerInput { ... }.takeIf { !isSelectionMode } ?: Modifier` has no `else` branch. Kotlin parses `takeIf`/Elvis as part of the then-branch expression; the Elvis fallback does not satisfy the enclosing `if` expression.  
+**Summary:** Changed the condition to `sortOrder == CUSTOM && !isSelectionMode`, returned the `pointerInput` modifier in the then branch, and explicitly returned `Modifier` in the `else` branch. This preserves the intended behavior: reorder gestures are enabled only in Custom mode and disabled during multi-selection. Updated task, coordination, and changelog records.  
+**Validation:** Verified the target source contained exactly one affected expression; verified the replacement has an explicit `else` and no longer uses the misleading `takeIf`/Elvis chain. Reviewed the affected source block and the commit ancestry. GitHub tree/blob integrity and remote branch updates are the only available checks.  
+**Not run / limitations:** Per user instruction, no CI was started. No local Gradle compile, unit tests, instrumentation tests, lint, or device validation was run. Do not treat this source correction as a verified build.  
+**Next agent should:** Pull the latest `feat/batch-dynamic-playlists` head and run ` .\\gradlew.bat :app:assembleDebug` (or `:app:compileDebugKotlin`) locally. Then run ` .\\gradlew.bat :app:testDebugUnitTest`; continue Room schema v3 export, instrumentation, and device verification. Keep Issue #20 open and this lock active until verification is complete.

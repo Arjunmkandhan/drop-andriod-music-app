@@ -233,7 +233,8 @@ fun PlaylistDetailScreen(
                         },
                         onPlay = { viewModel.playPlaylist(playlistId, displayedTracks, index, shuffle = false) },
                         onRemove = { viewModel.removeTrackFromPlaylist(playlistId, track.id) },
-                        dragModifier = if (sortOrder == PlaylistSortOrder.CUSTOM) Modifier.pointerInput(track.id) {
+                        dragModifier = if (sortOrder == PlaylistSortOrder.CUSTOM && !isSelectionMode) {
+                            Modifier.pointerInput(track.id) {
                             detectVerticalDragGestures(
                                 onDragStart = {
                                     draggingIndex = localTracks.indexOfFirst { it.id == track.id }
@@ -281,7 +282,10 @@ fun PlaylistDetailScreen(
                                     localTracks = dbTracks
                                 },
                             )
-                        }.takeIf { !isSelectionMode } ?: Modifier,
+                            }
+                        } else {
+                            Modifier
+                        },
                     )
                 }
             }

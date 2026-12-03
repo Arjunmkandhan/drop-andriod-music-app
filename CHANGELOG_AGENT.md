@@ -57,3 +57,8 @@
 - Added active Songs/Videos tab re-tap-to-top, playlist-detail fast scrolling, and shuffle-aware queue successor selection.
 - Added focused unit/instrumentation tests for custom ordering, fast-scroller bounds, bulk playlist insertion, queue fallback and History migration/DAO behavior.
 - Latest source commit: 0c9bbc759425aea54d82c2c490b3f3d82047f535. KSP schema v3 and latest-head build/test/device verification remain pending. Do not mark Issue #20 complete until generated schema and required checks are reviewed.
+
+## 2026-12-03 — Playlist detail compiler correction (verification pending)
+
+- Fixed the missing-`else` Kotlin compiler error in `PlaylistDetailScreen.kt` by making the drag modifier conditional explicit and disabling drag gestures while selection mode is active.
+- Root cause and validation limitations are documented in `LOGS.md`; no build or CI was run at the user's request.

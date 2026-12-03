@@ -205,3 +205,10 @@ V2.1.0 source changes are pushed to `feat/batch-dynamic-playlists`. No Gradle bu
 
 - Fixed the reported `FastScroller.kt:77` composable-context error by resolving Material 3 theme colours in the enclosing `@Composable` function and capturing plain `Color` values in the `Canvas` draw lambda.
 - Status: source correction prepared; build verification remains pending until the user rebuilds or CI is run.
+
+
+## PlaylistDetailScreen Kotlin compiler correction — 2026-12-03
+
+- Fixed the reported `PlaylistDetailScreen.kt:236` error by making the `dragModifier` conditional an explicit `if/else` expression. Drag input is attached only when Custom sorting is active and selection mode is off; otherwise the row receives `Modifier`.
+- Root cause: `.takeIf { !isSelectionMode } ?: Modifier` was parsed as a postfix operation on the `Modifier.pointerInput(...)` then-branch, not as an `else` branch for the surrounding `if`. Kotlin therefore rejected the expression.
+- No build or CI was run at the user's request. Status remains IMPLEMENTED — VERIFICATION PENDING.
