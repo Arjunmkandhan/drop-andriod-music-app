@@ -93,16 +93,7 @@ fun PlaylistDetailScreen(
     var showBulkRemoveConfirmation by remember { mutableStateOf(false) }
     var sortOrder by remember(playlistId) { mutableStateOf(PlaylistSortOrder.CUSTOM) }
     val playlistListState = rememberLazyListState()
-    val displayedTracks = remember(localTracks, sortOrder) {
-        when (sortOrder) {
-            PlaylistSortOrder.CUSTOM -> localTracks
-            PlaylistSortOrder.TITLE -> localTracks.sortedBy { it.title.lowercase() }
-            PlaylistSortOrder.ARTIST -> localTracks.sortedBy { it.artist.lowercase() }
-            PlaylistSortOrder.DURATION -> localTracks.sortedByDescending { it.durationMs }
-            PlaylistSortOrder.RECENT -> localTracks.sortedByDescending { it.dateAddedSec }
-            PlaylistSortOrder.SIZE -> localTracks.sortedByDescending { it.sizeBytes }
-        }
-    }
+    val displayedTracks = remember(localTracks, sortOrder) { sortPlaylistTracks(localTracks, sortOrder) }
 
     LaunchedEffect(dbTracks) {
         selectedTrackIds = selectedTrackIds.intersect(dbTracks.map { it.id }.toSet())
@@ -406,4 +397,16 @@ private fun PlaylistTrackRow(
             )
         }
     }
+}
+
+internal fun sortPlaylistTracks(
+    tracks: List<MediaItemModel>,
+    order: PlaylistSortOrder,
+): List<MediaItemModel> = when (order) {
+    PlaylistSortOrder.CUSTOM -> tracks
+    PlaylistSortOrder.TITLE -> tracks.sortedBy { it.title.lowercase() }
+    PlaylistSortOrder.ARTIST -> tracks.sortedBy { it.artist.lowercase() }
+    PlaylistSortOrder.DURATION -> tracks.sortedByDescending { it.durationMs }
+    PlaylistSortOrder.RECENT -> tracks.sortedByDescending { it.dateAddedSec }
+    PlaylistSortOrder.SIZE -> tracks.sortedByDescending { it.sizeBytes }
 }

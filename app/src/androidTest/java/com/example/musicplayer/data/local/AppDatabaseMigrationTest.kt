@@ -15,9 +15,11 @@ import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryState
 import com.example.musicplayer.data.local.entity.MediaItemEntity
 import com.example.musicplayer.data.local.entity.MediaType
+import com.example.musicplayer.data.local.entity.PlaybackHistoryEntity
 import com.example.musicplayer.data.source.SourceProvider
 import java.io.IOException
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,6 +50,51 @@ class AppDatabaseMigrationTest {
     @After
     fun closeDatabase() {
         if (::database.isInitialized) database.close()
+    }
+
+    @Test
+    fun migrationFromV2CreatesIndexedHistorySnapshotTableWithoutMediaForeignKey() {
+        migrationHelper.createDatabase(HISTORY_DATABASE, 2).apply {
+            AppDatabase.MIGRATION_2_3.migrate(this)
+            query("PRAGMA table_info(playback_history)").use { cursor ->
+                val columns = mutableSetOf<String>()
+                val nameIndex = cursor.getColumnIndexOrThrow("name")
+                while (cursor.moveToNext()) columns += cursor.getString(nameIndex)
+                assertTrue(columns.containsAll(setOf("history_id", "media_id", "file_path", "title", "artist", "album", "media_type", "played_at")))
+            }
+            query("PRAGMA foreign_key_list(playback_history)").use { cursor ->
+                assertEquals(0, cursor.count)
+            }
+            execSQL(
+                "INSERT INTO playback_history (media_id, file_path, title, artist, album, media_type, played_at) " +
+                    "VALUES (987, '/Music/removed.mp3', 'Saved Snapshot', 'Artist', 'Album', 'AUDIO', 1700000000000)",
+            )
+            query("SELECT title, media_id FROM playback_history").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("Saved Snapshot", cursor.getString(0))
+                assertEquals(987L, cursor.getLong(1))
+            }
+            close()
+        }
+    }
+
+    @Test
+    fun playbackHistoryDaoRecordsAndClearsSnapshots() = runBlocking {
+        val dao = database.playbackHistoryDao()
+        dao.recordPlayback(
+            PlaybackHistoryEntity(
+                mediaId = 55,
+                filePath = "/Music/history.mp3",
+                title = "History Song",
+                artist = "Artist",
+                album = "Album",
+                mediaType = MediaType.AUDIO,
+                playedAt = 1700000000000,
+            ),
+        )
+        assertEquals(1, dao.observeHistory().first().size)
+        dao.clearHistory()
+        assertEquals(0, dao.observeHistory().first().size)
     }
 
     @Test
@@ -312,5 +359,6 @@ class AppDatabaseMigrationTest {
 
     companion object {
         private const val LEGACY_DATABASE = "room-v1-to-v2-migration-test"
+        private const val HISTORY_DATABASE = "room-v2-to-v3-history-migration-test"
     }
 }

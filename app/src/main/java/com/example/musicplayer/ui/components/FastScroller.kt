@@ -1,5 +1,10 @@
 package com.example.musicplayer.ui.components
 
+internal fun fastScrollerTargetIndex(fraction: Float, totalItems: Int): Int? {
+    if (totalItems <= 0) return null
+    return (fraction.coerceIn(0f, 1f) * (totalItems - 1)).toInt().coerceIn(0, totalItems - 1)
+}
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
@@ -86,8 +91,7 @@ fun FastScroller(
 
     androidx.compose.runtime.LaunchedEffect(dragFraction, isDragging.value, totalItems) {
         if (isDragging.value) {
-            val target = (dragFraction * (totalItems - 1).coerceAtLeast(0)).toInt()
-                .coerceIn(0, totalItems - 1)
+            val target = fastScrollerTargetIndex(dragFraction, totalItems) ?: return@LaunchedEffect
             listState.scrollToItem(target)
         } else {
             dragFraction = fraction
