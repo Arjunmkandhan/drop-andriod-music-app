@@ -278,3 +278,11 @@ V2.1.0 source changes are pushed to `feat/batch-dynamic-playlists`. No Gradle bu
 | UIX-CI-01 | Hosted validation for UIX branch: JVM tests, lint, debug/release APK assembly and instrumentation APK compilation; no emulator execution | PASS — run #47109699423 |
 
 **Verification boundary:** GitHub Actions run [#47109699423](https://github.com/Arjunmkandhan/drop-andriod-music-app/actions/runs/47109699423) passed on branch head `70af85162979fb4d4886f0097e05eb806f1ceb05`: JVM unit tests, Android lint, debug APK, release APK and Android instrumentation APK compilation. No emulator boot or instrumentation test execution was performed; local device acceptance remains user-owned. `MediaItemModel` currently has no width/height/resolution fields, and local `PlaylistModel` exposes `createdAt` but no `updatedAt`; therefore video Resolution sorting and true Last Modified sorting are not implemented. Browse Date Modified currently uses the available date-added field as an approximation. Do not mark this phase DONE until UIX-07 and local verification are complete.
+
+## Phase 12: mobile-android-ui-ux skill completion — `fix/-ui-design`
+
+| ID | Task | Status |
+|---|---|---|
+| UIX-08 | Apply the canonical mobile-android-ui-ux skill to close remaining collection UX gaps: local playlist artwork mosaics, remote playlist item actions, persisted video resolution metadata/sorting, and true local playlist Last Modified tracking. Preserve existing architecture and add focused regression/migration tests. | IN_PROGRESS — CI deferred until implementation is complete |
+
+**Acceptance criteria:** all visible menu actions perform real operations with safe destructive confirmation; playlist art is derived only from actual media artwork with graceful placeholders; video resolution sorting uses persisted width/height metadata and deterministic null handling; playlist Last Modified reflects rename/membership/reorder mutations; Room migration preserves existing user data; logs, handoff, and tests reflect actual verification. No emulator/device execution unless separately requested.
