@@ -268,7 +268,7 @@ V2.1.0 source changes are pushed to `feat/batch-dynamic-playlists`. No Gradle bu
 | ID | Task | Status |
 |---|---|---|
 | UIX-01 | Shared sort-chip system: per-section sort criteria, direction, persisted chip order, long-press reorder mode, haptic feedback and Back/Done exit | IMPLEMENTED — VERIFICATION PENDING |
-| UIX-02 | Long-press multi-select for Songs, Videos, Browse files, local/remote playlists and local playlist tracks; contextual selection actions and Back handling | IMPLEMENTED — VERIFICATION PENDING; Browse folder containers and remote playlist detail tracks still need selection integration |
+| UIX-02 | Long-press multi-select for Songs, Videos, Browse folders/files, local/remote playlist collections and local/remote playlist tracks; contextual selection actions and Back handling | IMPLEMENTED — VERIFICATION PENDING |
 | UIX-03 | Unified swipeable Playlists/Remote Playlists pager, contextual FAB, persisted Grid/List and per-tab sorting | IMPLEMENTED — VERIFICATION PENDING; playlist artwork collage and remote item overflow menus remain incomplete |
 | UIX-04 | Section-first Back behavior for selection, search, Browse folder stack, playlist tabs and nested destinations | IMPLEMENTED — VERIFICATION PENDING |
 | UIX-05 | Edge-to-edge full-screen Now Playing with animated expansion, collapse and downward dismissal | IMPLEMENTED — VERIFICATION PENDING |
