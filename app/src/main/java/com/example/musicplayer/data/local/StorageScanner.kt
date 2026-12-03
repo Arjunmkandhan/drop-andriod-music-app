@@ -95,6 +95,7 @@ class StorageScanner(private val context: Context) {
                 isYouTubeDownload = file.absolutePath.contains(MUSIC_PLAYER_DIRECTORY),
                 videoWidthPx = if (discovered.mediaType == MediaType.VIDEO) metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() else null,
                 videoHeightPx = if (discovered.mediaType == MediaType.VIDEO) metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() else null,
+                videoMetadataAttempted = discovered.mediaType == MediaType.VIDEO,
             )
         } catch (_: Exception) {
             return MediaItemEntity(
@@ -109,6 +110,7 @@ class StorageScanner(private val context: Context) {
                 dateAddedSec = discovered.dateAddedSec,
                 mediaType = discovered.mediaType,
                 isYouTubeDownload = file.absolutePath.contains(MUSIC_PLAYER_DIRECTORY),
+                videoMetadataAttempted = discovered.mediaType == MediaType.VIDEO,
             )
         } finally {
             metadata.release()
