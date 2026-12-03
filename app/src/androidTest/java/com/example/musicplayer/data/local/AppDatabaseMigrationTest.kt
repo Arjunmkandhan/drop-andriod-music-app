@@ -160,6 +160,66 @@ class AppDatabaseMigrationTest {
     }
 
     @Test
+    fun playlistModifiedTimeChangesForRenameMembershipRemovalAndReorder() = runBlocking {
+        val playlistDao = database.playlistDao()
+        val mediaDao = database.mediaDao()
+        val playlistId = playlistDao.create(PlaylistEntity(name = "Timestamped", createdAt = 1L))
+        val firstId = mediaDao.upsert(
+            MediaItemEntity("/Music/a.mp3", "/Music", "A", "Artist", "Album", 1000, 100, 1, MediaType.AUDIO),
+        )
+        val secondId = mediaDao.upsert(
+            MediaItemEntity("/Music/b.mp3", "/Music", "B", "Artist", "Album", 1000, 100, 1, MediaType.AUDIO),
+        )
+
+        assertEquals(1L, playlistDao.observePlaylists().first().single().updatedAt)
+        playlistDao.addTracksAtEnd(playlistId, listOf(firstId, secondId))
+        val afterAdd = playlistDao.observePlaylists().first().single().updatedAt
+        assertTrue(afterAdd > 1L)
+
+        val renameTime = System.currentTimeMillis() / 1_000L
+        playlistDao.rename(playlistId, "Renamed", renameTime)
+        assertEquals(renameTime, playlistDao.observePlaylists().first().single().updatedAt)
+
+        assertTrue(playlistDao.reorderTracks(playlistId, listOf(secondId, firstId)))
+        val afterReorder = playlistDao.observePlaylists().first().single().updatedAt
+        assertTrue(afterReorder >= renameTime)
+
+        assertEquals(1, playlistDao.removeTracks(playlistId, listOf(firstId)))
+        val afterRemove = playlistDao.observePlaylists().first().single().updatedAt
+        assertTrue(afterRemove >= afterReorder)
+    }
+
+    @Test
+    fun playlistArtworkPreviewReturnsFirstFourTracksInSavedOrder() = runBlocking {
+        val playlistDao = database.playlistDao()
+        val mediaDao = database.mediaDao()
+        val playlistId = playlistDao.create(PlaylistEntity(name = "Artwork", createdAt = 1L))
+        val mediaIds = (1..5).map { index ->
+            mediaDao.upsert(
+                MediaItemEntity(
+                    filePath = "/Music/art-$index.mp3",
+                    folderPath = "/Music",
+                    title = "Track $index",
+                    artist = "Artist",
+                    album = "Album",
+                    durationMs = 1000,
+                    sizeBytes = 100,
+                    dateAddedSec = index.toLong(),
+                    mediaType = MediaType.AUDIO,
+                ),
+            )
+        }
+        playlistDao.addTracksAtEnd(playlistId, mediaIds)
+
+        val artwork = playlistDao.observePlaylistArtwork().first()
+        assertEquals(4, artwork.size)
+        assertEquals(
+            (1..4).map { "/Music/art-$it.mp3" },
+            artwork.map { it.filePath },
+        )
+    }
+
+    @Test
     fun playbackHistoryDaoRecordsAndClearsSnapshots() = runBlocking {
         val dao = database.playbackHistoryDao()
         dao.recordPlayback(
