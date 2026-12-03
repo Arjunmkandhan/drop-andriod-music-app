@@ -75,13 +75,7 @@ fun PlaylistsScreen(
     var localDescending by remember { mutableStateOf(displayPreferences.getBoolean("local_desc", false)) }
     var remoteDescending by remember { mutableStateOf(displayPreferences.getBoolean("remote_desc", false)) }
     val displayedLocal = remember(localPlaylists, localSort, localDescending) {
-        val sorted = when (localSort) {
-            "TRACK_COUNT" -> localPlaylists.sortedBy { it.trackCount }
-            "LAST_MODIFIED" -> localPlaylists.sortedBy { it.updatedAt }
-            "RECENT" -> localPlaylists.sortedBy { it.createdAt }
-            else -> localPlaylists.sortedBy { it.name.lowercase() }
-        }
-        if (localDescending) sorted.reversed() else sorted
+        sortLocalPlaylists(localPlaylists, localSort, localDescending)
     }
     val displayedRemote = remember(remotePlaylists, remoteSort, remoteDescending) {
         val sorted = when (remoteSort) {
