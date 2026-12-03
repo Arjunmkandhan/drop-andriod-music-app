@@ -285,7 +285,7 @@ BATCH-05 implementation is complete: safe target-folder resolution, portable fil
 ## UIX-08 handoff — mobile Android UI/UX skill applied (2026-12-03)
 
 - **Branch:** `fix/-ui-design`
-- **Current checkpoint:** `9262118f9ed7f45cc8feae5d47733e89cb8f81a0`
+- **Implementation checkpoint:** `6a543ee12c7527d9abf2e81e2d3e7d749d48faba`; latest documentation checkpoint before this handoff: `6a96942d323119f1cd425a4549420df9f761ca6a`
 - **Task state:** IMPLEMENTED — HOSTED CI PENDING. UIX-08 lock remains held by GPT-6 until final CI and schema review.
 - **Implemented:** local/remote playlist artwork mosaics; remote item overflow actions; confirmed transactional local bulk deletion; confirmed remote/local deletion; visible selection entry and checked state; snackbar feedback; persisted video dimensions and one-time legacy metadata backfill; Resolution sort; true local Last Modified tracking and sort; Room v3→v4 migration; regression tests.
 - **Docs updated:** TASKS.md, CONTEXT.md, ARCHITECTURE.md, CHANGELOG_AGENT.md, LOGS.md, SHARED.md.
