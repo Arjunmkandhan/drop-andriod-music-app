@@ -62,3 +62,13 @@
 
 - Fixed the missing-`else` Kotlin compiler error in `PlaylistDetailScreen.kt` by making the drag modifier conditional explicit and disabling drag gestures while selection mode is active.
 - Root cause and validation limitations are documented in `LOGS.md`; implementation commit: `b0af6712ad44aaf6fee9120a7befd957723e7c7b`. No build or CI was run at the user's request.
+
+
+## CI-01 — Comprehensive Android verification workflow
+- Replaced the one-emulator Android verification path with a full JVM/build gate and an Android instrumentation matrix for API 35 and API 36.
+- JVM/build gate runs every `testDebugUnitTest` test, `lintDebug`, `assembleDebug`, and `assembleRelease`, with Gradle `--continue` so independent verification tasks can report results.
+- Instrumentation gate runs the full `connectedDebugAndroidTest` suite on both emulator API levels and retains the Room/Kotlin-serialization runtime alignment preflight.
+- CI prints the complete JVM/instrumentation test-class inventory and uploads reports, Room schema outputs, and instrumentation artifacts even after failures.
+- The first run of the expanded workflow is the acceptance gate; no pass is claimed before all jobs complete successfully.
+- Fixed the first observed compile blocker from prior CI run #399: imported Material 3 `TextButton` in `VideosScreen.kt`.
+- Coverage limitation: current checked-in tests still do not exercise every complete user journey or real provider/device behavior. CI runs all existing tests; the remaining gaps are explicitly recorded in TASKS/LOGS for future focused test additions and manual device acceptance.
