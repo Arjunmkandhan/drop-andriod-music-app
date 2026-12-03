@@ -17,7 +17,7 @@
 
 ## 2. Active Module Locks
 
-| UI/UX overhaul (UIX-01..07) | GPT-6 | `DONE — removed extra closing brace; build verification pending at user's request` | `app/src/main/java/com/example/musicplayer/ui/navigation/AppNavGraph.kt`, `ui/songs/**`, `ui/playlists/**`, `ui/dynamicplaylists/**`, `ui/videos/**`, `ui/browse/**`, `ui/components/FullPlayerSheet.kt`, `ui/components/MiniPlayerBar.kt`, `TASKS.md`, `SHARED.md`, `LOGS.md` | 2026-12-03 |
+| UI/UX overhaul (UIX-01..07) | GPT-6 | `DONE — hosted CI passed in run #47109699423; emulator/device acceptance remains user-owned` | `app/src/main/java/com/example/musicplayer/ui/navigation/AppNavGraph.kt`, `ui/songs/**`, `ui/playlists/**`, `ui/dynamicplaylists/**`, `ui/videos/**`, `ui/browse/**`, `ui/components/FullPlayerSheet.kt`, `ui/components/MiniPlayerBar.kt`, `TASKS.md`, `SHARED.md`, `LOGS.md` | 2026-12-03 |
 
 | Module / Package | Assigned Agent | Status | Locked File Paths | Last Updated |
 | :--- | :--- | :--- | :--- | :--- |
@@ -265,3 +265,15 @@ BATCH-05 implementation is complete: safe target-folder resolution, portable fil
 - Known gaps: folder-container selection and remote playlist detail track selection; playlist collage artwork and remote playlist overflow menus; true video Resolution sorting because the media model has no resolution fields; true local playlist Last Modified because `PlaylistModel` has no modified timestamp; Browse Date Modified currently uses date-added metadata.
 - Validation: source inspection only. No Gradle build, tests, CI, emulator or device checks were run at the user's direction.
 - Lock released for this session. Resume with UIX-07 and remaining UX gaps, then run the user's requested local build/device verification before marking DONE.
+
+
+## UIX hosted CI result — 2026-12-03
+
+- Branch: `fix/-ui-design`
+- Validated head: `70af85162979fb4d4886f0097e05eb806f1ceb05`
+- GitHub Actions: [Android CI run #47109699423](https://github.com/Arjunmkandhan/drop-andriod-music-app/actions/runs/47109699423) — SUCCESS.
+- Passed: JVM unit tests, Android lint, debug APK assembly, release APK assembly, Android instrumentation APK compilation, and Room/serialization dependency-alignment checks.
+- No emulator boot or connected instrumentation tests were run. The user will perform device acceptance.
+- Fixes applied from the first CI failure: Compose `graphicsLayer` import; duplicate `@OptIn`; missing Videos `BackHandler`; corrected remote playlist entity package/properties; restored the local playlist-name dialog; and wired remote playlist import through preview + `importPreview`.
+- Build report artifact: `android-build-reports` (artifact ID `15720064828`).
+- Known UIX gaps remain as tracked in `TASKS.md`: remote playlist artwork collage and item overflow menus, video resolution sorting, and true local playlist modified-time sorting.
