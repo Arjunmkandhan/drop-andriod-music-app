@@ -15,6 +15,7 @@ import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryState
 import com.example.musicplayer.data.local.entity.MediaItemEntity
 import com.example.musicplayer.data.local.entity.MediaType
+import com.example.musicplayer.data.local.entity.PlaylistEntity
 import com.example.musicplayer.data.local.entity.PlaybackHistoryEntity
 import com.example.musicplayer.data.source.SourceProvider
 import java.io.IOException
@@ -75,6 +76,48 @@ class AppDatabaseMigrationTest {
                 assertEquals(987L, cursor.getLong(1))
             }
             close()
+        }
+    }
+
+    @Test
+    fun bulkAddToPlaylistIsAtomicDeduplicatedAndKeepsMediaRows() = runBlocking {
+        val playlistDao = database.playlistDao()
+        val mediaDao = database.mediaDao()
+        val playlistId = playlistDao.create(PlaylistEntity(name = "Bulk", createdAt = 1L))
+        val firstId = mediaDao.upsert(
+            MediaItemEntity(
+                filePath = "/Music/first.mp3",
+                folderPath = "/Music",
+                title = "First",
+                artist = "Artist",
+                album = "Album",
+                durationMs = 10_000,
+                sizeBytes = 100,
+                dateAddedSec = 1,
+                mediaType = MediaType.AUDIO,
+            ),
+        )
+        val secondId = mediaDao.upsert(
+            MediaItemEntity(
+                filePath = "/Music/second.mp3",
+                folderPath = "/Music",
+                title = "Second",
+                artist = "Artist",
+                album = "Album",
+                durationMs = 20_000,
+                sizeBytes = 200,
+                dateAddedSec = 2,
+                mediaType = MediaType.AUDIO,
+            ),
+        )
+
+        assertEquals(2, playlistDao.addTracksAtEnd(playlistId, listOf(firstId, secondId, firstId)))
+        assertEquals(0, playlistDao.addTracksAtEnd(playlistId, listOf(secondId, firstId)))
+        assertEquals(listOf(firstId, secondId), playlistDao.getTrackIds(playlistId))
+        assertEquals(2, playlistDao.observeTracks(playlistId).first().size)
+        database.openHelper.readableDatabase.query("SELECT COUNT(*) FROM media_items").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals(2, cursor.getInt(0))
         }
     }
 

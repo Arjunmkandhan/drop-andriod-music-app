@@ -1,10 +1,5 @@
 package com.example.musicplayer.ui.components
 
-internal fun fastScrollerTargetIndex(fraction: Float, totalItems: Int): Int? {
-    if (totalItems <= 0) return null
-    return (fraction.coerceIn(0f, 1f) * (totalItems - 1)).toInt().coerceIn(0, totalItems - 1)
-}
-
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
@@ -26,6 +21,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.LazyListState
+
+internal fun fastScrollerTargetIndex(fraction: Float, totalItems: Int): Int? {
+    if (totalItems <= 0) return null
+    return (fraction.coerceIn(0f, 1f) * (totalItems - 1)).toInt().coerceIn(0, totalItems - 1)
+}
+
 
 /**
  * Small draggable index scrubber for long LazyColumn lists.

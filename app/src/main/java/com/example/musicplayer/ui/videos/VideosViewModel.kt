@@ -119,10 +119,7 @@ class VideosViewModel(
     fun addToQueue(video: MediaItemModel) { playerController.addToQueue(video); statusMessage.value = "Added \"" + video.title + "\" to queue" }
     fun addTracksToPlaylist(playlistId: Long, playlistName: String, mediaIds: List<Long>) {
         viewModelScope.launch {
-            var added = 0
-            mediaIds.distinct().forEach { mediaId ->
-                if (playlistDao.addTrackAtEnd(playlistId, mediaId)) added++
-            }
+            val added = playlistDao.addTracksAtEnd(playlistId, mediaIds)
             statusMessage.value = if (added == 0) "All selected items were already in " + playlistName
                 else "Added " + added + " item(s) to " + playlistName
         }

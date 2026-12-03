@@ -77,6 +77,7 @@ class PlayerController(context: Context) : AutoCloseable {
 
     fun playQueue(items: List<MediaItemModel>, startIndex: Int = 0, shuffle: Boolean? = null) {
         if (items.isEmpty()) return
+        activePlaylistQueueId = null
         val safeIndex = startIndex.coerceIn(0, items.lastIndex)
         queuedModels = items
         _activeQueue.value = items
@@ -128,15 +129,15 @@ class PlayerController(context: Context) : AutoCloseable {
             return
         }
 
-        val updatedIds = updatedItems.map { it.id }.toSet()
-        val targetId = oldCurrentId?.takeIf { it in updatedIds }
-            ?: (oldIndex + 1 until oldQueue.size).asSequence()
-                .map { oldQueue[it].id }
-                .firstOrNull { it in updatedIds }
-            ?: (oldIndex - 1 downTo 0).asSequence()
-                .map { oldQueue[it].id }
-                .firstOrNull { it in updatedIds }
-            ?: updatedItems.first().id
+        val updatedIds = updatedItems.map { it.id }
+        val targetId = choosePlaylistQueueTargetId(
+            oldQueueIds = oldQueue.map { it.id },
+            updatedQueueIds = updatedIds,
+            currentId = oldCurrentId,
+            nextIndex = player.nextMediaItemIndex,
+            previousIndex = player.previousMediaItemIndex,
+            currentIndex = oldIndex,
+        ) ?: return
         val targetIndex = updatedItems.indexOfFirst { it.id == targetId }.coerceAtLeast(0)
         val resumePosition = if (oldCurrentId == targetId) oldPosition else 0L
 

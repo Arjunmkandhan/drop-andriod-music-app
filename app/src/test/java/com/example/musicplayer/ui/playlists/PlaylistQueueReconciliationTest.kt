@@ -1,5 +1,7 @@
 package com.example.musicplayer.ui.playlists
 
+import com.example.musicplayer.player.choosePlaylistQueueTargetId
+
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -26,6 +28,66 @@ class PlaylistQueueReconciliationTest {
                 .map { previousIds[it] }
                 .firstOrNull { it in updatedIds }
             ?: updatedIds.first()
+    }
+
+    @Test
+    fun queueReconciliationPrefersMedia3ShuffleNextIndexWhenCurrentWasRemoved() {
+        assertEquals(
+            40L,
+            choosePlaylistQueueTargetId(
+                oldQueueIds = listOf(10, 20, 30, 40),
+                updatedQueueIds = listOf(10, 30, 40),
+                currentId = 20,
+                nextIndex = 3,
+                previousIndex = 0,
+                currentIndex = 1,
+            ),
+        )
+    }
+
+    @Test
+    fun queueReconciliationUsesPreviousShuffleIndexWhenNoNextSurvivorExists() {
+        assertEquals(
+            10L,
+            choosePlaylistQueueTargetId(
+                oldQueueIds = listOf(10, 20, 30),
+                updatedQueueIds = listOf(10),
+                currentId = 20,
+                nextIndex = 2,
+                previousIndex = 0,
+                currentIndex = 1,
+            ),
+        )
+    }
+
+    @Test
+    fun queueReconciliationKeepsCurrentIdentityWhenItSurvives() {
+        assertEquals(
+            20L,
+            choosePlaylistQueueTargetId(
+                oldQueueIds = listOf(10, 20, 30),
+                updatedQueueIds = listOf(30, 20, 10),
+                currentId = 20,
+                nextIndex = 2,
+                previousIndex = 0,
+                currentIndex = 1,
+            ),
+        )
+    }
+
+    @Test
+    fun queueReconciliationReturnsNullForEmptyQueue() {
+        assertEquals(
+            null,
+            choosePlaylistQueueTargetId(
+                oldQueueIds = listOf(10),
+                updatedQueueIds = emptyList(),
+                currentId = 10,
+                nextIndex = -1,
+                previousIndex = -1,
+                currentIndex = 0,
+            ),
+        )
     }
 
     @Test

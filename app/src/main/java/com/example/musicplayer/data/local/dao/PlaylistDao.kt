@@ -74,6 +74,20 @@ interface PlaylistDao {
             ),
         ) != -1L
 
+    /** Atomically appends a de-duplicated bulk selection without changing existing positions. */
+    @Transaction
+    suspend fun addTracksAtEnd(playlistId: Long, mediaIds: List<Long>): Int {
+        var position = nextTrackPosition(playlistId)
+        var inserted = 0
+        mediaIds.distinct().forEach { mediaId ->
+            if (addTrack(PlaylistTrackCrossRef(playlistId, mediaId, position)) != -1L) {
+                inserted++
+                position++
+            }
+        }
+        return inserted
+    }
+
     /** Persists the displayed order atomically after a drag-and-drop operation. */
     @Transaction
     suspend fun reorderTracks(playlistId: Long, orderedMediaIds: List<Long>): Boolean {
