@@ -2,6 +2,12 @@ package com.example.musicplayer.ui.playlists
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -45,8 +51,14 @@ fun PlaylistsScreen(
     val remotePlaylists by (remoteViewModel?.playlists ?: remember { mutableStateOf(emptyList()) }).collectAsState()
     val remoteMessage by (remoteViewModel?.message ?: remember { mutableStateOf(null) }).collectAsState()
     val isRefreshing by viewModel.isRefreshing.collectAsState()
+    val context = LocalContext.current
+    val displayPreferences = remember { context.getSharedPreferences("playlist_display_preferences", android.content.Context.MODE_PRIVATE) }
     var activeTab by remember { mutableIntStateOf(0) }
-    var isGrid by remember { mutableStateOf(true) }
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
+    val scope = rememberCoroutineScope()
+    var isGrid by remember { mutableStateOf(displayPreferences.getBoolean("grid", true)) }
+    LaunchedEffect(activeTab) { if (pagerState.currentPage != activeTab) pagerState.animateScrollToPage(activeTab) }
+    LaunchedEffect(pagerState.currentPage) { activeTab = pagerState.currentPage }
     var menuExpanded by remember { mutableStateOf(false) }
     var showCreate by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
@@ -74,21 +86,21 @@ fun PlaylistsScreen(
                                     text = { Text("Grid") },
                                     leadingIcon = { Icon(Icons.Rounded.GridView, null) },
                                     trailingIcon = { if (isGrid) Text("✓") },
-                                    onClick = { isGrid = true; menuExpanded = false },
+                                    onClick = { isGrid = true; displayPreferences.edit().putBoolean("grid", true).apply(); menuExpanded = false },
                                 )
                                 DropdownMenuItem(
                                     text = { Text("List") },
                                     leadingIcon = { Icon(Icons.Rounded.ViewList, null) },
                                     trailingIcon = { if (!isGrid) Text("✓") },
-                                    onClick = { isGrid = false; menuExpanded = false },
+                                    onClick = { isGrid = false; displayPreferences.edit().putBoolean("grid", false).apply(); menuExpanded = false },
                                 )
                             }
                         }
                     },
                 )
                 TabRow(selectedTabIndex = activeTab) {
-                    Tab(selected = activeTab == 0, onClick = { activeTab = 0 }, text = { Text("Playlists") })
-                    Tab(selected = activeTab == 1, onClick = { activeTab = 1 }, text = { Text("Remote playlists") })
+                    Tab(selected = activeTab == 0, onClick = { scope.launch { pagerState.animateScrollToPage(0) } }, text = { Text("Playlists") })
+                    Tab(selected = activeTab == 1, onClick = { scope.launch { pagerState.animateScrollToPage(1) } }, text = { Text("Remote playlists") })
                 }
             }
         },
@@ -99,55 +111,61 @@ fun PlaylistsScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        when (activeTab) {
-            0 -> PullToRefreshBox(
-                isRefreshing = isRefreshing,
-                onRefresh = viewModel::refreshPlaylists,
-                modifier = Modifier.fillMaxSize().padding(padding),
-            ) {
-                if (localPlaylists.isEmpty()) {
-                    EmptyPlaylistState(onCreate = { showCreate = true })
-                } else if (isGrid) {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
-                        contentPadding = PaddingValues(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        items(localPlaylists, key = { it.playlistId }) { playlist ->
-                            LocalPlaylistCard(
-                                playlist = playlist,
-                                onClick = { onPlaylistClick(playlist.playlistId) },
-                                onRename = { renameTarget = playlist },
-                                onDelete = { viewModel.deletePlaylist(playlist.playlistId) },
-                            )
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize().padding(padding),
+            userScrollEnabled = true,
+        ) { page ->
+            when (page) {
+                0 -> PullToRefreshBox(
+                    isRefreshing = isRefreshing,
+                    onRefresh = viewModel::refreshPlaylists,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    if (localPlaylists.isEmpty()) {
+                        EmptyPlaylistState(onCreate = { showCreate = true })
+                    } else if (isGrid) {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(2),
+                            contentPadding = PaddingValues(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            items(localPlaylists, key = { it.playlistId }) { playlist ->
+                                LocalPlaylistCard(
+                                    playlist = playlist,
+                                    onClick = { onPlaylistClick(playlist.playlistId) },
+                                    onRename = { renameTarget = playlist },
+                                    onDelete = { viewModel.deletePlaylist(playlist.playlistId) },
+                                )
+                            }
                         }
-                    }
-                } else {
-                    LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        items(localPlaylists, key = { it.playlistId }) { playlist ->
-                            LocalPlaylistRow(
-                                playlist = playlist,
-                                onClick = { onPlaylistClick(playlist.playlistId) },
-                                onRename = { renameTarget = playlist },
-                                onDelete = { viewModel.deletePlaylist(playlist.playlistId) },
-                            )
+                    } else {
+                        LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            items(localPlaylists, key = { it.playlistId }) { playlist ->
+                                LocalPlaylistRow(
+                                    playlist = playlist,
+                                    onClick = { onPlaylistClick(playlist.playlistId) },
+                                    onRename = { renameTarget = playlist },
+                                    onDelete = { viewModel.deletePlaylist(playlist.playlistId) },
+                                )
+                            }
                         }
                     }
                 }
-            }
-            else -> {
-                if (remoteViewModel == null) {
-                    Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                        Text("Remote playlists are unavailable.")
+                else -> {
+                    if (remoteViewModel == null) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text("Remote playlists are unavailable.")
+                        }
+                    } else {
+                        RemotePlaylistList(
+                            playlists = remotePlaylists,
+                            isGrid = isGrid,
+                            modifier = Modifier.fillMaxSize(),
+                            onClick = onRemotePlaylistClick,
+                        )
                     }
-                } else {
-                    RemotePlaylistList(
-                        playlists = remotePlaylists,
-                        isGrid = isGrid,
-                        modifier = Modifier.fillMaxSize().padding(padding),
-                        onClick = onRemotePlaylistClick,
-                    )
                 }
             }
         }
