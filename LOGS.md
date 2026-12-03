@@ -555,3 +555,14 @@
 **Validation:** Pushed implementation commit successfully with fast-forward ref update from `a9c22bd9c6b7cb288c0237c3baa3745afbef95b9`. Verified latest branch head is `1f0fef3fdb893feb3206de6d0eb38cd09ec6a1fd`. Fresh CI run #403 (push, `47064181331`) and #404 (pull_request, `47064189357`) were created for this exact SHA. At handoff, both JVM/build jobs were still in progress at Android SDK setup; instrumentation jobs are gated.
 **Not run / limitations:** No local Gradle build/tests. TCG emulator startup and instrumentation results are pending; no test pass claimed for the corrected workflow yet.
 **Next agent should:** Monitor #403/#404, verify both JVM/build jobs and API 35/36 instrumentation jobs. Inspect emulator boot logs to confirm TCG is active and tests actually execute. If tests fail, diagnose XML/logcat and fix evidence-backed defects, updating all project records and repeating CI. Do not merge to main.
+
+
+## [2026-12-03 14:11 IST] [AGENT: ChatGPT] [MODEL: GPT-6] — Fix MoreScreen instrumentation test compilation
+**Branch:** `feat/batch-dynamic-playlists`
+**Commit:** pending
+**Phase/Task:** CI-01 / LIB-01..LIB-09 regression verification
+**Files changed:** `app/src/androidTest/java/com/example/musicplayer/ui/more/MoreScreenTest.kt`, `TASKS.md`, `SHARED.md`, `LOGS.md`, `CHANGELOG_AGENT.md`
+**Summary:** Latest branch HEAD `40a0ab1b3943804f62eb9297aed42485f4599798` is a documentation-only `[skip ci]` commit, so monitored its first-parent implementation SHA `1f0fef3fdb893feb3206de6d0eb38cd09ec6a1fd`. Runs #403/#404 both passed JVM tests, lint, debug and release builds. Both API 35/36 emulators booted after the TCG opt-in, but instrumentation compilation failed at `MoreScreenTest.kt:26:21`: `No value passed for parameter 'onHistoryClick'.` Added the required no-op callback to the test invocation; no production behavior changed.
+**Validation:** Inspected failed job logs for API 35 and API 36 and confirmed the exact Kotlin compiler diagnostic. Reviewed `MoreScreen.kt` signature and the affected Compose test. No local Gradle execution available; fresh CI is pending.
+**Not run / limitations:** Instrumentation tests have not executed yet. No physical-device/manual tests. Existing automated suite does not prove exhaustive end-to-end feature coverage.
+**Next agent should:** Verify new branch head and inspect push + pull_request CI for that exact implementation SHA; monitor JVM/build and API 35/API 36 instrumentation until all pass. Keep CI-01 and LIB-01..LIB-09 locks active.

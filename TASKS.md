@@ -232,3 +232,12 @@ V2.1.0 source changes are pushed to `feat/batch-dynamic-playlists`. No Gradle bu
 
 
 **Latest CI handoff (2026-12-03 13:40 IST):** The emulator TCG opt-in correction is committed as `1f0fef3fdb893feb3206de6d0eb38cd09ec6a1fd`. Fresh runs #403 (push) and #404 (pull_request) are executing against that SHA. Both are currently in the JVM/build job; instrumentation matrix jobs are gated on that job succeeding.
+
+
+## CI-01 instrumentation compile failure — 2026-12-03
+
+- Latest branch HEAD at inspection: `40a0ab1b3943804f62eb9297aed42485f4599798` (documentation-only `[skip ci]`); implementation SHA monitored: `1f0fef3fdb893feb3206de6d0eb38cd09ec6a1fd`.
+- Runs #403 (push, `47064181331`) and #404 (pull_request, `47064189357`) deduplicated by implementation SHA. JVM tests, lint, debug APK and release APK builds passed in both.
+- API 35 and API 36 emulators successfully booted with TCG. Instrumentation did not execute because `:app:compileDebugAndroidTestKotlin` failed. Exact compiler diagnostic: `app/src/androidTest/java/com/example/musicplayer/ui/more/MoreScreenTest.kt:26:21 No value passed for parameter 'onHistoryClick'.`
+- Corrected the Compose test invocation with the required no-op `onHistoryClick` callback. This is a test-source compile defect, not transient infrastructure; emulator startup is now working.
+- Validation pending fresh push and pull_request CI for this correction. Existing test suite is not exhaustive; physical-device permission, provider/network, full navigation/player lifecycle and manual acceptance gaps remain. Preserve LIB-01..LIB-09 and CI-01 locks.

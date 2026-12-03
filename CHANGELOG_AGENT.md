@@ -86,3 +86,9 @@
 - Commit: `1f0fef3fdb893feb3206de6d0eb38cd09ec6a1fd`.
 - Enabled `ANDROID_I_WANT_MY_TCG=yes` on the emulator runner to permit software CPU emulation when GitHub's Linux VM has no KVM accelerator.
 - New verification runs #403 (push) and #404 (pull_request) started on the implementation SHA. JVM/build job is running; instrumentation acceptance is pending.
+
+
+### CI-01 — MoreScreen instrumentation compile correction (2026-12-03)
+- Runs #403/#404 on `1f0fef3fdb893feb3206de6d0eb38cd09ec6a1fd` passed JVM tests, lint, debug/release builds and emulator startup, but API 35/36 instrumentation compilation failed because `MoreScreenTest` omitted the required `onHistoryClick` argument.
+- Added `onHistoryClick = {}` to the existing test fixture. No production behavior or dependency changed.
+- Fresh push and pull_request CI required. Keep verification pending; physical-device/manual and exhaustive end-to-end coverage are not claimed.

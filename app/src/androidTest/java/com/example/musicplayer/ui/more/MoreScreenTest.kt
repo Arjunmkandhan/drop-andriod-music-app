@@ -24,6 +24,7 @@ class MoreScreenTest {
                     onYouTubeClick = {},
                     onDownloadsClick = {},
                     onRemoteDownloadsClick = {},
+                    onHistoryClick = {},
                 )
             }
         }
