@@ -109,7 +109,9 @@ fun SongsScreen(
     var isSelectionMode by remember { mutableStateOf(false) }
     var selectedTrackIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var showBulkPlaylistDialog by remember { mutableStateOf(false) }
-    BackHandler(enabled = isSelectionMode) { isSelectionMode = false; selectedTrackIds = emptySet() }
+    BackHandler(enabled = isSelectionMode || state.searchQuery.isNotBlank()) {
+        if (isSelectionMode) { isSelectionMode = false; selectedTrackIds = emptySet() } else viewModel.onSearchQueryChange("")
+    }
     LaunchedEffect(state.songs) { selectedTrackIds = selectedTrackIds.intersect(state.songs.map { it.id }.toSet()) }
 
     LaunchedEffect(state.statusMessage) {
