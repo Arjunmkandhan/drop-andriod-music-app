@@ -18,7 +18,7 @@
 ## 2. Active Module Locks
 
 | UI/UX overhaul (UIX-01..07) | GPT-6 | `DONE — hosted CI passed in run #47109699423; emulator/device acceptance remains user-owned` | `app/src/main/java/com/example/musicplayer/ui/navigation/AppNavGraph.kt`, `ui/songs/**`, `ui/playlists/**`, `ui/dynamicplaylists/**`, `ui/videos/**`, `ui/browse/**`, `ui/components/FullPlayerSheet.kt`, `ui/components/MiniPlayerBar.kt`, `TASKS.md`, `SHARED.md`, `LOGS.md` | 2026-12-03 |
-| UIX-08 mobile-android-ui-ux skill application | GPT-6 | `LOCKED — implementation in progress; CI intentionally deferred until final phase` | `app/src/main/java/com/example/musicplayer/data/local/**`, `ui/playlists/**`, `ui/dynamicplaylists/**`, `ui/videos/**`, `app/src/test/**`, `app/schemas/**`, `TASKS.md`, `SHARED.md`, `LOGS.md` | 2026-12-03 |
+| UIX-08 mobile-android-ui-ux skill application | GPT-6 | `IMPLEMENTED — HOSTED CI PENDING; source and regression tests committed; keep lock until final CI/schema review` | `app/src/main/java/com/example/musicplayer/data/local/**`, `ui/playlists/**`, `ui/dynamicplaylists/**`, `ui/videos/**`, `app/src/test/**`, `app/schemas/**`, `TASKS.md`, `SHARED.md`, `LOGS.md` | 2026-12-03 |
 
 | Module / Package | Assigned Agent | Status | Locked File Paths | Last Updated |
 | :--- | :--- | :--- | :--- | :--- |
@@ -266,7 +266,7 @@ BATCH-05 implementation is complete: safe target-folder resolution, portable fil
 
 - Branch: `fix/-ui-design`; code checkpoint before documentation updates: `e27c3af2622e1d4cf5d785703d89326dac06b11f`.
 - Implemented shared reorderable/persisted sort-chip controls; per-section sort direction and selected criterion persistence; long-press selection in Songs, Videos, Browse files, local/remote playlist collections and local playlist tracks; selection-aware Back handling; unified swipeable local/remote playlist pager; persisted playlist Grid/List; full-screen Now Playing; and shared playhead-bounded wavy progress in full and mini player.
-- Known gaps: folder-container selection and remote playlist detail track selection; playlist collage artwork and remote playlist overflow menus; true video Resolution sorting because the media model has no resolution fields; true local playlist Last Modified because `PlaylistModel` has no modified timestamp; Browse Date Modified currently uses date-added metadata.
+- Known gaps after UIX-08: folder-container selection and remote playlist detail track selection; Browse Date Modified still uses date-added metadata as an approximation; no emulator/device validation has been performed.
 - Validation: source inspection only. No Gradle build, tests, CI, emulator or device checks were run at the user's direction.
 - Lock released for this session. Resume with UIX-07 and remaining UX gaps, then run the user's requested local build/device verification before marking DONE.
 
@@ -280,4 +280,4 @@ BATCH-05 implementation is complete: safe target-folder resolution, portable fil
 - No emulator boot or connected instrumentation tests were run. The user will perform device acceptance.
 - Fixes applied from the first CI failure: Compose `graphicsLayer` import; duplicate `@OptIn`; missing Videos `BackHandler`; corrected remote playlist entity package/properties; restored the local playlist-name dialog; and wired remote playlist import through preview + `importPreview`.
 - Build report artifact: `android-build-reports` (artifact ID `15720064828`).
-- Known UIX gaps remain as tracked in `TASKS.md`: remote playlist artwork collage and item overflow menus, video resolution sorting, and true local playlist modified-time sorting.
+- UIX-08 now implements local/remote playlist artwork mosaics, functional remote item overflow actions, confirmed single/bulk deletion, persisted video resolution sorting, and true local playlist Last Modified sorting. Hosted CI and generated Room schema v4 review remain pending.
