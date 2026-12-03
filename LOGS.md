@@ -633,3 +633,11 @@
 **Validation:** Re-read the changed composable sections and checked required Compose gesture imports/opt-ins. No build or tests run.  
 **Not run / limitations:** No Gradle build, tests, CI, emulator or device checks per user request. Playlist collage artwork, remote item overflow menus, video Resolution sorting and true Last Modified timestamps remain incomplete; see UIX-03/UIX-07 in `TASKS.md`.  
 **Next agent should:** Close the remaining data-model and playlist presentation gaps, then perform local build/device acceptance before marking DONE.
+
+
+## [2026-12-03 18:XX IST] [AGENT: ChatGPT] [MODEL: GPT-6] — Fix FullPlayerSheet Kotlin syntax error
+**Branch:** `fix/-ui-design`  
+**Source commit:** `42f8c89bd33676e249413caffc7ed8d9b44d1dd0`  
+**File changed:** `app/src/main/java/com/example/musicplayer/ui/components/FullPlayerSheet.kt`  
+**Fix:** Removed the surplus closing brace at former line 351, which appeared after the `FullPlayerSheet` composable had already been closed and before the top-level `QueueItemRow` composable.  
+**Validation:** Confirmed the exact extra brace in the source and removed only that line. No Gradle build, tests, CI, emulator or device checks were run, consistent with the user's instruction. The fix is therefore not build-verified.  
