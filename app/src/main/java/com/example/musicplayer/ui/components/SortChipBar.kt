@@ -61,7 +61,15 @@ fun SortChipBar(
     var reorderMode by remember(sectionKey) { mutableStateOf(false) }
     var dragAccumulated by remember { mutableFloatStateOf(0f) }
     var draggingKey by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(selectedKey) { prefs.edit().putString("selected:$sectionKey", selectedKey).apply() }
+    var restoredSelection by remember(sectionKey) { mutableStateOf(false) }
+    LaunchedEffect(sectionKey, options) {
+        val saved = prefs.getString("selected:$sectionKey", null)
+        if (saved != null && options.any { it.first == saved } && saved != selectedKey) onSelect(saved)
+        restoredSelection = true
+    }
+    LaunchedEffect(selectedKey, restoredSelection) {
+        if (restoredSelection) prefs.edit().putString("selected:$sectionKey", selectedKey).apply()
+    }
     BackHandler(enabled = reorderMode) { reorderMode = false; draggingKey = null; dragAccumulated = 0f }
     val haptic = LocalHapticFeedback.current
     val wobble = rememberInfiniteTransition(label = "chip-wobble")
