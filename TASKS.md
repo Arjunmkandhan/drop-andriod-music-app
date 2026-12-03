@@ -261,3 +261,18 @@ V2.1.0 source changes are pushed to `feat/batch-dynamic-playlists`. No Gradle bu
 | V3-04 | Merge feature branch to main as authorized beta integration | MERGED — PR #19 squash-merged as bbb1cccee6dad4197a306161c583bfa6693717e9; post-merge hosted CI #415 pending; local device acceptance remains pending |
 
 **Release boundary:** User authorized a beta merge before local emulator/device acceptance. Keep LIB-01..LIB-09 as IMPLEMENTED / LOCAL VERIFICATION PENDING; do not call this stable or device-verified. CI-01 is complete for hosted scope only: JVM tests, lint, debug/release assembly, dependency alignment and Android instrumentation APK compilation. Emulator boot and connected instrumentation execution remain excluded by user decision.
+
+
+## Phase 11: Material 3 UI/UX recovery — `fix/-ui-design`
+
+| ID | Task | Status |
+|---|---|---|
+| UIX-01 | Shared sort-chip system: per-section sort criteria, direction, persisted chip order, long-press reorder mode, haptic feedback and Back/Done exit | IMPLEMENTED — VERIFICATION PENDING |
+| UIX-02 | Long-press multi-select for Songs, Videos, Browse files, local/remote playlists and local playlist tracks; contextual selection actions and Back handling | IMPLEMENTED — VERIFICATION PENDING; Browse folder containers and remote playlist detail tracks still need selection integration |
+| UIX-03 | Unified swipeable Playlists/Remote Playlists pager, contextual FAB, persisted Grid/List and per-tab sorting | IMPLEMENTED — VERIFICATION PENDING; playlist artwork collage and remote item overflow menus remain incomplete |
+| UIX-04 | Section-first Back behavior for selection, search, Browse folder stack, playlist tabs and nested destinations | IMPLEMENTED — VERIFICATION PENDING |
+| UIX-05 | Edge-to-edge full-screen Now Playing with animated expansion, collapse and downward dismissal | IMPLEMENTED — VERIFICATION PENDING |
+| UIX-06 | Shared animated progress track with wave restricted to played region and flat unplayed region in full/mini player | IMPLEMENTED — VERIFICATION PENDING |
+| UIX-07 | Close remaining data-model gaps: video resolution metadata and true playlist modified timestamps; add corresponding persisted sort options | TODO — requires media metadata/schema work |
+
+**Verification boundary:** Per user request, no Gradle build, tests, CI, emulator or device checks were run. Static source review only. `MediaItemModel` currently has no width/height/resolution fields, and local `PlaylistModel` exposes `createdAt` but no `updatedAt`; therefore video Resolution sorting and true Last Modified sorting are not implemented. Browse Date Modified currently uses the available date-added field as an approximation. Do not mark this phase DONE until UIX-07 and local verification are complete.
