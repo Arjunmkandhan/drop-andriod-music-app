@@ -7,6 +7,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.combinedClickable
@@ -37,7 +38,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.musicplayer.data.local.entity.PlaylistModel
 import com.example.musicplayer.ui.dynamicplaylists.DynamicPlaylistViewModel
-import com.example.musicplayer.ui.dynamicplaylists.DynamicPlaylistEntity
+import com.example.musicplayer.data.local.entity.DynamicPlaylistEntity
+import com.example.musicplayer.ui.dynamicplaylists.PlaylistPreviewState
 import com.example.musicplayer.ui.components.SortChipBar
 
 /** Unified local/remote playlists destination. */
@@ -52,8 +54,9 @@ fun PlaylistsScreen(
     modifier: Modifier = Modifier,
 ) {
     val localPlaylists by viewModel.playlists.collectAsState()
-    val remotePlaylists by (remoteViewModel?.playlists ?: remember { mutableStateOf(emptyList()) }).collectAsState()
-    val remoteMessage by (remoteViewModel?.message ?: remember { mutableStateOf(null) }).collectAsState()
+    val remotePlaylists by (remoteViewModel?.playlists ?: remember { MutableStateFlow(emptyList<DynamicPlaylistEntity>()) }).collectAsState()
+    val remoteMessage by (remoteViewModel?.message ?: remember { MutableStateFlow<String?>(null) }).collectAsState()
+    val importPreview by (remoteViewModel?.preview ?: remember { MutableStateFlow(PlaylistPreviewState()) }).collectAsState()
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val context = LocalContext.current
     val displayPreferences = remember { context.getSharedPreferences("playlist_display_preferences", android.content.Context.MODE_PRIVATE) }
@@ -75,7 +78,7 @@ fun PlaylistsScreen(
     }
     val displayedRemote = remember(remotePlaylists, remoteSort, remoteDescending) {
         val sorted = when (remoteSort) {
-            "PLATFORM" -> remotePlaylists.sortedBy { it.sourceProvider.name }
+            "PLATFORM" -> remotePlaylists.sortedBy { it.provider.name }
             "SYNC_STATUS" -> remotePlaylists.sortedBy { it.dynamicSyncEnabled }
             "RECENT" -> remotePlaylists.sortedBy { it.updatedAt }
             else -> remotePlaylists.sortedBy { it.displayName.lowercase() }
@@ -99,7 +102,8 @@ fun PlaylistsScreen(
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(remoteMessage) {
-        if (!remoteMessage.isNullOrBlank()) snackbar.showSnackbar(remoteMessage!!)
+        val message = remoteMessage
+        if (!message.isNullOrBlank()) snackbar.showSnackbar(message)
     }
 
     Scaffold(
@@ -255,25 +259,67 @@ fun PlaylistsScreen(
     }
     if (showImport && remoteViewModel != null) {
         AlertDialog(
-            onDismissRequest = { showImport = false },
+            onDismissRequest = {
+                showImport = false
+                importUrl = ""
+                remoteViewModel.onUrlChange("")
+            },
             title = { Text("Import remote playlist") },
             text = {
-                OutlinedTextField(
-                    value = importUrl,
-                    onValueChange = { importUrl = it },
-                    label = { Text("Playlist URL") },
-                    placeholder = { Text("Paste a Spotify or YouTube playlist URL") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = importUrl,
+                        onValueChange = {
+                            importUrl = it
+                            remoteViewModel.onUrlChange(it)
+                        },
+                        label = { Text("Playlist URL") },
+                        placeholder = { Text("Paste a Spotify or YouTube playlist URL") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (importPreview.isLoading) {
+                        Text("Checking playlist…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    importPreview.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    importPreview.message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    importPreview.manifest?.let { manifest ->
+                        Text(
+                            "${manifest.title} • ${manifest.tracks.size} tracks",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
             },
             confirmButton = {
                 TextButton(
-                    enabled = importUrl.isNotBlank(),
-                    onClick = { remoteViewModel.importPlaylist(importUrl.trim()); importUrl = ""; showImport = false },
-                ) { Text("Import") }
+                    enabled = !importPreview.isLoading && importPreview.manifest?.isImportable == true,
+                    onClick = {
+                        remoteViewModel.importPreview { playlistId ->
+                            showImport = false
+                            importUrl = ""
+                            onRemotePlaylistClick(playlistId)
+                        }
+                    },
+                ) { Text("Start import") }
             },
-            dismissButton = { TextButton(onClick = { showImport = false }) { Text("Cancel") } },
+            dismissButton = {
+                Row {
+                    TextButton(
+                        enabled = importUrl.isNotBlank() && !importPreview.isLoading,
+                        onClick = {
+                            remoteViewModel.onUrlChange(importUrl.trim())
+                            remoteViewModel.previewPlaylist()
+                        },
+                    ) { Text("Preview") }
+                    TextButton(onClick = {
+                        showImport = false
+                        importUrl = ""
+                        remoteViewModel.onUrlChange("")
+                    }) { Text("Cancel") }
+                }
+            },
         )
     }
 }
@@ -410,7 +456,7 @@ private fun RemotePlaylistList(
                             }
                             Spacer(Modifier.height(10.dp))
                             Text(playlist.displayName, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${playlist.sourceProvider.name} • ${playlist.trackCount} tracks", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            Text("${playlist.provider.name} • ${if (playlist.dynamicSyncEnabled) "Dynamic sync" else "Manual sync"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
                     }
                 }
@@ -426,7 +472,7 @@ private fun RemotePlaylistList(
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(playlist.displayName, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${playlist.sourceProvider.name} • ${playlist.trackCount} tracks", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${playlist.provider.name} • ${if (playlist.dynamicSyncEnabled) "Dynamic sync" else "Manual sync"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -440,4 +486,38 @@ private fun RemotePlaylistList(
             }
         } else content()
     }
+}
+
+
+@Composable
+private fun PlaylistNameDialog(
+    title: String,
+    initialName: String,
+    confirmLabel: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var text by remember { mutableStateOf(initialName) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                label = { Text("Playlist name") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(text) }, enabled = text.trim().isNotEmpty()) {
+                Text(confirmLabel)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
 }
