@@ -99,12 +99,13 @@ fun PlaylistsScreen(
     var showImport by remember { mutableStateOf(false) }
     var importUrl by remember { mutableStateOf("") }
     var renameTarget by remember { mutableStateOf<PlaylistModel?>(null) }
+    var isSelectionMode by remember { mutableStateOf(false) }
     var selectedLocalIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var selectedRemoteIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var deleteRequest by remember { mutableStateOf<PlaylistDeleteRequest?>(null) }
-    val selecting = if (activeTab == 0) selectedLocalIds.isNotEmpty() else selectedRemoteIds.isNotEmpty()
+    val selecting = isSelectionMode || if (activeTab == 0) selectedLocalIds.isNotEmpty() else selectedRemoteIds.isNotEmpty()
     BackHandler(enabled = selecting || activeTab == 1) {
-        if (selecting) { selectedLocalIds = emptySet(); selectedRemoteIds = emptySet() }
+        if (selecting) { isSelectionMode = false; selectedLocalIds = emptySet(); selectedRemoteIds = emptySet() }
         else scope.launch { pagerState.animateScrollToPage(0) }
     }
     val snackbar = remember { SnackbarHostState() }
@@ -138,6 +139,10 @@ fun PlaylistsScreen(
                                     trailingIcon = { if (!isGrid) Text("✓") },
                                     onClick = { isGrid = false; displayPreferences.edit().putBoolean("grid", false).apply(); menuExpanded = false },
                                 )
+                                DropdownMenuItem(
+                                    text = { Text("Select items") },
+                                    onClick = { isSelectionMode = true; menuExpanded = false },
+                                )
                             }
                         }
                     },
@@ -164,7 +169,7 @@ fun PlaylistsScreen(
 
                 if (selecting) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { selectedLocalIds = emptySet(); selectedRemoteIds = emptySet() }) { Text("Close") }
+                        TextButton(onClick = { isSelectionMode = false; selectedLocalIds = emptySet(); selectedRemoteIds = emptySet() }) { Text("Close") }
                         Text(if (activeTab == 0) "${selectedLocalIds.size} selected" else "${selectedRemoteIds.size} selected")
                         Spacer(Modifier.weight(1f))
                         TextButton(onClick = {
@@ -192,7 +197,7 @@ fun PlaylistsScreen(
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize().padding(padding),
-            userScrollEnabled = true,
+            userScrollEnabled = !selecting,
         ) { page ->
             when (page) {
                 0 -> PullToRefreshBox(
@@ -219,7 +224,7 @@ fun PlaylistsScreen(
                                     selectionMode = selecting,
                                     isSelected = playlist.playlistId in selectedLocalIds,
                                     onToggleSelection = { selectedLocalIds = if (playlist.playlistId in selectedLocalIds) selectedLocalIds - playlist.playlistId else selectedLocalIds + playlist.playlistId },
-                                    onLongPressSelection = { selectedLocalIds = selectedLocalIds + playlist.playlistId },
+                                    onLongPressSelection = { isSelectionMode = true; selectedLocalIds = selectedLocalIds + playlist.playlistId },
                                 )
                             }
                         }
@@ -255,7 +260,7 @@ fun PlaylistsScreen(
                             selectionMode = selecting,
                             selectedIds = selectedRemoteIds,
                             onToggleSelection = { id -> selectedRemoteIds = if (id in selectedRemoteIds) selectedRemoteIds - id else selectedRemoteIds + id },
-                            onLongPressSelection = { id -> selectedRemoteIds = selectedRemoteIds + id },
+                            onLongPressSelection = { id -> isSelectionMode = true; selectedRemoteIds = selectedRemoteIds + id },
                             artworkByPlaylist = remoteArtwork,
                             syncingIds = remoteSyncingIds,
                             onSync = { id -> remoteViewModel.syncPlaylist(id) },
@@ -293,6 +298,7 @@ fun PlaylistsScreen(
                 Button(onClick = {
                     if (request.remote) remoteViewModel?.deleteRemotePlaylists(request.playlistIds)
                     else request.playlistIds.forEach(viewModel::deletePlaylist)
+                    isSelectionMode = false
                     selectedLocalIds = emptySet()
                     selectedRemoteIds = emptySet()
                     deleteRequest = null
