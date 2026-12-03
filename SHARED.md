@@ -17,6 +17,8 @@
 
 ## 2. Active Module Locks
 
+| UI/UX overhaul (UIX-01..06) | GPT-6 | `LOCKED — implementation in progress; verification intentionally skipped at user request` | `app/src/main/java/com/example/musicplayer/ui/navigation/AppNavGraph.kt`, `ui/songs/**`, `ui/playlists/**`, `ui/dynamicplaylists/**`, `ui/videos/**`, `ui/browse/**`, `ui/components/FullPlayerSheet.kt`, `ui/components/MiniPlayerBar.kt`, `TASKS.md`, `SHARED.md`, `LOGS.md` | 2026-12-03 |
+
 | Module / Package | Assigned Agent | Status | Locked File Paths | Last Updated |
 | :--- | :--- | :--- | :--- | :--- |
 | LIB-01..LIB-09 ordinary library/playlist/player UX (Issue #20) | GPT-6 | `IMPLEMENTED — hosted CI passed on prior workflow commit; user-run local/device verification pending` | `app/src/main/java/com/example/musicplayer/ui/playlists/PlaylistDetailScreen.kt`, `app/src/main/java/com/example/musicplayer/ui/videos/VideosScreen.kt`, ui/songs, ui/playlists, ui/history, FastScroller, navigation, More, player, data/local, focused tests, app/schemas/**/3.json | 2026-12-03 |
