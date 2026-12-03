@@ -438,6 +438,9 @@ fun DynamicPlaylistDetailScreen(
     val maintenanceStats = archiveStats[playlistId]
     val integrityReport = integrityReports[playlistId]
     var showPurgeConfirmation by remember(playlistId) { mutableStateOf(false) }
+    var selectedEntryIds by remember(playlistId) { mutableStateOf<Set<Long>>(emptySet()) }
+    val isEntrySelectionMode = selectedEntryIds.isNotEmpty()
+    BackHandler(enabled = isEntrySelectionMode) { selectedEntryIds = emptySet() }
     LaunchedEffect(playlistId, detail.entries.size) { viewModel.refreshMaintenance(playlistId) }
     val latestJob = detail.jobs.maxByOrNull { it.createdAt }
     val items by (latestJob?.let { viewModel.observeItems(it.jobId) }
@@ -491,6 +494,20 @@ fun DynamicPlaylistDetailScreen(
                         selectedSort = selectedSort,
                         onSortChange = { selectedSort = it },
                     )
+                    if (isEntrySelectionMode) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${selectedEntryIds.size} selected", style = MaterialTheme.typography.titleSmall)
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = { selectedEntryIds = emptySet() }) { Text("Close") }
+                            TextButton(onClick = {
+                                val selected = displayedEntries.filter { it.entryId in selectedEntryIds && it.mediaId != null }
+                                if (selected.isNotEmpty()) scope.launch {
+                                    val queue = viewModel.loadPlaybackQueue(playlistId, selected, selected.first().entryId)
+                                    if (queue.tracks.isNotEmpty()) onPlayTracks(queue.tracks, queue.startIndex)
+                                }
+                            }) { Text("Play selected") }
+                        }
+                    }
                     Button(
                         onClick = { viewModel.syncPlaylist(playlistId) },
                         enabled = playlist.dynamicSyncEnabled && !isSyncing,
@@ -552,6 +569,10 @@ fun DynamicPlaylistDetailScreen(
                             reordered.add(index + 1, reordered.removeAt(index))
                             viewModel.reorderCustomEntries(playlistId, reordered.map { it.entryId })
                         },
+                        selectionMode = isEntrySelectionMode,
+                        isSelected = entry.entryId in selectedEntryIds,
+                        onToggleSelection = { selectedEntryIds = if (entry.entryId in selectedEntryIds) selectedEntryIds - entry.entryId else selectedEntryIds + entry.entryId },
+                        onLongPressSelection = { selectedEntryIds = selectedEntryIds + entry.entryId },
                     )
                 }
                 if (displayedEntries.isEmpty()) {
@@ -760,9 +781,17 @@ private fun BatchEntryRow(
     canMoveDown: Boolean,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
+    selectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onToggleSelection: () -> Unit = {},
+    onLongPressSelection: () -> Unit = {},
 ) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    val haptic = LocalHapticFeedback.current
+    Card(colors = CardDefaults.cardColors(containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(Modifier.padding(12.dp).combinedClickable(
+            onClick = { if (selectionMode) onToggleSelection() },
+            onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongPressSelection() },
+        ), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(entry.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
