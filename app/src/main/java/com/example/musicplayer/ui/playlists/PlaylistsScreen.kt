@@ -89,7 +89,6 @@ fun PlaylistsScreen(
     }
     LaunchedEffect(activeTab) { if (pagerState.currentPage != activeTab) pagerState.animateScrollToPage(activeTab) }
     LaunchedEffect(pagerState.currentPage) { activeTab = pagerState.currentPage }
-    LaunchedEffect(activeTab) { isSelectionMode = false; selectedLocalIds = emptySet(); selectedRemoteIds = emptySet() }
     var menuExpanded by remember { mutableStateOf(false) }
     var showCreate by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
@@ -98,6 +97,7 @@ fun PlaylistsScreen(
     var isSelectionMode by remember { mutableStateOf(false) }
     var selectedLocalIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var selectedRemoteIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    LaunchedEffect(activeTab) { isSelectionMode = false; selectedLocalIds = emptySet(); selectedRemoteIds = emptySet() }
     var deleteRequest by remember { mutableStateOf<PlaylistDeleteRequest?>(null) }
     val selecting = isSelectionMode || if (activeTab == 0) selectedLocalIds.isNotEmpty() else selectedRemoteIds.isNotEmpty()
     BackHandler(enabled = selecting || activeTab == 1) {
