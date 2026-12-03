@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -498,12 +499,18 @@ private fun SongRow(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LibraryFoldersList(
     folders: List<FolderSummary>,
     onFolderClick: (String) -> Unit,
     onScanRequested: () -> Unit,
+    selectionMode: Boolean = false,
+    selectedPaths: Set<String> = emptySet(),
+    onToggleSelection: (String) -> Unit = {},
+    onLongPressSelection: (String) -> Unit = {},
 ) {
+    val haptic = LocalHapticFeedback.current
     if (folders.isEmpty()) {
         EmptyLibraryPlaceholder(onScanRequested = onScanRequested)
         return
@@ -520,14 +527,15 @@ fun LibraryFoldersList(
             contentType = { "folder" },
         ) { folder ->
             Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onFolderClick(folder.path) },
+                modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface,
+                color = if (folder.path in selectedPaths) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp).combinedClickable(
+                        onClick = { if (selectionMode) onToggleSelection(folder.path) else onFolderClick(folder.path) },
+                        onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongPressSelection(folder.path) },
+                    ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
