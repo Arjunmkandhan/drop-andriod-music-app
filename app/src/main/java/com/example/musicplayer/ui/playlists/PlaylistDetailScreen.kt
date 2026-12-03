@@ -168,7 +168,7 @@ fun PlaylistDetailScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Button(
-                    onClick = { viewModel.playPlaylist(playlistId, localTracks, 0, shuffle = false) },
+                    onClick = { viewModel.playPlaylist(playlistId, displayedTracks, 0, shuffle = false) },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(14.dp),
                 ) {
@@ -177,7 +177,7 @@ fun PlaylistDetailScreen(
                     Text("Play All")
                 }
                 OutlinedButton(
-                    onClick = { viewModel.playPlaylist(playlistId, localTracks, 0, shuffle = true) },
+                    onClick = { viewModel.playPlaylist(playlistId, displayedTracks, 0, shuffle = true) },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(14.dp),
                 ) {

@@ -66,6 +66,12 @@ class AppDatabaseMigrationTest {
             query("PRAGMA foreign_key_list(playback_history)").use { cursor ->
                 assertEquals(0, cursor.count)
             }
+            query("PRAGMA index_list(playback_history)").use { cursor ->
+                val indexes = mutableSetOf<String>()
+                val nameIndex = cursor.getColumnIndexOrThrow("name")
+                while (cursor.moveToNext()) indexes += cursor.getString(nameIndex)
+                assertTrue(indexes.containsAll(setOf("index_playback_history_played_at", "index_playback_history_media_id")))
+            }
             execSQL(
                 "INSERT INTO playback_history (media_id, file_path, title, artist, album, media_type, played_at) " +
                     "VALUES (987, '/Music/removed.mp3', 'Saved Snapshot', 'Artist', 'Album', 'AUDIO', 1700000000000)",
