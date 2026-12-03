@@ -18,6 +18,7 @@
 ## 2. Active Module Locks
 
 | UI/UX overhaul (UIX-01..07) | GPT-6 | `DONE — hosted CI passed in run #47109699423; emulator/device acceptance remains user-owned` | `app/src/main/java/com/example/musicplayer/ui/navigation/AppNavGraph.kt`, `ui/songs/**`, `ui/playlists/**`, `ui/dynamicplaylists/**`, `ui/videos/**`, `ui/browse/**`, `ui/components/FullPlayerSheet.kt`, `ui/components/MiniPlayerBar.kt`, `TASKS.md`, `SHARED.md`, `LOGS.md` | 2026-12-03 |
+| UIX-08 mobile-android-ui-ux skill application | GPT-6 | `LOCKED — implementation in progress; CI intentionally deferred until final phase` | `app/src/main/java/com/example/musicplayer/data/local/**`, `ui/playlists/**`, `ui/dynamicplaylists/**`, `ui/videos/**`, `app/src/test/**`, `app/schemas/**`, `TASKS.md`, `SHARED.md`, `LOGS.md` | 2026-12-03 |
 
 | Module / Package | Assigned Agent | Status | Locked File Paths | Last Updated |
 | :--- | :--- | :--- | :--- | :--- |
