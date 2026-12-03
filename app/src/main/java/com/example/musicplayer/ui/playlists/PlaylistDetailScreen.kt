@@ -6,6 +6,11 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -94,6 +99,7 @@ fun PlaylistDetailScreen(
     var sortOrder by remember(playlistId) { mutableStateOf(PlaylistSortOrder.CUSTOM) }
     val playlistListState = rememberLazyListState()
     val displayedTracks = remember(localTracks, sortOrder) { sortPlaylistTracks(localTracks, sortOrder) }
+    BackHandler(enabled = isSelectionMode) { isSelectionMode = false; selectedTrackIds = emptySet() }
 
     LaunchedEffect(dbTracks) {
         selectedTrackIds = selectedTrackIds.intersect(dbTracks.map { it.id }.toSet())
@@ -134,12 +140,7 @@ fun PlaylistDetailScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (localTracks.isNotEmpty()) {
-                TextButton(onClick = {
-                    isSelectionMode = !isSelectionMode
-                    selectedTrackIds = emptySet()
-                }) { Text(if (isSelectionMode) "Cancel" else "Select") }
-            }
+
         }
 
         if (isSelectionMode && localTracks.isNotEmpty()) {
@@ -231,6 +232,10 @@ fun PlaylistDetailScreen(
                             selectedTrackIds = if (track.id in selectedTrackIds) selectedTrackIds - track.id
                             else selectedTrackIds + track.id
                         },
+                        onLongPressSelection = {
+                            isSelectionMode = true
+                            selectedTrackIds = selectedTrackIds + track.id
+                        },
                         onPlay = { viewModel.playPlaylist(playlistId, displayedTracks, index, shuffle = false) },
                         onRemove = { viewModel.removeTrackFromPlaylist(playlistId, track.id) },
                         dragModifier = if (sortOrder == PlaylistSortOrder.CUSTOM && !isSelectionMode) {
@@ -316,6 +321,7 @@ fun PlaylistDetailScreen(
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun PlaylistTrackRow(
     track: MediaItemModel,
     isDragging: Boolean,
@@ -323,10 +329,12 @@ private fun PlaylistTrackRow(
     isSelected: Boolean,
     selectionMode: Boolean,
     onToggleSelection: () -> Unit,
+    onLongPressSelection: () -> Unit,
     onPlay: () -> Unit,
     onRemove: () -> Unit,
     dragModifier: Modifier,
 ) {
+    val haptic = LocalHapticFeedback.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -344,7 +352,10 @@ private fun PlaylistTrackRow(
                     MaterialTheme.colorScheme.surface
                 },
             )
-            .clickable(onClick = if (selectionMode) onToggleSelection else onPlay)
+            .combinedClickable(
+                onClick = if (selectionMode) onToggleSelection else onPlay,
+                onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongPressSelection() },
+            )
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
