@@ -17,7 +17,7 @@
 
 ## 2. Active Module Locks
 
-| UI/UX overhaul (UIX-01..07) | GPT-6 | `IMPLEMENTED — VERIFICATION PENDING; lock released with known gaps tracked in TASKS.md` | `app/src/main/java/com/example/musicplayer/ui/navigation/AppNavGraph.kt`, `ui/songs/**`, `ui/playlists/**`, `ui/dynamicplaylists/**`, `ui/videos/**`, `ui/browse/**`, `ui/components/FullPlayerSheet.kt`, `ui/components/MiniPlayerBar.kt`, `TASKS.md`, `SHARED.md`, `LOGS.md` | 2026-12-03 |
+| UI/UX overhaul (UIX-01..07) | GPT-6 | `LOCKED — fixing Kotlin syntax error in FullPlayerSheet.kt` | `app/src/main/java/com/example/musicplayer/ui/navigation/AppNavGraph.kt`, `ui/songs/**`, `ui/playlists/**`, `ui/dynamicplaylists/**`, `ui/videos/**`, `ui/browse/**`, `ui/components/FullPlayerSheet.kt`, `ui/components/MiniPlayerBar.kt`, `TASKS.md`, `SHARED.md`, `LOGS.md` | 2026-12-03 |
 
 | Module / Package | Assigned Agent | Status | Locked File Paths | Last Updated |
 | :--- | :--- | :--- | :--- | :--- |
