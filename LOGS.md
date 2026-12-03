@@ -622,3 +622,14 @@
 **Validation:** Source inspected after update; no build or tests run.  
 **Not run / limitations:** Gradle build, tests, CI, emulator and device validation remain skipped at the user's request. Remote playlist detail track selection is still pending.  
 **Next agent should:** Continue UIX-07 and remaining remote detail/folder selection gaps, then run local verification when authorized.
+
+
+## [2026-12-03 18:04 IST] [AGENT: ChatGPT] [MODEL: GPT-6] — Complete Browse and remote-detail long-press selection
+**Branch:** `fix/-ui-design`  
+**Commit:** `63784b95ac15d34615fdd89173199b2b77b336df` (documentation checkpoint; source commits immediately precede it)  
+**Phase/Task:** UIX-02 / all list and grid selection entry points  
+**Files changed:** `app/src/main/java/com/example/musicplayer/ui/songs/SongsScreen.kt`, `ui/browse/BrowseScreen.kt`, `ui/dynamicplaylists/DynamicPlaylistsScreen.kt`, `TASKS.md`, `SHARED.md`, `LOGS.md`.  
+**Summary:** Added long-press selection for Browse folder containers with a single-folder Open action, and for remote playlist detail tracks with Select All, Play Selected (downloaded tracks only), haptic feedback and system-Back exit. Removed the legacy explicit Select button from the remote playlist collection surface and updated the task handoff to reflect the expanded selection coverage.  
+**Validation:** Re-read the changed composable sections and checked required Compose gesture imports/opt-ins. No build or tests run.  
+**Not run / limitations:** No Gradle build, tests, CI, emulator or device checks per user request. Playlist collage artwork, remote item overflow menus, video Resolution sorting and true Last Modified timestamps remain incomplete; see UIX-03/UIX-07 in `TASKS.md`.  
+**Next agent should:** Close the remaining data-model and playlist presentation gaps, then perform local build/device acceptance before marking DONE.
