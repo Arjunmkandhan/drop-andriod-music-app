@@ -11,6 +11,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
+import com.example.musicplayer.ui.components.SortChipBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -98,6 +100,9 @@ fun SongsScreen(
     val state by viewModel.uiState.collectAsState()
     val currentPlaying by playerController.currentMediaItem.collectAsState()
     val isPlaying by playerController.isPlaying.collectAsState()
+    val sortPreferences = LocalContext.current.getSharedPreferences("section_sort_preferences", android.content.Context.MODE_PRIVATE)
+    var descending by remember { mutableStateOf(sortPreferences.getBoolean("direction:songs", false)) }
+    val displayedSongs = remember(state.songs, descending) { if (descending) state.songs.reversed() else state.songs }
 
     val snackbarHostState = remember { SnackbarHostState() }
     var trackForPlaylistDialog by remember { mutableStateOf<MediaItemModel?>(null) }
@@ -156,22 +161,17 @@ fun SongsScreen(
                     .padding(horizontal = 16.dp, vertical = 6.dp),
             )
 
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(SortOrder.entries) { order ->
-                    FilterChip(
-                        selected = state.sortOrder == order,
-                        onClick = { viewModel.onSortOrderChange(order) },
-                        label = { Text(order.label) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
-                    )
-                }
-            }
+            SortChipBar(
+                sectionKey = "songs",
+                options = SortOrder.entries.map { it.name to it.label },
+                selectedKey = state.sortOrder.name,
+                descending = descending,
+                onSelect = { key -> SortOrder.entries.firstOrNull { it.name == key }?.let(viewModel::onSortOrderChange) },
+                onToggleDirection = {
+                    descending = !descending
+                    sortPreferences.edit().putBoolean("direction:songs", descending).apply()
+                },
+            )
 
             if (isSelectionMode) {
                 Row(
@@ -186,10 +186,10 @@ fun SongsScreen(
                 }
             }
             LibraryTracksList(
-                tracks = state.songs,
+                tracks = displayedSongs,
                 currentTrackId = currentPlaying?.id,
                 isPlaying = isPlaying,
-                onPlay = { track -> viewModel.playSong(track, state.songs) },
+                onPlay = { track -> viewModel.playSong(track, displayedSongs) },
                 onPlayNext = viewModel::playNext,
                 onAddToQueue = viewModel::addToQueue,
                 onAddToPlaylist = { track -> trackForPlaylistDialog = track },
