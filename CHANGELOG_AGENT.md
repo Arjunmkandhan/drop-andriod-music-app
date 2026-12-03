@@ -72,3 +72,11 @@
 - The expanded workflow was pushed in commit `df797ad103892f687a13fb9a2764effc6ff6fc64`; CI runs #401 (push) and #402 (pull_request) started on that exact code commit and were still running at handoff. No pass is claimed before all jobs complete successfully.
 - Fixed the first observed compile blocker from prior CI run #399: imported Material 3 `TextButton` in `VideosScreen.kt`.
 - Coverage limitation: current checked-in tests still do not exercise every complete user journey or real provider/device behavior. CI runs all existing tests; the remaining gaps are explicitly recorded in TASKS/LOGS for future focused test additions and manual device acceptance.
+
+
+## CI-01 — Android emulator runner TCG fallback correction (2026-12-03)
+- Investigated failed runs #401 (push) and #402 (pull_request) on `df797ad103892f687a13fb9a2764effc6ff6fc64`.
+- Confirmed both JVM/build jobs passed: complete JVM tests, lint, debug assembly and release assembly.
+- Both API 35/36 instrumentation jobs failed before executing tests because the emulator was launched with acceleration disabled and emulator 37.3.10 requires explicit `ANDROID_I_WANT_MY_TCG=yes` to use software CPU emulation.
+- Added that environment variable to the emulator-runner step only. No app source/dependencies/Gradle wrapper changed.
+- Fresh CI run required to verify emulator startup and instrumentation results; keep CI-01 and LIB-01..LIB-09 verification pending.

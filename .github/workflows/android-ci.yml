@@ -122,6 +122,9 @@ jobs:
 
       - name: Run all connected Android instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # GitHub-hosted Linux runners may lack KVM; explicitly allow emulator TCG fallback.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: ${{ matrix.api-level }}
           target: google_apis

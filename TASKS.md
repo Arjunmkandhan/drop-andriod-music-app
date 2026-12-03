@@ -218,6 +218,14 @@ V2.1.0 source changes are pushed to `feat/batch-dynamic-playlists`. No Gradle bu
 
 | ID | Ticket | Target Files | Depends On | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **CI-01** | **Comprehensive Android verification** — Run every JVM test and Android instrumentation test, lint, debug/release APK builds, Room/serialization dependency alignment, and instrumentation on Android API 35 and 36. Keep CI coverage aligned with every checked-in test class and expand tests as feature work adds coverage. | `.github/workflows/android-ci.yml`, `app/src/test/**`, `app/src/androidTest/**`, relevant compile fixes, `TASKS.md`, `SHARED.md`, `LOGS.md` | Existing feature implementation | `IN_PROGRESS — CI runs #401/#402 executing on df797ad` |
+| **CI-01** | **Comprehensive Android verification** — Run every JVM test and Android instrumentation test, lint, debug/release APK builds, Room/serialization dependency alignment, and instrumentation on Android API 35 and 36. Keep CI coverage aligned with every checked-in test class and expand tests as feature work adds coverage. | `.github/workflows/android-ci.yml`, `app/src/test/**`, `app/src/androidTest/**`, relevant compile fixes, `TASKS.md`, `SHARED.md`, `LOGS.md` | Existing feature implementation | `IN_PROGRESS — #401/#402 JVM/build passed; API 35/36 emulator startup failed (TCG opt-in missing); workflow correction pending CI` |
 
 **Coverage boundary:** The workflow executes the full checked-in JVM and Android instrumentation suites, not just selected test classes. The current suite covers scanner/reconciliation safety, parsers and URL classification, YouTube matching, download publication/retry/job state, Room migrations and dynamic-playlist sync/archive, sorting/queue behavior, media filtering, FastScroller bounds, and the existing Compose screen tests. Automated tests do not yet exercise every end-to-end user journey (notably real provider/network behavior, all navigation/player lifecycle paths, permissions on physical devices, and every screen interaction); these remain explicit follow-up test work/manual acceptance rather than being falsely described as covered.
+
+
+## CI-01 emulator runner correction — 2026-12-03
+
+- Runs #401 (push) and #402 (pull_request), both on source commit `df797ad103892f687a13fb9a2764effc6ff6fc64`, completed with JVM tests, lint, debug assembly and release assembly **passing**.
+- Both instrumentation matrix jobs failed before running tests. Emulator log explicitly reported: `Software CPU emulation (-accel off) is not supported. A hardware CPU accelerator is required (or set ANDROID_I_WANT_MY_TCG=yes to force TCG software emulation).`
+- This is a workflow runner configuration defect, not an app assertion/test failure. Add `ANDROID_I_WANT_MY_TCG: "yes"` to the emulator-runner step environment so Linux hosted runners can use the supported TCG fallback when KVM is unavailable.
+- Next acceptance gate: fresh push and pull-request runs on the corrected commit; verify API 35 and API 36 emulators boot, then verify the complete instrumentation suite executes and passes. Keep CI-01 and LIB-01..LIB-09 verification pending until then.
