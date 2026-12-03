@@ -59,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,6 +68,7 @@ import com.example.musicplayer.data.local.entity.MediaItemModel
 import com.example.musicplayer.ui.components.LocalMediaArtwork
 import com.example.musicplayer.ui.components.FastScroller
 import com.example.musicplayer.ui.components.formatDurationMs
+import com.example.musicplayer.ui.components.SortChipBar
 
 /**
  * Playlist track listing with lightweight drag-and-drop reordering on the handle icon.
@@ -97,8 +99,13 @@ fun PlaylistDetailScreen(
     var selectedTrackIds by remember(playlistId) { mutableStateOf<Set<Long>>(emptySet()) }
     var showBulkRemoveConfirmation by remember { mutableStateOf(false) }
     var sortOrder by remember(playlistId) { mutableStateOf(PlaylistSortOrder.CUSTOM) }
+    val sortPreferences = LocalContext.current.getSharedPreferences("section_sort_preferences", android.content.Context.MODE_PRIVATE)
+    var descending by remember(playlistId) { mutableStateOf(sortPreferences.getBoolean("direction:playlist-detail:$playlistId", false)) }
     val playlistListState = rememberLazyListState()
-    val displayedTracks = remember(localTracks, sortOrder) { sortPlaylistTracks(localTracks, sortOrder) }
+    val displayedTracks = remember(localTracks, sortOrder, descending) {
+        val sorted = sortPlaylistTracks(localTracks, sortOrder)
+        if (descending) sorted.reversed() else sorted
+    }
     BackHandler(enabled = isSelectionMode) { isSelectionMode = false; selectedTrackIds = emptySet() }
 
     LaunchedEffect(dbTracks) {
@@ -190,12 +197,17 @@ fun PlaylistDetailScreen(
         }
 
         if (localTracks.isNotEmpty() && !isSelectionMode) {
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(PlaylistSortOrder.entries.size) { index ->
-                    val order = PlaylistSortOrder.entries[index]
-                    FilterChip(selected = sortOrder == order, onClick = { sortOrder = order }, label = { Text(order.label) })
-                }
-            }
+            SortChipBar(
+                sectionKey = "playlist-detail-$playlistId",
+                options = PlaylistSortOrder.entries.map { it.name to it.label },
+                selectedKey = sortOrder.name,
+                descending = descending,
+                onSelect = { key -> PlaylistSortOrder.entries.firstOrNull { it.name == key }?.let { sortOrder = it } },
+                onToggleDirection = {
+                    descending = !descending
+                    sortPreferences.edit().putBoolean("direction:playlist-detail:$playlistId", descending).apply()
+                },
+            )
         }
 
         if (localTracks.isEmpty()) {
