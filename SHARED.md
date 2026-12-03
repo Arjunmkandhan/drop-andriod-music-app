@@ -285,9 +285,9 @@ BATCH-05 implementation is complete: safe target-folder resolution, portable fil
 ## UIX-08 handoff — mobile Android UI/UX skill applied (2026-12-03)
 
 - **Branch:** `fix/-ui-design`
-- **Implementation checkpoint:** `6a543ee12c7527d9abf2e81e2d3e7d749d48faba`; latest documentation checkpoint before this handoff: `6a96942d323119f1cd425a4549420df9f761ca6a`
+- **Implementation checkpoint:** `c32d75903773be4abb83177248378589b19b2e20`; latest log checkpoint: `99320868e0df5a4f98c1ed51d31261db9ddf7099`
 - **Task state:** IMPLEMENTED — HOSTED CI PENDING. UIX-08 lock remains held by GPT-6 until final CI and schema review.
 - **Implemented:** local/remote playlist artwork mosaics; remote item overflow actions; confirmed transactional local bulk deletion; confirmed remote/local deletion; visible selection entry and checked state; snackbar feedback; persisted video dimensions and one-time legacy metadata backfill; Resolution sort; true local Last Modified tracking and sort; Room v3→v4 migration; regression tests.
 - **Docs updated:** TASKS.md, CONTEXT.md, ARCHITECTURE.md, CHANGELOG_AGENT.md, LOGS.md, SHARED.md.
-- **Validation boundary:** An automatic push-triggered run #47118766787 passed on intermediate commit `fc1ef0d2f5fa517e70b3d1a00508e54495461544`, but it predates final follow-up fixes and is not final acceptance. No local Gradle build, emulator/device, TalkBack, or connected instrumentation tests were run. Generated schema v4 snapshot is pending.
+- **Validation boundary:** An automatic push-triggered run #47118766787 passed on intermediate commit `fc1ef0d2f5fa517e70b3d1a00508e54495461544`, but it predates final follow-up fixes and is not final acceptance. Final run #47120246454 failed compilation at `PlaylistsScreen.kt:92` because a state effect preceded its declarations; corrected in `c32d75903773be4abb83177248378589b19b2e20`. No local Gradle build, emulator/device, TalkBack, or connected instrumentation tests were run. Generated schema v4 snapshot is pending.
 - **Next:** run one final hosted Android CI on the completed branch; download `android-build-reports`, review and commit generated `app/schemas/com.example.musicplayer.data.local.AppDatabase/4.json`; record exact final run result and release the UIX-08 lock. Do not run emulator/device tests; the user owns local acceptance.
