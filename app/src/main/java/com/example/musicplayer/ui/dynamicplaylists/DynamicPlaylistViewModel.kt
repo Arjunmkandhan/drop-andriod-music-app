@@ -11,6 +11,7 @@ import com.example.musicplayer.data.local.entity.BatchJobItemEntity
 import com.example.musicplayer.data.local.entity.BatchJobKind
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntity
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntryEntity
+import com.example.musicplayer.data.local.entity.PlaylistArtworkItem
 import com.example.musicplayer.data.local.entity.toModel
 import com.example.musicplayer.data.source.NewPipePlaylistPageSource
 import com.example.musicplayer.data.source.NewPipePlaylistParser
@@ -99,6 +100,11 @@ class DynamicPlaylistViewModel(
     val playlists: StateFlow<List<DynamicPlaylistEntity>> = database.dynamicPlaylistDao()
         .observePlaylists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val playlistArtwork: StateFlow<Map<Long, List<PlaylistArtworkItem>>> =
+        database.dynamicPlaylistDao().observePlaylistArtwork()
+            .let { flow -> kotlinx.coroutines.flow.map(flow) { items -> items.groupBy { it.playlistId } } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyMap())
 
     val jobs: StateFlow<List<BatchJobEntity>> = jobsRepository.observeJobs()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
@@ -320,12 +326,15 @@ class DynamicPlaylistViewModel(
         dynamicSyncEnabled: Boolean,
     ) {
         viewModelScope.launch {
-            database.dynamicPlaylistDao().updatePlaylistPreferences(
+            val updated = database.dynamicPlaylistDao().updatePlaylistPreferences(
                 playlistId = playlistId,
                 orderedEnabled = orderedEnabled,
                 dynamicSyncEnabled = dynamicSyncEnabled,
                 updatedAt = System.currentTimeMillis(),
             )
+            if (updated > 0) {
+                _message.value = if (dynamicSyncEnabled) "Dynamic sync enabled." else "Dynamic sync disabled."
+            }
         }
     }
 
