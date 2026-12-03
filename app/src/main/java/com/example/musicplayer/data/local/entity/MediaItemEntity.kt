@@ -42,6 +42,10 @@ data class MediaItemEntity(
     val mediaType: MediaType,
     @ColumnInfo(name = "is_youtube_download")
     val isYouTubeDownload: Boolean = false,
+    @ColumnInfo(name = "video_width_px")
+    val videoWidthPx: Int? = null,
+    @ColumnInfo(name = "video_height_px")
+    val videoHeightPx: Int? = null,
 )
 
 /** Stable UI/domain representation shared by the library, player, and playlist features. */
@@ -57,6 +61,8 @@ data class MediaItemModel(
     val dateAddedSec: Long,
     val mediaType: MediaType,
     val isYouTubeDownload: Boolean = false,
+    val videoWidthPx: Int? = null,
+    val videoHeightPx: Int? = null,
 )
 
 fun MediaItemEntity.toModel() = MediaItemModel(
@@ -71,4 +77,6 @@ fun MediaItemEntity.toModel() = MediaItemModel(
     dateAddedSec = dateAddedSec,
     mediaType = mediaType,
     isYouTubeDownload = isYouTubeDownload,
+    videoWidthPx = videoWidthPx,
+    videoHeightPx = videoHeightPx,
 )
