@@ -173,3 +173,19 @@ class PlaylistViewModel(
         }
     }
 }
+
+/** Sorts playlist summaries using persisted creation/modification timestamps and a stable name tie-break. */
+internal fun sortLocalPlaylists(
+    playlists: List<PlaylistModel>,
+    sortKey: String,
+    descending: Boolean,
+): List<PlaylistModel> {
+    val comparator = when (sortKey) {
+        "TRACK_COUNT" -> compareBy<PlaylistModel> { it.trackCount }.thenBy { it.name.lowercase() }
+        "LAST_MODIFIED" -> compareBy<PlaylistModel> { it.updatedAt }.thenBy { it.name.lowercase() }
+        "RECENT" -> compareBy<PlaylistModel> { it.createdAt }.thenBy { it.name.lowercase() }
+        else -> compareBy<PlaylistModel, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
+    }
+    val sorted = playlists.sortedWith(comparator)
+    return if (descending) sorted.reversed() else sorted
+}
