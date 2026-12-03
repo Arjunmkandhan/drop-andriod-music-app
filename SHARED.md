@@ -17,7 +17,7 @@
 
 ## 2. Active Module Locks
 
-| LIB-01..LIB-09 ordinary library/playlist/player UX (Issue #20) | GPT-6 | `IN_PROGRESS — local verification pending` | `ui/songs/**`, `ui/videos/**`, `ui/playlists/**`, `ui/history/**`, `ui/components/FastScroller.kt`, `ui/navigation/AppNavGraph.kt`, `ui/more/MoreScreen.kt`, `player/PlayerController.kt`, `data/local/**`, focused tests | 2026-12-03 |
+| LIB-01..LIB-09 ordinary library/playlist/player UX (Issue #20) | GPT-6 | `IMPLEMENTED — KSP schema/build/test/device verification pending` | ui/songs, ui/videos, ui/playlists, ui/history, FastScroller, navigation, More, player, data/local, focused tests and app/schemas/**/3.json | 2026-12-03 |
 | Module / Package | Assigned Agent | Status | Locked File Paths | Last Updated |
 | :--- | :--- | :--- | :--- | :--- |
 | `gradle/` & `AndroidManifest.xml` | Setup / Human | `DONE` | `gradle/libs.versions.toml`, `app/build.gradle.kts`, `AndroidManifest.xml` | 2026-11-21 |
@@ -217,3 +217,5 @@ BATCH-05 implementation is complete: safe target-folder resolution, portable fil
 
 
 * **[2026-12-03] [AGENT: Codex] [MODEL: GPT-6] [LIB-01..09 ISSUE #20]** - Updated status after the first implementation checkpoint. Playlist selection/removal, video Artist metadata sort, playlist queue reconciliation, animated seek line, Room history integration and scroller integrations are committed. Main-library selection, persistent custom sort, tab re-tap-to-top, additional list scrollers, schema export and local verification remain open. Keep lock active until follow-up implementation and validation.
+
+* **[2026-12-03 12:17 IST] [AGENT: Codex] [MODEL: GPT-6] [LIB-01..09 ISSUE #20]** - Continued the existing LIB-01..09 lock on feat/batch-dynamic-playlists. Fixed the FastScroller Boolean/Float compiler error; completed main-library multi-select/bulk add, Videos persisted Custom sort with accessible move controls, playlist sort selectors/custom Room order, tab re-tap-to-top, playlist-detail fast scroll, shuffle-aware queue successor policy, and focused migration/regression tests. Current source head: 0c9bbc759425aea54d82c2c490b3f3d82047f535. KSP-generated Room schema v3 remains pending a successful build. Keep lock active until latest-head KSP/build/tests/device validation and schema review are complete.

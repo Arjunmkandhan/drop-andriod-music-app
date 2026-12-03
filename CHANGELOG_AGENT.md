@@ -48,3 +48,12 @@
 - Added fast scrolling to the shared Songs/Videos list, Browse folder list, and History list.
 - Remaining acceptance criteria are tracked in TASKS.md and GitHub Issue #20; no full completion claim.
 - Android build/tests/device verification remains pending; do not treat GitHub tree validation as a build pass.
+
+## 2026-12-03 — Issue #20 local library UX completion checkpoint (verification pending)
+
+- Fixed FastScroller.kt Boolean/Float state mismatch reported by the user.
+- Added selection mode and bulk add-to-playlist in Songs and Videos; bulk DAO append is transactional and deduplicated.
+- Added Videos Artist and persisted Custom sort with accessible move up/down controls; added all sort dimensions to ordinary playlist detail with persisted Custom order using Room's existing positions.
+- Added active Songs/Videos tab re-tap-to-top, playlist-detail fast scrolling, and shuffle-aware queue successor selection.
+- Added focused unit/instrumentation tests for custom ordering, fast-scroller bounds, bulk playlist insertion, queue fallback and History migration/DAO behavior.
+- Latest source commit: 0c9bbc759425aea54d82c2c490b3f3d82047f535. KSP schema v3 and latest-head build/test/device verification remain pending. Do not mark Issue #20 complete until generated schema and required checks are reviewed.

@@ -166,15 +166,15 @@ V2.1.0 source changes are pushed to `feat/batch-dynamic-playlists`. No Gradle bu
 
 | ID | Scope | Target areas | Status |
 |---|---|---|---|
-| LIB-01 | Multi-select mode for Songs, Videos and ordinary playlist entries; select/deselect all; bulk remove from playlist without deleting files; safe deletion semantics | `ui/songs/**`, `ui/videos/**`, `ui/playlists/**`, `data/local/dao/PlaylistDao.kt`, focused tests | IN_PROGRESS |
-| LIB-02 | Unified sort model for Videos and ordinary playlists (Title, Artist where applicable, Duration, Recent, Size, Custom); persist custom order; accessible reorder | `ui/videos/**`, `ui/playlists/**`, `data/local/**`, focused tests | BLOCKED by LIB-01 data/UI surface review |
-| LIB-03 | Reconcile active Media3 queue on membership/order edits, preserving playing identity/index and shuffle/repeat semantics | `player/PlayerController.kt`, playlist ViewModel/DAO, focused tests | BLOCKED by LIB-01/LIB-02 |
-| LIB-04 | Wavy expanded-player progress animation while playing; static when paused/ended | `ui/components/FullPlayerSheet.kt`, focused Compose tests | NOT STARTED |
-| LIB-05 | Playback history for audio/video from all app entry points; day grouping, deduplication, clear/retention behavior; More > History | `data/local/**`, `player/**`, `ui/more/**`, `ui/navigation/**`, Room schema/migration if required, tests | NOT STARTED |
-| LIB-06 | Re-tap active Songs/Videos destination scrolls to top without breaking saved tab state; consider Browse consistently | `ui/navigation/AppNavGraph.kt`, library screens, tests | NOT STARTED |
-| LIB-07 | Right-side fast scroller with position indicator for long Songs, Browse, Videos and playlist lists | reusable Compose component + relevant screens + tests | NOT STARTED |
-| LIB-08 | Complete ordinary playlist basics: create/rename/delete, add/remove, play/shuffle, play next/add queue, duplicate handling, empty states, safe confirmation and share where supported | `ui/playlists/**`, `player/**`, focused tests | NOT STARTED |
-| LIB-09 | Regression tests, docs/changelog, build/device acceptance and handoff | tests, `TASKS.md`, `SHARED.md`, `LOGS.md`, `CHANGELOG_AGENT.md` | NOT STARTED |
+| LIB-01 | Multi-select mode for Songs, Videos and ordinary playlist entries; select/deselect all; bulk remove from playlist without deleting files; safe deletion semantics | ui/songs, ui/videos, ui/playlists, PlaylistDao and focused tests | IMPLEMENTED — library multi-select + bulk add-to-playlist; playlist bulk removal is membership-only; transactional bulk append; verification pending |
+| LIB-02 | Unified sort model for Videos and ordinary playlists (Title, Artist where applicable, Duration, Recent, Size, Custom); persist custom order; accessible reorder | ui/videos, ui/playlists, data/local and focused tests | IMPLEMENTED — video Custom order persisted in app-private SharedPreferences with accessible move controls; playlist Custom order uses persisted Room positions; all sort dimensions exposed; verification pending |
+| LIB-03 | Reconcile active Media3 queue on membership/order edits, preserving playing identity/index and shuffle/repeat semantics | PlayerController, playlist ViewModel/DAO and focused tests | IMPLEMENTED — current identity/position retained; Media3 next/previous indices guide fallback under shuffle; manual queue insertions detach playlist ownership; regression tests added; verification pending |
+| LIB-04 | Wavy expanded-player progress animation while playing; static when paused/ended | FullPlayerSheet and focused tests | IMPLEMENTED — wavy progress while playing, static while paused/scrubbing; verification pending |
+| LIB-05 | Playback history for audio/video from all app entry points; day grouping, deduplication, clear/retention behavior; More > History | data/local, player, More, navigation, Room and tests | IMPLEMENTED — transition-based audio/video history, day grouping and clear; v2→v3 migration/DAO tests added; KSP schema v3 snapshot still requires successful KSP build |
+| LIB-06 | Re-tap active Songs/Videos destination scrolls to top without breaking saved tab state | AppNavGraph and library screens | IMPLEMENTED — active Songs/Videos tab re-tap emits scroll-to-top event; verification pending |
+| LIB-07 | Right-side fast scroller with position indicator for long Songs, Browse, Videos and playlist lists | reusable component and screens | IMPLEMENTED — Songs, Videos, Browse folders, History and ordinary playlist detail; bounded target-index tests added; verification pending |
+| LIB-08 | Complete ordinary playlist basics: create/rename/delete, add/remove, play/shuffle, play next/add queue, duplicate handling, empty states and safe confirmation | playlists, player and tests | IMPLEMENTED — existing core actions retained; bulk remove/add, sorting and persisted custom reorder integrated; duplicate media rows remain disallowed by existing Room key |
+| LIB-09 | Regression tests, docs/changelog, build/device acceptance and handoff | tests and project docs | IMPLEMENTED — focused sort, bulk DAO, queue, fast-scroller and History migration tests added; Android build/test/device verification pending |
 
 **Single umbrella task:** [#20 — Local library and playlist management UX](https://github.com/Arjunmkandhan/drop-andriod-music-app/issues/20). Target remains `feat/batch-dynamic-playlists`; no branch creation, push, or merge to main. Ordinary playlist removal must only remove playlist-track relations; remote dynamic-playlist ORDERED/CUSTOM/SYNC/ARCHIVE/PURGE contracts remain separate. See issue #20 for full acceptance criteria.
 
@@ -188,3 +188,15 @@ V2.1.0 source changes are pushed to `feat/batch-dynamic-playlists`. No Gradle bu
 - Existing ordinary playlist create/rename/delete/add/remove/play/shuffle/manual reorder behavior was already present before this task.
 - Current task status: **IN_PROGRESS — verification pending**. No local Android build/test or device run was executed by the remote GitHub workflow in this session.
 - Issue: #20. Branch: `feat/batch-dynamic-playlists`. No new branch or main-branch changes.
+## Phase 10 implementation update — 2026-12-03 12:17 IST
+
+- Fixed the reported FastScroller compiler error: drag state is now Boolean-backed with mutableStateOf(false); the incorrect Float state was removed. Fix commit: 0c706da.
+- Added main Songs/Videos multi-select, select all/deselect all, clear selection and bulk add-to-playlist. The DAO appends a deduplicated selection transactionally; it does not delete media files.
+- Added Videos Artist and Custom sorting. Custom order is persisted in app-private SharedPreferences and can be changed using accessible up/down controls; custom mode disables the ascending/descending toggle. Reordering is disabled while search is active so hidden items cannot be lost.
+- Added all requested sort choices to ordinary playlist detail. Custom order is the Room-persisted playlist position order; drag reordering is enabled only in Custom mode. Play All and Shuffle use the selected displayed order.
+- Added Songs/Videos bottom-tab re-tap scroll-to-top events.
+- Added fast scrolling to ordinary playlist detail; existing Songs/Videos, Browse and History integrations remain.
+- Hardened playlist queue reconciliation to prefer Media3 next/previous timeline indices (including shuffle) when the current item was removed; starting a non-playlist queue clears stale playlist ownership. Added queue policy tests.
+- Added focused tests for video/playlist sorting, fast-scroller bounds, transactional bulk playlist append, queue fallback and Room v2→v3 History migration/DAO behavior.
+- Current source head: 0c9bbc759425aea54d82c2c490b3f3d82047f535. Implementation is IN_PROGRESS / VERIFICATION PENDING. KSP-generated app/schemas/com.example.musicplayer.data.local.AppDatabase/3.json is not committed yet; generate it with a successful KSP build and review the diff.
+- Android CI run 47054079873 was observed running against earlier implementation commit 16aef2f; it is not evidence for the latest source head. No local Gradle build, JVM test suite, instrumentation run, or device test has been executed in this session.
