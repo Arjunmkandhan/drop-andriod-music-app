@@ -80,3 +80,9 @@
 - Both API 35/36 instrumentation jobs failed before executing tests because the emulator was launched with acceleration disabled and emulator 37.3.10 requires explicit `ANDROID_I_WANT_MY_TCG=yes` to use software CPU emulation.
 - Added that environment variable to the emulator-runner step only. No app source/dependencies/Gradle wrapper changed.
 - Fresh CI run required to verify emulator startup and instrumentation results; keep CI-01 and LIB-01..LIB-09 verification pending.
+
+
+### CI-01 — TCG fallback correction pushed (2026-12-03)
+- Commit: `1f0fef3fdb893feb3206de6d0eb38cd09ec6a1fd`.
+- Enabled `ANDROID_I_WANT_MY_TCG=yes` on the emulator runner to permit software CPU emulation when GitHub's Linux VM has no KVM accelerator.
+- New verification runs #403 (push) and #404 (pull_request) started on the implementation SHA. JVM/build job is running; instrumentation acceptance is pending.

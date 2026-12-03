@@ -543,3 +543,15 @@
 **Validation:** Root cause is directly confirmed by emulator stdout in failed job logs. New workflow syntax and branch push still require verification. Fresh CI runs have not yet been triggered.
 **Not run / limitations:** No local Gradle build, test, emulator, or physical-device validation. API 35/36 instrumentation did not execute in #401/#402. Keep CI-01 and LIB-01..LIB-09 verification pending.
 **Next agent should:** Verify the pushed workflow contains the TCG environment setting, monitor the fresh push/PR runs for the new SHA, inspect emulator startup and test reports. If emulator boots but instrumentation tests fail, diagnose the actual test failures; make scoped fixes with regression tests and update all project records. Continue hourly monitoring until JVM/build and both API-level instrumentation jobs pass.
+
+
+## [2026-12-03 13:40 IST] [AGENT: ChatGPT] [MODEL: GPT-6] — Push TCG emulator fallback correction and restart CI
+**Branch:** `feat/batch-dynamic-playlists`
+**Implementation commit:** `1f0fef3fdb893feb3206de6d0eb38cd09ec6a1fd` (`fix(ci): enable TCG fallback for Android emulators`)
+**Documentation commit:** pending ([skip ci])
+**Phase/Task:** CI-01 / Android emulator startup correction
+**Files changed in implementation commit:** `.github/workflows/android-ci.yml`, `TASKS.md`, `SHARED.md`, `LOGS.md`, `CHANGELOG_AGENT.md`
+**Correction:** Set step environment `ANDROID_I_WANT_MY_TCG: "yes"` for `reactivecircus/android-emulator-runner@v2`, matching the explicit Android Emulator diagnostic for runners without KVM. No app code or dependencies changed.
+**Validation:** Pushed implementation commit successfully with fast-forward ref update from `a9c22bd9c6b7cb288c0237c3baa3745afbef95b9`. Verified latest branch head is `1f0fef3fdb893feb3206de6d0eb38cd09ec6a1fd`. Fresh CI run #403 (push, `47064181331`) and #404 (pull_request, `47064189357`) were created for this exact SHA. At handoff, both JVM/build jobs were still in progress at Android SDK setup; instrumentation jobs are gated.
+**Not run / limitations:** No local Gradle build/tests. TCG emulator startup and instrumentation results are pending; no test pass claimed for the corrected workflow yet.
+**Next agent should:** Monitor #403/#404, verify both JVM/build jobs and API 35/36 instrumentation jobs. Inspect emulator boot logs to confirm TCG is active and tests actually execute. If tests fail, diagnose XML/logcat and fix evidence-backed defects, updating all project records and repeating CI. Do not merge to main.
