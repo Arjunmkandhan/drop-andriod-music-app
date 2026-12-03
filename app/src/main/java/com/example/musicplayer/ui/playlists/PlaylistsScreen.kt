@@ -1,312 +1,238 @@
 package com.example.musicplayer.ui.playlists
 
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.rounded.ViewList
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.musicplayer.data.local.entity.PlaylistModel
+import com.example.musicplayer.ui.dynamicplaylists.DynamicPlaylistViewModel
+import com.example.musicplayer.ui.dynamicplaylists.DynamicPlaylistEntity
 
-/**
- * Custom Playlists overview grid with create, rename, delete, and drill-down navigation.
- */
+/** Unified local/remote playlists destination. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaylistsScreen(
     viewModel: PlaylistViewModel,
     onPlaylistClick: (Long) -> Unit,
-    onRemotePlaylistsClick: () -> Unit,
+    onRemotePlaylistsClick: () -> Unit = {},
+    remoteViewModel: DynamicPlaylistViewModel? = null,
+    onRemotePlaylistClick: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val playlists by viewModel.playlists.collectAsState()
-    val message by viewModel.message.collectAsState()
+    val localPlaylists by viewModel.playlists.collectAsState()
+    val remotePlaylists by (remoteViewModel?.playlists ?: remember { mutableStateOf(emptyList()) }).collectAsState()
+    val remoteMessage by (remoteViewModel?.message ?: remember { mutableStateOf(null) }).collectAsState()
     val isRefreshing by viewModel.isRefreshing.collectAsState()
-    val snackbarHostState = remember { SnackbarHostState() }
+    var activeTab by remember { mutableIntStateOf(0) }
+    var isGrid by remember { mutableStateOf(true) }
+    var menuExpanded by remember { mutableStateOf(false) }
+    var showCreate by remember { mutableStateOf(false) }
+    var showImport by remember { mutableStateOf(false) }
+    var importUrl by remember { mutableStateOf("") }
+    var renameTarget by remember { mutableStateOf<PlaylistModel?>(null) }
+    val snackbar = remember { SnackbarHostState() }
 
-    var showCreateDialog by remember { mutableStateOf(false) }
-    var playlistToRename by remember { mutableStateOf<PlaylistModel?>(null) }
-
-    LaunchedEffect(message) {
-        val msg = message ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(msg)
-        viewModel.clearMessage()
+    LaunchedEffect(remoteMessage) {
+        if (!remoteMessage.isNullOrBlank()) snackbar.showSnackbar(remoteMessage!!)
     }
 
-    PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = viewModel::refreshPlaylists, modifier = modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Playlists",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        topBar = {
+            Column {
+                TopAppBar(
+                    title = { Text("Playlists") },
+                    actions = {
+                        Box {
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(Icons.Rounded.MoreVert, contentDescription = "Playlist display options")
+                            }
+                            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Grid") },
+                                    leadingIcon = { Icon(Icons.Rounded.GridView, null) },
+                                    trailingIcon = { if (isGrid) Text("✓") },
+                                    onClick = { isGrid = true; menuExpanded = false },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("List") },
+                                    leadingIcon = { Icon(Icons.Rounded.ViewList, null) },
+                                    trailingIcon = { if (!isGrid) Text("✓") },
+                                    onClick = { isGrid = false; menuExpanded = false },
+                                )
+                            }
+                        }
+                    },
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onRemotePlaylistsClick) { Text("Remote playlists") }
-                    IconButton(onClick = { showCreateDialog = true }) {
-                        Icon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = "Create playlist",
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
+                TabRow(selectedTabIndex = activeTab) {
+                    Tab(selected = activeTab == 0, onClick = { activeTab = 0 }, text = { Text("Playlists") })
+                    Tab(selected = activeTab == 1, onClick = { activeTab = 1 }, text = { Text("Remote playlists") })
                 }
             }
-
-            if (playlists.isEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(32.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-                        modifier = Modifier.size(64.dp),
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "No playlists yet",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Create custom playlists and drag tracks into your preferred order.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Button(
-                        onClick = { showCreateDialog = true },
-                        shape = RoundedCornerShape(14.dp),
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = { if (activeTab == 0) showCreate = true else showImport = true }) {
+                Icon(Icons.Rounded.Add, contentDescription = if (activeTab == 0) "Create playlist" else "Import remote playlist")
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        when (activeTab) {
+            0 -> PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = viewModel::refreshPlaylists,
+                modifier = Modifier.fillMaxSize().padding(padding),
+            ) {
+                if (localPlaylists.isEmpty()) {
+                    EmptyPlaylistState(onCreate = { showCreate = true })
+                } else if (isGrid) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        contentPadding = PaddingValues(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text("Create Playlist")
+                        items(localPlaylists, key = { it.playlistId }) { playlist ->
+                            LocalPlaylistCard(
+                                playlist = playlist,
+                                onClick = { onPlaylistClick(playlist.playlistId) },
+                                onRename = { renameTarget = playlist },
+                                onDelete = { viewModel.deletePlaylist(playlist.playlistId) },
+                            )
+                        }
                     }
-                }
-            } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 160.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    items(
-                        items = playlists,
-                        key = { it.playlistId },
-                    ) { playlist ->
-                        PlaylistCard(
-                            playlist = playlist,
-                            onClick = { onPlaylistClick(playlist.playlistId) },
-                            onRename = { playlistToRename = playlist },
-                            onDelete = { viewModel.deletePlaylist(playlist.playlistId) },
-                        )
+                } else {
+                    LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        items(localPlaylists, key = { it.playlistId }) { playlist ->
+                            LocalPlaylistRow(
+                                playlist = playlist,
+                                onClick = { onPlaylistClick(playlist.playlistId) },
+                                onRename = { renameTarget = playlist },
+                                onDelete = { viewModel.deletePlaylist(playlist.playlistId) },
+                            )
+                        }
                     }
                 }
             }
-        }
-
-        FloatingActionButton(
-            onClick = { showCreateDialog = true },
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp),
-        ) {
-            Icon(Icons.Rounded.Add, contentDescription = "New playlist")
-        }
-
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 12.dp),
-        )
+            else -> {
+                if (remoteViewModel == null) {
+                    Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                        Text("Remote playlists are unavailable.")
+                    }
+                } else {
+                    RemotePlaylistList(
+                        playlists = remotePlaylists,
+                        isGrid = isGrid,
+                        modifier = Modifier.fillMaxSize().padding(padding),
+                        onClick = onRemotePlaylistClick,
+                    )
+                }
+            }
         }
     }
 
-    if (showCreateDialog) {
-        PlaylistNameDialog(
-            title = "New Playlist",
-            initialName = "",
-            confirmLabel = "Create",
-            onConfirm = { name ->
-                viewModel.createPlaylist(name)
-                showCreateDialog = false
-            },
-            onDismiss = { showCreateDialog = false },
-        )
+    if (showCreate) {
+        PlaylistNameDialog("New Playlist", "", "Create", { viewModel.createPlaylist(it); showCreate = false }, { showCreate = false })
     }
-
-    playlistToRename?.let { target ->
-        PlaylistNameDialog(
-            title = "Rename Playlist",
-            initialName = target.name,
-            confirmLabel = "Save",
-            onConfirm = { newName ->
-                viewModel.renamePlaylist(target.playlistId, newName)
-                playlistToRename = null
+    renameTarget?.let { target ->
+        PlaylistNameDialog("Rename Playlist", target.name, "Save", { viewModel.renamePlaylist(target.playlistId, it); renameTarget = null }, { renameTarget = null })
+    }
+    if (showImport && remoteViewModel != null) {
+        AlertDialog(
+            onDismissRequest = { showImport = false },
+            title = { Text("Import remote playlist") },
+            text = {
+                OutlinedTextField(
+                    value = importUrl,
+                    onValueChange = { importUrl = it },
+                    label = { Text("Playlist URL") },
+                    placeholder = { Text("Paste a Spotify or YouTube playlist URL") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             },
-            onDismiss = { playlistToRename = null },
+            confirmButton = {
+                TextButton(
+                    enabled = importUrl.isNotBlank(),
+                    onClick = { remoteViewModel.importPlaylist(importUrl.trim()); importUrl = ""; showImport = false },
+                ) { Text("Import") }
+            },
+            dismissButton = { TextButton(onClick = { showImport = false }) { Text("Cancel") } },
         )
     }
 }
 
 @Composable
-private fun PlaylistCard(
+private fun EmptyPlaylistState(onCreate: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(28.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(Icons.AutoMirrored.Rounded.QueueMusic, null, modifier = Modifier.size(54.dp), tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(12.dp))
+        Text("No playlists yet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text("Create a playlist to keep your music together.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        Button(onClick = onCreate) { Text("Create playlist") }
+    }
+}
+
+@Composable
+private fun LocalPlaylistCard(
     playlist: PlaylistModel,
     onClick: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
-
+    var expanded by remember { mutableStateOf(false) }
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        onClick = onClick,
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(Modifier.padding(12.dp)) {
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(108.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.primaryContainer,
-                                MaterialTheme.colorScheme.surfaceVariant,
-                            ),
-                        ),
-                    ),
+                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(44.dp),
-                )
+                Icon(Icons.AutoMirrored.Rounded.QueueMusic, null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
             }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = playlist.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "${playlist.trackCount} tracks",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(playlist.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${playlist.trackCount} tracks", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-
                 Box {
-                    IconButton(
-                        onClick = { menuExpanded = true },
-                        modifier = Modifier.size(28.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = "Playlist options",
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = menuExpanded,
-                        onDismissRequest = { menuExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("Rename") },
-                            leadingIcon = { Icon(Icons.Rounded.Edit, null) },
-                            onClick = {
-                                menuExpanded = false
-                                onRename()
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Delete") },
-                            leadingIcon = { Icon(Icons.Rounded.Delete, null) },
-                            onClick = {
-                                menuExpanded = false
-                                onDelete()
-                            },
-                        )
+                    IconButton(onClick = { expanded = true }) { Icon(Icons.Rounded.MoreVert, "Playlist options") }
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        DropdownMenuItem(text = { Text("Rename") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { expanded = false; onRename() })
+                        DropdownMenuItem(text = { Text("Delete") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { expanded = false; onDelete() })
                     }
                 }
             }
@@ -315,37 +241,84 @@ private fun PlaylistCard(
 }
 
 @Composable
-private fun PlaylistNameDialog(
-    title: String,
-    initialName: String,
-    confirmLabel: String,
-    onConfirm: (String) -> Unit,
-    onDismiss: () -> Unit,
+private fun LocalPlaylistRow(
+    playlist: PlaylistModel,
+    onClick: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
 ) {
-    var text by remember { mutableStateOf(initialName) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                label = { Text("Playlist name") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(text) },
-                enabled = text.trim().isNotEmpty(),
-            ) {
-                Text(confirmLabel)
+    var expanded by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+            .clickable(onClick = onClick).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(54.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+            Icon(Icons.AutoMirrored.Rounded.QueueMusic, null, tint = MaterialTheme.colorScheme.primary)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(playlist.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${playlist.trackCount} tracks", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Box {
+            IconButton(onClick = { expanded = true }) { Icon(Icons.Rounded.MoreVert, "Playlist options") }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                DropdownMenuItem(text = { Text("Rename") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { expanded = false; onRename() })
+                DropdownMenuItem(text = { Text("Delete") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { expanded = false; onDelete() })
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        },
-    )
+        }
+    }
+}
+
+@Composable
+private fun RemotePlaylistList(
+    playlists: List<DynamicPlaylistEntity>,
+    isGrid: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: (Long) -> Unit,
+) {
+    val content: @Composable () -> Unit = {
+        if (isGrid) {
+            LazyVerticalGrid(columns = GridCells.Fixed(2), contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(playlists, key = { it.playlistId }) { playlist ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        onClick = { onClick(playlist.playlistId) },
+                    ) {
+                        Column(Modifier.padding(12.dp)) {
+                            Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                                Icon(Icons.AutoMirrored.Rounded.QueueMusic, null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Text(playlist.displayName, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${playlist.sourceProvider.name} • ${playlist.trackCount} tracks", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        } else {
+            LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(playlists, key = { it.playlistId }) { playlist ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable { onClick(playlist.playlistId) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.AutoMirrored.Rounded.QueueMusic, null, modifier = Modifier.size(52.dp), tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(playlist.displayName, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${playlist.sourceProvider.name} • ${playlist.trackCount} tracks", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Box(modifier) {
+        if (playlists.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("No remote playlists imported yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else content()
+    }
 }
