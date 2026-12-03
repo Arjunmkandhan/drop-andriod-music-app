@@ -272,6 +272,7 @@ V2.1.0 source changes are pushed to `feat/batch-dynamic-playlists`. No Gradle bu
 | UIX-03 | Unified swipeable Playlists/Remote Playlists pager, contextual FAB, persisted Grid/List and per-tab sorting | IMPLEMENTED — VERIFICATION PENDING; playlist artwork collage and remote item overflow menus remain incomplete |
 | UIX-04 | Section-first Back behavior for selection, search, Browse folder stack, playlist tabs and nested destinations | IMPLEMENTED — VERIFICATION PENDING |
 | UIX-05 | Edge-to-edge full-screen Now Playing with animated expansion, collapse and downward dismissal | IMPLEMENTED — VERIFICATION PENDING |
+| UIX-FIX-01 | Remove extra closing brace causing `FullPlayerSheet.kt:351` top-level declaration syntax error | FIX COMMITTED — BUILD VERIFICATION PENDING |
 | UIX-06 | Shared animated progress track with wave restricted to played region and flat unplayed region in full/mini player | IMPLEMENTED — VERIFICATION PENDING |
 | UIX-07 | Close remaining data-model gaps: video resolution metadata and true playlist modified timestamps; add corresponding persisted sort options | TODO — requires media metadata/schema work |
 
