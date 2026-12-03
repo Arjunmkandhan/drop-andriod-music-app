@@ -69,6 +69,6 @@
 - JVM/build gate runs every `testDebugUnitTest` test, `lintDebug`, `assembleDebug`, and `assembleRelease`, with Gradle `--continue` so independent verification tasks can report results.
 - Instrumentation gate runs the full `connectedDebugAndroidTest` suite on both emulator API levels and retains the Room/Kotlin-serialization runtime alignment preflight.
 - CI prints the complete JVM/instrumentation test-class inventory and uploads reports, Room schema outputs, and instrumentation artifacts even after failures.
-- The first run of the expanded workflow is the acceptance gate; no pass is claimed before all jobs complete successfully.
+- The expanded workflow was pushed in commit `df797ad103892f687a13fb9a2764effc6ff6fc64`; CI runs #401 (push) and #402 (pull_request) started on that exact code commit and were still running at handoff. No pass is claimed before all jobs complete successfully.
 - Fixed the first observed compile blocker from prior CI run #399: imported Material 3 `TextButton` in `VideosScreen.kt`.
 - Coverage limitation: current checked-in tests still do not exercise every complete user journey or real provider/device behavior. CI runs all existing tests; the remaining gaps are explicitly recorded in TASKS/LOGS for future focused test additions and manual device acceptance.
