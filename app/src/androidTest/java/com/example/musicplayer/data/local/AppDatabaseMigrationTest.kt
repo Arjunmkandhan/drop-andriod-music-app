@@ -69,12 +69,13 @@ class AppDatabaseMigrationTest {
                 val columns = mutableSetOf<String>()
                 val nameIndex = cursor.getColumnIndexOrThrow("name")
                 while (cursor.moveToNext()) columns += cursor.getString(nameIndex)
-                assertTrue(columns.containsAll(setOf("video_width_px", "video_height_px")))
+                assertTrue(columns.containsAll(setOf("video_width_px", "video_height_px", "video_metadata_attempted")))
             }
-            query("SELECT video_width_px, video_height_px FROM media_items WHERE media_id = 31").use { cursor ->
+            query("SELECT video_width_px, video_height_px, video_metadata_attempted FROM media_items WHERE media_id = 31").use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertTrue(cursor.isNull(0))
                 assertTrue(cursor.isNull(1))
+                assertEquals(0, cursor.getInt(2))
             }
             query("SELECT created_at, updated_at FROM playlists WHERE playlist_id = 41").use { cursor ->
                 assertTrue(cursor.moveToFirst())
