@@ -42,7 +42,7 @@ com.example.musicplayer/
 │   ├── local/
 │   │   ├── entity/
 │   │   │   ├── MediaItemEntity.kt        # Local audio/video metadata & file path
-│   │   │   ├── PlaylistEntity.kt         # Playlist header (id, name, createdAt)
+│   │   │   ├── PlaylistEntity.kt         # Playlist header (id, name, createdAt, updatedAt)
 │   │   │   └── PlaylistTrackCrossRef.kt  # Join table with `position: Int`
 │   │   ├── dao/
 │   │   │   ├── MediaDao.kt               # Queries, search, folder grouping, upsert/delete
