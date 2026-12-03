@@ -120,11 +120,21 @@ class PlaylistViewModel(
         }
     }
 
-    fun deletePlaylist(playlistId: Long) {
+    fun deletePlaylist(playlistId: Long) = deletePlaylists(listOf(playlistId))
+
+    fun deletePlaylists(playlistIds: Collection<Long>) {
+        val ids = playlistIds.distinct()
+        if (ids.isEmpty()) return
         viewModelScope.launch {
-            runCatching { playlistDao.delete(playlistId) }
-                .onSuccess { _message.value = "Playlist deleted. Media files remain in your library." }
-                .onFailure { _message.value = it.message ?: "Could not delete playlist." }
+            runCatching { playlistDao.deletePlaylists(ids) }
+                .onSuccess { deleted ->
+                    _message.value = if (deleted == 1) {
+                        "Playlist deleted. Media files remain in your library."
+                    } else {
+                        "Deleted $deleted playlists. Media files remain in your library."
+                    }
+                }
+                .onFailure { _message.value = it.message ?: "Could not delete playlists." }
         }
     }
 
