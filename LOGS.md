@@ -506,9 +506,9 @@
 **Next agent should:** Pull the latest branch and rerun `.\\gradlew.bat :app:assembleDebug`; if it succeeds, run `.\\gradlew.bat :app:testDebugUnitTest` and continue the outstanding Room schema/instrumentation/device verification. Keep the LIB-01..LIB-09 lock active until required verification is complete.
 
 
-## [2026-12-03 12:XX IST] [AGENT: Codex] [MODEL: GPT-6] — Fix PlaylistDetailScreen missing-else compiler error
+## [2026-12-03 12:43 IST] [AGENT: Codex] [MODEL: GPT-6] — Fix PlaylistDetailScreen missing-else compiler error
 **Branch:** `feat/batch-dynamic-playlists`  
-**Commit:** pending  
+**Commit:** `b0af6712ad44aaf6fee9120a7befd957723e7c7b` (implementation); documentation follow-up commit records this handoff  
 **Phase/Task:** LIB-01..LIB-09 / Issue #20 follow-up build correction  
 **Files changed:** `app/src/main/java/com/example/musicplayer/ui/playlists/PlaylistDetailScreen.kt`, `TASKS.md`, `SHARED.md`, `LOGS.md`, `CHANGELOG_AGENT.md`  
 **Investigation:** Re-read `AGENTS.md`, the full `AGENT_PROTOCOL.md`, latest `LOGS.md` entries, `TASKS.md`, `SHARED.md`, `CONTEXT.md`, and `ARCHITECTURE.md`; inspected the Android Compose skill from the canonical `agent-skills` repository; inspected the current branch head and commits `d97d1663d4a9d945a4c2c0c94953b259136a7427` and `4014d60117d55191b1e3daa1bc1c1ee4502e5b41`, plus the playlist-detail implementation introduced in `0c9bbc759425aea54d82c2c490b3f3d82047f535`. The current branch head before this fix was `5f29b5674d75cca473bc37d57fea8558fde0f4ad` (lock-claim docs commit).  

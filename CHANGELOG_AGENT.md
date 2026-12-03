@@ -61,4 +61,4 @@
 ## 2026-12-03 — Playlist detail compiler correction (verification pending)
 
 - Fixed the missing-`else` Kotlin compiler error in `PlaylistDetailScreen.kt` by making the drag modifier conditional explicit and disabling drag gestures while selection mode is active.
-- Root cause and validation limitations are documented in `LOGS.md`; no build or CI was run at the user's request.
+- Root cause and validation limitations are documented in `LOGS.md`; implementation commit: `b0af6712ad44aaf6fee9120a7befd957723e7c7b`. No build or CI was run at the user's request.
