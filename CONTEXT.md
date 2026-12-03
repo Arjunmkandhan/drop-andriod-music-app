@@ -92,7 +92,7 @@ The feature branch `feat/library-navigation-refresh-settings` contains Songs, Vi
 * **ProGuard / Keep Rules:** Located at `app/src/main/keepRules/rules.keep` (must preserve `org.mozilla.javascript.**` for NewPipeExtractor).
 
 ### T-16 implementation note
-Videos filters the shared Room-backed media Flow strictly on `MediaType.VIDEO`, searches title only, and sorts by Recent, Size, Resolution, Title, Artist, or Duration in ascending or descending order. Video dimensions are persisted from MediaMetadataRetriever, and a one-time metadata-attempt flag lets the next eligible scan backfill existing indexed videos without repeating unsupported extractions. Sync uses the existing media repository scan/reconciliation. Playback, queue, and playlist actions reuse existing contracts. No database or scanner changes were required. Build verification is pending.
+Videos filters the shared Room-backed media Flow strictly on `MediaType.VIDEO`, searches title only, and sorts by Recent, Size, Resolution, Title, Artist, or Duration in ascending or descending order. Video dimensions are persisted from MediaMetadataRetriever; `videoMetadataAttempted` causes the next eligible scan to backfill existing indexed videos once, including marking unsupported extraction attempts so they are not repeated. Resolution uses pixel area and places unknown dimensions last. Sync uses the existing media repository scan/reconciliation. Room schema v4 also adds local playlist `updatedAt`, backfilled from `createdAt` and refreshed on rename, membership, and reorder changes. Playlist overview artwork mosaics use the first available local/downloaded tracks; no external artwork request is introduced. Build verification is pending.
 
 
 ## Settings and About (T-17)
@@ -144,7 +144,7 @@ REL-001 remains intentionally unchanged. Do not change it unless the user later 
 
 - App version: `3.0.0-beta`; Android `versionCode = 4`.
 - Beta integrates batch/dynamic playlists, ordinary library and playlist UX, playback history, and hosted Android CI.
-- Room database schema is v3. Additive `MIGRATION_2_3` creates playback history; generated snapshot is checked in at `app/schemas/com.example.musicplayer.data.local.AppDatabase/3.json`.
+- Room database schema is v4. `MIGRATION_2_3` creates playback history; additive `MIGRATION_3_4` adds video dimensions, the one-time metadata-attempt flag, and local playlist `updated_at`. The v4 schema snapshot is to be generated and checked in from the final hosted KSP build.
 - Hosted CI runs JVM tests, lint, debug/release APK assembly, Room/serialization alignment and instrumentation APK compilation only; it does not boot emulators or execute connected tests.
 - Runs #407/#408 passed on prior workflow commit `9ef9360e6291b188877852617c99b5e50bdc06f7`; fresh CI is required for the final beta commit.
 - User authorized merging this branch to `main` as a beta despite local device acceptance remaining pending. Do not call this stable or device-verified; no stable tag/release is created here.
