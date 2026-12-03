@@ -666,3 +666,44 @@
 **Emulator/device:** Not run, as requested. Instrumentation APK was compiled but no emulator was booted and no connected instrumentation tests were executed.  
 **Remaining gaps:** Remote playlist artwork collage and per-item overflow menus; video Resolution sorting (model lacks resolution metadata); true local playlist Last Modified sorting (model lacks updated timestamp). See `TASKS.md`.  
 **Handoff:** Hosted CI is green. User owns local install, emulator/device acceptance and UI behavior verification.
+
+## [2026-12-03 19:19 IST] [AGENT: ChatGPT] [MODEL: GPT-6] — UIX-08 Android UI/UX skill implementation (verification pending)
+
+**Branch:** `fix/-ui-design`  
+**Commit:** `6a543ee12c7527d9abf2e81e2d3e7d749d48faba`  
+**Phase/Task:** UIX-08 — apply `mobile-android-ui-ux` to collection and video-library workflows
+
+**Skill review:** Read all 305 lines of `mobile-android-ui-ux/SKILL.md` and all three complete references (`ux-patterns-and-gestures.md`, `design-tokens-and-audit.md`, `modular-ui-architecture.md`). Also reviewed the linked Compose state/resilience guidance and the repository operating protocol.
+
+**Files changed:**
+- `app/src/main/java/com/example/musicplayer/ui/playlists/PlaylistsScreen.kt`
+- `app/src/main/java/com/example/musicplayer/ui/playlists/PlaylistViewModel.kt`
+- `app/src/main/java/com/example/musicplayer/ui/dynamicplaylists/DynamicPlaylistViewModel.kt`
+- `app/src/main/java/com/example/musicplayer/ui/videos/VideosViewModel.kt`
+- `app/src/main/java/com/example/musicplayer/ui/songs/SongsScreen.kt`
+- `app/src/main/java/com/example/musicplayer/data/local/entity/MediaItemEntity.kt`
+- `app/src/main/java/com/example/musicplayer/data/local/entity/PlaylistEntity.kt`
+- `app/src/main/java/com/example/musicplayer/data/local/dao/PlaylistDao.kt`
+- `app/src/main/java/com/example/musicplayer/data/local/dao/DynamicPlaylistDao.kt`
+- `app/src/main/java/com/example/musicplayer/data/local/StorageScanner.kt`
+- `app/src/main/java/com/example/musicplayer/data/local/MediaLibraryRepository.kt`
+- `app/src/main/java/com/example/musicplayer/data/local/AppDatabase.kt`
+- `app/src/test/java/com/example/musicplayer/ui/playlists/PlaylistSortTest.kt`
+- `app/src/test/java/com/example/musicplayer/ui/videos/VideosSortTest.kt`
+- `app/src/androidTest/java/com/example/musicplayer/data/local/AppDatabaseMigrationTest.kt`
+- `ARCHITECTURE.md`, `CHANGELOG_AGENT.md`, `CONTEXT.md`, `SHARED.md`, `TASKS.md`
+
+**Summary:**
+- Local and remote playlist cards now render up to four real media-artwork tiles, in saved/source order, with a safe placeholder when none exists. Remote artwork is derived only from downloaded active entries.
+- Remote playlist overflow actions now open the playlist, sync when dynamic sync is enabled and no sync is active, toggle dynamic sync, and request deletion. Local/remote single and bulk deletes confirm scope and consequences; local bulk deletion is transactional.
+- Added a visible Select items entry, checked selection controls, select-all, tab-scoped selection, Back/Close exit, and snackbar feedback for local playlist mutations.
+- Added Room v3→v4 migration for nullable video dimensions, `video_metadata_attempted`, and playlist `updated_at`. Existing playlist timestamps are backfilled from `created_at`; rename, membership changes, and reorder update the modified timestamp.
+- Existing indexed videos with no metadata-attempt flag are re-read once on the next eligible scan. Failed/unsupported extraction is marked attempted to avoid repeated expensive extraction on every scan.
+- Added Resolution sort by pixel area, deterministic title tie-breaks, and null-last behavior for both directions; available resolution is shown on video rows. Last Modified sort now uses persisted `updatedAt`.
+- Added unit/instrumentation regression coverage for resolution sorting, modified-time sorting, artwork query ordering, playlist timestamp updates, and migration data preservation.
+
+**Validation:** Source and documentation were reviewed through the GitHub diff. No local Gradle build or instrumentation execution was performed. An automatic push-triggered workflow run #47118766787 completed successfully on intermediate commit `fc1ef0d2f5fa517e70b3d1a00508e54495461544`; that run predates the final follow-up fixes (preference error handling, Room default alignment, and final selection/delete behavior) and is **not** accepted as final verification. No manual workflow dispatch has been issued. The final hosted CI run is intentionally deferred until this implementation and documentation are complete.
+
+**Not run / limitations:** No local Gradle build, emulator, physical-device test, TalkBack test, or connected instrumentation test. The final generated Room schema v4 snapshot has not yet been retrieved/reviewed. Browse Date Modified remains an approximation based on date-added metadata; folder-container selection and remote playlist-detail track selection are outside UIX-08.
+
+**Next agent should:** Verify the current branch head, run the final Android CI once, inspect and commit `app/schemas/com.example.musicplayer.data.local.AppDatabase/4.json` from the CI artifact, then append the exact CI result and release the UIX-08 lock in `SHARED.md`.
