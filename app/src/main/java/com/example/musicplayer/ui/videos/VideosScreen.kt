@@ -225,7 +225,6 @@ fun VideosScreen(
                     selectedIds = selectedVideoIds,
                     onToggleSelection = { id -> selectedVideoIds = if (id in selectedVideoIds) selectedVideoIds - id else selectedVideoIds + id },
                     onLongPressSelection = { id -> isSelectionMode = true; selectedVideoIds = selectedVideoIds + id },
-                    onToggleSelection = { id -> selectedVideoIds = if (id in selectedVideoIds) selectedVideoIds - id else selectedVideoIds + id },
                 )
             }
         }
