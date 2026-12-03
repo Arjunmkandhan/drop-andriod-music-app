@@ -339,6 +339,7 @@ fun LibraryTracksList(
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun SongRow(
     track: MediaItemModel,
     isCurrent: Boolean,
