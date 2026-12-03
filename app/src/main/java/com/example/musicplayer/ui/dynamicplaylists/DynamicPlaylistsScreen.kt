@@ -71,7 +71,7 @@ import com.example.musicplayer.download.DynamicPlaylistArchiveStats
 import com.example.musicplayer.download.DynamicPlaylistFolderAvailability
 import com.example.musicplayer.download.DynamicPlaylistIntegrityReport
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun DynamicPlaylistsScreen(
     viewModel: DynamicPlaylistViewModel,
@@ -88,6 +88,7 @@ fun DynamicPlaylistsScreen(
     var selectedPlaylistIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
+    BackHandler(enabled = selectionMode) { selectionMode = false; selectedPlaylistIds = emptySet() }
 
     LaunchedEffect(message) {
         val current = message ?: return@LaunchedEffect
@@ -106,12 +107,6 @@ fun DynamicPlaylistsScreen(
                     }
                 },
                 actions = {
-                    if (playlists.isNotEmpty()) {
-                        TextButton(onClick = {
-                            selectionMode = !selectionMode
-                            selectedPlaylistIds = emptySet()
-                        }) { Text(if (selectionMode) "Cancel" else "Select") }
-                    }
                     IconButton(onClick = { showImport = true }) {
                         Icon(Icons.Rounded.Link, contentDescription = "Import remote playlist")
                     }
@@ -184,6 +179,7 @@ fun DynamicPlaylistsScreen(
                             } else selectedPlaylistIds + playlist.playlistId
                         },
                         onClick = { onPlaylistClick(playlist.playlistId) },
+                        onLongPressSelection = { selectionMode = true; selectedPlaylistIds = selectedPlaylistIds + playlist.playlistId },
                     )
                 }
             }
@@ -232,6 +228,7 @@ fun DynamicPlaylistsScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DynamicPlaylistCard(
     playlist: DynamicPlaylistEntity,
@@ -240,13 +237,17 @@ private fun DynamicPlaylistCard(
     selected: Boolean,
     onToggleSelection: () -> Unit,
     onClick: () -> Unit,
+    onLongPressSelection: () -> Unit,
 ) {
+    val haptic = LocalHapticFeedback.current
     Card(
-        onClick = { if (selectionMode) onToggleSelection() else onClick() },
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(16.dp).combinedClickable(
+            onClick = { if (selectionMode) onToggleSelection() else onClick() },
+            onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongPressSelection() },
+        ), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(playlist.displayName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (selectionMode) {
