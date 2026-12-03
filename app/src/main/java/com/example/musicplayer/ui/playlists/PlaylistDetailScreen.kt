@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -35,6 +38,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -56,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.example.musicplayer.data.local.entity.MediaItemModel
 import com.example.musicplayer.ui.components.LocalMediaArtwork
+import com.example.musicplayer.ui.components.FastScroller
 import com.example.musicplayer.ui.components.formatDurationMs
 
 /**
@@ -63,6 +68,8 @@ import com.example.musicplayer.ui.components.formatDurationMs
  * Dragged changes commit atomically to Room via [PlaylistViewModel.reorderTracks] and sync live
  * with the active Media3 queue.
  */
+enum class PlaylistSortOrder(val label: String) { CUSTOM("Custom"), TITLE("Title"), ARTIST("Artist"), DURATION("Duration"), RECENT("Recent"), SIZE("Size") }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaylistDetailScreen(
@@ -84,6 +91,18 @@ fun PlaylistDetailScreen(
     var isSelectionMode by remember { mutableStateOf(false) }
     var selectedTrackIds by remember(playlistId) { mutableStateOf<Set<Long>>(emptySet()) }
     var showBulkRemoveConfirmation by remember { mutableStateOf(false) }
+    var sortOrder by remember(playlistId) { mutableStateOf(PlaylistSortOrder.CUSTOM) }
+    val playlistListState = rememberLazyListState()
+    val displayedTracks = remember(localTracks, sortOrder) {
+        when (sortOrder) {
+            PlaylistSortOrder.CUSTOM -> localTracks
+            PlaylistSortOrder.TITLE -> localTracks.sortedBy { it.title.lowercase() }
+            PlaylistSortOrder.ARTIST -> localTracks.sortedBy { it.artist.lowercase() }
+            PlaylistSortOrder.DURATION -> localTracks.sortedByDescending { it.durationMs }
+            PlaylistSortOrder.RECENT -> localTracks.sortedByDescending { it.dateAddedSec }
+            PlaylistSortOrder.SIZE -> localTracks.sortedByDescending { it.sizeBytes }
+        }
+    }
 
     LaunchedEffect(dbTracks) {
         selectedTrackIds = selectedTrackIds.intersect(dbTracks.map { it.id }.toSet())
@@ -178,6 +197,15 @@ fun PlaylistDetailScreen(
             }
         }
 
+        if (localTracks.isNotEmpty() && !isSelectionMode) {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(PlaylistSortOrder.entries.size) { index ->
+                    val order = PlaylistSortOrder.entries[index]
+                    FilterChip(selected = sortOrder == order, onClick = { sortOrder = order }, label = { Text(order.label) })
+                }
+            }
+        }
+
         if (localTracks.isEmpty()) {
             Box(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
@@ -190,13 +218,15 @@ fun PlaylistDetailScreen(
                 )
             }
         } else {
+            Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
+                state = playlistListState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 itemsIndexed(
-                    items = localTracks,
+                    items = displayedTracks,
                     key = { _, item -> item.id },
                 ) { index, track ->
                     val isDragging = index == draggingIndex
@@ -210,9 +240,9 @@ fun PlaylistDetailScreen(
                             selectedTrackIds = if (track.id in selectedTrackIds) selectedTrackIds - track.id
                             else selectedTrackIds + track.id
                         },
-                        onPlay = { viewModel.playPlaylist(playlistId, localTracks, index, shuffle = false) },
+                        onPlay = { viewModel.playPlaylist(playlistId, displayedTracks, index, shuffle = false) },
                         onRemove = { viewModel.removeTrackFromPlaylist(playlistId, track.id) },
-                        dragModifier = Modifier.pointerInput(track.id) {
+                        dragModifier = if (sortOrder == PlaylistSortOrder.CUSTOM) Modifier.pointerInput(track.id) {
                             detectVerticalDragGestures(
                                 onDragStart = {
                                     draggingIndex = localTracks.indexOfFirst { it.id == track.id }
@@ -263,6 +293,8 @@ fun PlaylistDetailScreen(
                         }.takeIf { !isSelectionMode } ?: Modifier,
                     )
                 }
+            }
+            FastScroller(listState = playlistListState, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 2.dp, top = 8.dp, bottom = 8.dp))
             }
         }
         }
