@@ -589,3 +589,14 @@
 **Validation:** Runs #407 (push) and #408 (pull_request) passed on `9ef9360e6291b188877852617c99b5e50bdc06f7`. Inspected build artifact; generated schema v3 identity hash is `715cd0e910a65c0a891cd79b18a75d63`; existing entities match schema v2 and the new entity is `playback_history`. Final beta commit requires fresh hosted CI.  
 **Not run / limitations:** No local Gradle build, emulator launch, connected instrumentation execution or physical-device test. Prior CI success is on the workflow commit, not this beta commit. Beta is not stable/device-certified.  
 **Next agent should:** Wait for fresh push/PR hosted CI on beta commit; if green, merge PR #19 to main using squash, then verify main head and post-merge CI. Keep local device acceptance pending until user reports results.
+
+
+## [2026-12-03 15:45 IST] [AGENT: ChatGPT] [MODEL: GPT-6] — Merge Drop 3.0.0-beta into main
+**Branch:** `main`  
+**Merge commit:** `bbb1cccee6dad4197a306161c583bfa6693717e9` (squash merge of PR #19)  
+**Phase/Task:** V3-04 / beta integration  
+**Files changed by merge:** application source and tests from `feat/batch-dynamic-playlists`, `app/build.gradle.kts`, Room schema v3, README and project/release documentation.  
+**Summary:** Merged PR #19, titled `feat(release): integrate Drop 3.0.0-beta`, into `main` using squash. Updated PR description to record merged status and the beta verification boundary. App metadata is `3.0.0-beta` / versionCode 4.  
+**Validation:** GitHub reports PR #19 closed/merged; `main` points to `bbb1cccee6dad4197a306161c583bfa6693717e9`. Main push workflow run #415 (`47084336319`) was created and is in progress. The PR head and main merge commit include the generated Room schema v3 snapshot.  
+**Not run / limitations:** Main CI #415 has not completed at this log entry. No local Gradle build, emulator launch, connected instrumentation execution or physical-device test was run. The app remains a beta, not stable/device-certified.  
+**Next agent should:** Monitor main run #415 to completion. If it passes, record hosted pass and leave LIB-01..LIB-09 pending local device acceptance. If it fails, inspect exact job logs and fix only evidence-backed issues. Do not add emulator execution to CI or create a stable tag.

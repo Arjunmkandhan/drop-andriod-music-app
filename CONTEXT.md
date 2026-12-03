@@ -148,3 +148,8 @@ REL-001 remains intentionally unchanged. Do not change it unless the user later 
 - Hosted CI runs JVM tests, lint, debug/release APK assembly, Room/serialization alignment and instrumentation APK compilation only; it does not boot emulators or execute connected tests.
 - Runs #407/#408 passed on prior workflow commit `9ef9360e6291b188877852617c99b5e50bdc06f7`; fresh CI is required for the final beta commit.
 - User authorized merging this branch to `main` as a beta despite local device acceptance remaining pending. Do not call this stable or device-verified; no stable tag/release is created here.
+
+
+## Main integration status — 2026-12-03
+
+Drop `3.0.0-beta` (versionCode 4) is now integrated into `main` by PR #19 squash merge `bbb1cccee6dad4197a306161c583bfa6693717e9`. Main hosted CI run #415 is pending. Local emulator/physical-device acceptance and provider end-to-end testing remain user-owned and pending; this is a beta integration only.

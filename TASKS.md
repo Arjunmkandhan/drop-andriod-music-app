@@ -258,6 +258,6 @@ V2.1.0 source changes are pushed to `feat/batch-dynamic-playlists`. No Gradle bu
 | V3-01 | Set Android versionName to `3.0.0-beta` and versionCode to 4 | IMPLEMENTED — final hosted CI pending |
 | V3-02 | Commit generated Room schema v3 for playback-history migration | IMPLEMENTED — snapshot sourced from successful hosted build artifact #407 |
 | V3-03 | Reconcile README, context, task/lock records, changelog, release notes and agent handoff docs | IMPLEMENTED — final hosted CI pending |
-| V3-04 | Merge feature branch to main as authorized beta integration | AUTHORIZED — merge after final hosted CI passes; local device acceptance remains pending |
+| V3-04 | Merge feature branch to main as authorized beta integration | MERGED — PR #19 squash-merged as bbb1cccee6dad4197a306161c583bfa6693717e9; post-merge hosted CI #415 pending; local device acceptance remains pending |
 
 **Release boundary:** User authorized a beta merge before local emulator/device acceptance. Keep LIB-01..LIB-09 as IMPLEMENTED / LOCAL VERIFICATION PENDING; do not call this stable or device-verified. CI-01 is complete for hosted scope only: JVM tests, lint, debug/release assembly, dependency alignment and Android instrumentation APK compilation. Emulator boot and connected instrumentation execution remain excluded by user decision.

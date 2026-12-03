@@ -115,3 +115,11 @@
 - Updated README, CONTEXT, TASKS, SHARED and LOGS; dedicated beta release notes added. Historical v2 release notes and static audit snapshots remain archival.
 - Hosted CI runs #407/#408 passed on prior workflow commit `9ef9360e6291b188877852617c99b5e50bdc06f7`; fresh CI is required for final beta commit.
 - User authorized merge to main as beta. Local emulator/physical-device acceptance remains pending; no stable release/tag is created.
+
+
+## Drop 3.0.0-beta merged to main — 2026-12-03
+
+- PR #19 squash-merged into `main` as `bbb1cccee6dad4197a306161c583bfa6693717e9`.
+- Main push CI run #415 (`47084336319`) is pending. It covers hosted JVM/build checks and instrumentation APK compilation, not emulator execution.
+- App version is `3.0.0-beta` / versionCode 4; Room schema v3 is included.
+- Local emulator/device/provider end-to-end acceptance remains pending with the user. This merge is beta integration only, not stable release certification.

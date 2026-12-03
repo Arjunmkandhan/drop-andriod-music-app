@@ -32,3 +32,8 @@ Hosted CI runs JVM unit tests, lint, debug/release APK builds, Room/serializatio
 The user will install the APK and perform emulator/device testing locally. Verify first launch and Room upgrade from v2, storage permissions/scanning, playback/queue behavior, remote playlist import/sync/download/retry/cancel/archive flows, playback history and navigation. Report defects before considering a stable release.
 
 **This beta merge is not a stable release certification. No stable tag or public distribution is implied.**
+
+
+## Integration status — 2026-12-03
+
+PR #19 was squash-merged into `main` as commit `bbb1cccee6dad4197a306161c583bfa6693717e9`. Main-branch hosted CI run #415 is pending. The user authorized this beta merge before local emulator/device acceptance; those checks remain outstanding. Do not treat the merge as stable-release certification.
