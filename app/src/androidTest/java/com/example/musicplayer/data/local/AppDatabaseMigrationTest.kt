@@ -220,6 +220,57 @@ class AppDatabaseMigrationTest {
     }
 
     @Test
+    fun remotePlaylistArtworkPreviewUsesOnlyDownloadedActiveEntries() = runBlocking {
+        val dynamicDao = database.dynamicPlaylistDao()
+        val mediaDao = database.mediaDao()
+        val now = System.currentTimeMillis()
+        val playlistId = dynamicDao.insertPlaylist(
+            DynamicPlaylistEntity(
+                provider = SourceProvider.SPOTIFY,
+                remotePlaylistId = "artwork-remote",
+                canonicalUrl = "https://open.spotify.com/playlist/artwork-remote",
+                displayName = "Remote Artwork",
+                directoryPath = "/Music/MusicPlayer2/Remote Artwork",
+                orderedEnabled = true,
+                dynamicSyncEnabled = false,
+                createdAt = now,
+                updatedAt = now,
+                lastSuccessfulSyncAt = null,
+            ),
+        )
+        val mediaIds = (1..5).map { index ->
+            mediaDao.upsert(
+                MediaItemEntity(
+                    filePath = "/Music/remote-art-$index.mp3",
+                    folderPath = "/Music",
+                    title = "Remote $index",
+                    artist = "Artist",
+                    album = "Album",
+                    durationMs = 1000,
+                    sizeBytes = 100,
+                    dateAddedSec = index.toLong(),
+                    mediaType = MediaType.AUDIO,
+                ),
+            )
+        }
+        mediaIds.forEachIndexed { index, mediaId ->
+            dynamicDao.insertEntry(
+                occurrence(playlistId, "remote-art-$index", index, index, mediaId, now),
+            )
+        }
+        dynamicDao.insertEntry(
+            occurrence(playlistId, "not-downloaded", 6, 6, null, now),
+        )
+
+        val artwork = dynamicDao.observePlaylistArtwork().first()
+        assertEquals(4, artwork.size)
+        assertEquals(
+            (1..4).map { "/Music/remote-art-$it.mp3" },
+            artwork.map { it.filePath },
+        )
+    }
+
+    @Test
     fun playbackHistoryDaoRecordsAndClearsSnapshots() = runBlocking {
         val dao = database.playbackHistoryDao()
         dao.recordPlayback(
