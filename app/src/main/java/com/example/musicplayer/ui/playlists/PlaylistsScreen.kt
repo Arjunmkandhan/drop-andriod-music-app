@@ -40,6 +40,7 @@ import com.example.musicplayer.data.local.entity.PlaylistModel
 import com.example.musicplayer.ui.dynamicplaylists.DynamicPlaylistViewModel
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntity
 import com.example.musicplayer.ui.dynamicplaylists.PlaylistPreviewState
+import com.example.musicplayer.data.source.isImportable
 import com.example.musicplayer.ui.components.SortChipBar
 
 /** Unified local/remote playlists destination. */
@@ -285,7 +286,7 @@ fun PlaylistsScreen(
                     importPreview.message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     importPreview.manifest?.let { manifest ->
                         Text(
-                            "${manifest.title} • ${manifest.tracks.size} tracks",
+                            "${manifest.metadata.title} • ${manifest.tracks.size} tracks",
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
