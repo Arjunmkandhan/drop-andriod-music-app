@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import com.example.musicplayer.data.local.entity.MediaItemEntity
 import com.example.musicplayer.data.local.entity.PlaylistEntity
 import com.example.musicplayer.data.local.entity.PlaylistModel
+import com.example.musicplayer.data.local.entity.PlaylistArtworkItem
 import com.example.musicplayer.data.local.entity.PlaylistTrackCrossRef
 import kotlinx.coroutines.flow.Flow
 
@@ -16,7 +17,8 @@ import kotlinx.coroutines.flow.Flow
 interface PlaylistDao {
     @Query(
         "SELECT playlists.playlist_id AS playlistId, playlists.name AS name, " +
-            "COUNT(playlist_tracks.media_id) AS trackCount, playlists.created_at AS createdAt " +
+            "COUNT(playlist_tracks.media_id) AS trackCount, playlists.created_at AS createdAt, " +
+            "playlists.updated_at AS updatedAt " +
             "FROM playlists LEFT JOIN playlist_tracks " +
             "ON playlists.playlist_id = playlist_tracks.playlist_id " +
             "GROUP BY playlists.playlist_id ORDER BY playlists.created_at DESC",
@@ -29,8 +31,8 @@ interface PlaylistDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun create(playlist: PlaylistEntity): Long
 
-    @Query("UPDATE playlists SET name = :name WHERE playlist_id = :playlistId")
-    suspend fun rename(playlistId: Long, name: String)
+    @Query("UPDATE playlists SET name = :name, updated_at = :updatedAt WHERE playlist_id = :playlistId")
+    suspend fun rename(playlistId: Long, name: String, updatedAt: Long)
 
     @Query("DELETE FROM playlists WHERE playlist_id = :playlistId")
     suspend fun delete(playlistId: Long)
@@ -50,10 +52,32 @@ interface PlaylistDao {
     suspend fun removeTrack(playlistId: Long, mediaId: Long)
 
     @Query("DELETE FROM playlist_tracks WHERE playlist_id = :playlistId AND media_id IN (:mediaIds)")
-    suspend fun removeTracks(playlistId: Long, mediaIds: List<Long>): Int
+    suspend fun deleteTrackRows(playlistId: Long, mediaIds: List<Long>): Int
+
+    @Transaction
+    suspend fun removeTracks(playlistId: Long, mediaIds: List<Long>): Int {
+        val removed = deleteTrackRows(playlistId, mediaIds)
+        if (removed > 0) touchPlaylist(playlistId, System.currentTimeMillis() / 1_000L)
+        return removed
+    }
+
+    @Query("UPDATE playlists SET updated_at = :updatedAt WHERE playlist_id = :playlistId")
+    suspend fun touchPlaylist(playlistId: Long, updatedAt: Long)
 
     @Query("SELECT media_id FROM playlist_tracks WHERE playlist_id = :playlistId ORDER BY position ASC")
     suspend fun getTrackIds(playlistId: Long): List<Long>
+
+    @Query(
+        "SELECT playlist_tracks.playlist_id AS playlistId, media_items.file_path AS filePath, " +
+            "media_items.media_type AS mediaType FROM playlist_tracks " +
+            "INNER JOIN media_items ON media_items.media_id = playlist_tracks.media_id " +
+            "WHERE playlist_tracks.position IN (" +
+            "SELECT candidate.position FROM playlist_tracks AS candidate " +
+            "WHERE candidate.playlist_id = playlist_tracks.playlist_id " +
+            "ORDER BY candidate.position ASC, candidate.media_id ASC LIMIT 4) " +
+            "ORDER BY playlist_tracks.playlist_id ASC, playlist_tracks.position ASC, media_items.media_id ASC",
+    )
+    fun observePlaylistArtwork(): Flow<List<PlaylistArtworkItem>>
 
     @Query("SELECT COALESCE(MAX(position), -1) + 1 FROM playlist_tracks WHERE playlist_id = :playlistId")
     suspend fun nextTrackPosition(playlistId: Long): Int
@@ -65,14 +89,17 @@ interface PlaylistDao {
     suspend fun updateTrackPosition(playlistId: Long, mediaId: Long, position: Int)
 
     @Transaction
-    suspend fun addTrackAtEnd(playlistId: Long, mediaId: Long): Boolean =
-        addTrack(
+    suspend fun addTrackAtEnd(playlistId: Long, mediaId: Long): Boolean {
+        val inserted = addTrack(
             PlaylistTrackCrossRef(
                 playlistId = playlistId,
                 mediaId = mediaId,
                 position = nextTrackPosition(playlistId),
             ),
         ) != -1L
+        if (inserted) touchPlaylist(playlistId, System.currentTimeMillis() / 1_000L)
+        return inserted
+    }
 
     /** Atomically appends a de-duplicated bulk selection without changing existing positions. */
     @Transaction
@@ -85,6 +112,7 @@ interface PlaylistDao {
                 position++
             }
         }
+        if (inserted > 0) touchPlaylist(playlistId, System.currentTimeMillis() / 1_000L)
         return inserted
     }
 
@@ -96,6 +124,7 @@ interface PlaylistDao {
         orderedMediaIds.forEachIndexed { index, mediaId ->
             updateTrackPosition(playlistId, mediaId, index)
         }
+        touchPlaylist(playlistId, System.currentTimeMillis() / 1_000L)
         return true
     }
 }
