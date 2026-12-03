@@ -35,7 +35,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.musicplayer.data.local.entity.PlaylistModel
 import com.example.musicplayer.data.local.entity.PlaylistArtworkItem
@@ -229,9 +228,10 @@ fun PlaylistsScreen(
                             items(displayedLocal, key = { it.playlistId }) { playlist ->
                                 LocalPlaylistRow(
                                     playlist = playlist,
+                                    artwork = localArtwork[playlist.playlistId].orEmpty(),
                                     onClick = { onPlaylistClick(playlist.playlistId) },
                                     onRename = { renameTarget = playlist },
-                                    onDelete = { viewModel.deletePlaylist(playlist.playlistId) },
+                                    onDelete = { deleteRequest = PlaylistDeleteRequest(false, setOf(playlist.playlistId), listOf(playlist.name)) },
                                     selectionMode = selecting,
                                     isSelected = playlist.playlistId in selectedLocalIds,
                                     onToggleSelection = { selectedLocalIds = if (playlist.playlistId in selectedLocalIds) selectedLocalIds - playlist.playlistId else selectedLocalIds + playlist.playlistId },
@@ -429,6 +429,7 @@ private fun PlaylistArtworkMosaic(
 private fun RemotePlaylistActionsMenu(
     playlist: DynamicPlaylistEntity,
     syncingIds: Set<Long>,
+    onOpen: (Long) -> Unit,
     onSync: (Long) -> Unit,
     onToggleDynamicSync: (DynamicPlaylistEntity) -> Unit,
     onDelete: (DynamicPlaylistEntity) -> Unit,
@@ -441,7 +442,7 @@ private fun RemotePlaylistActionsMenu(
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
                 text = { Text("Open playlist") },
-                onClick = { expanded = false },
+                onClick = { expanded = false; onOpen(playlist.playlistId) },
             )
             DropdownMenuItem(
                 text = { Text(if (playlist.playlistId in syncingIds) "Syncing…" else "Sync now") },
@@ -593,7 +594,7 @@ private fun RemotePlaylistList(
                             Spacer(Modifier.height(10.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(playlist.displayName, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (!selectionMode) RemotePlaylistActionsMenu(playlist, syncingIds, onSync, onToggleDynamicSync, onDelete)
+                                if (!selectionMode) RemotePlaylistActionsMenu(playlist, syncingIds, onClick, onSync, onToggleDynamicSync, onDelete)
                                 else Checkbox(checked = playlist.playlistId in selectedIds, onCheckedChange = { onToggleSelection(playlist.playlistId) })
                             }
                             Text("${playlist.provider.name} • ${if (playlist.dynamicSyncEnabled) "Dynamic sync" else "Manual sync"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
