@@ -641,3 +641,28 @@
 **File changed:** `app/src/main/java/com/example/musicplayer/ui/components/FullPlayerSheet.kt`  
 **Fix:** Removed the surplus closing brace at former line 351, which appeared after the `FullPlayerSheet` composable had already been closed and before the top-level `QueueItemRow` composable.  
 **Validation:** Confirmed the exact extra brace in the source and removed only that line. No Gradle build, tests, CI, emulator or device checks were run, consistent with the user's instruction. The fix is therefore not build-verified.  
+
+
+## [2026-12-03] [AGENT: ChatGPT] [MODEL: GPT-6] — UIX hosted CI, compile fixes and monitoring
+**Branch:** `fix/-ui-design`  
+**Validated head:** `70af85162979fb4d4886f0097e05eb806f1ceb05`  
+**Workflow:** [Android CI run #47109699423](https://github.com/Arjunmkandhan/drop-andriod-music-app/actions/runs/47109699423) — **SUCCESS**.  
+**Initial run:** #47109030205 failed at Kotlin compilation. The first compiler output exposed:
+- Incorrect `graphicsLayer` import in `SortChipBar.kt`.
+- Duplicate `@OptIn(ExperimentalFoundationApi::class)` on `DynamicPlaylistCard`.
+- Missing `BackHandler` import in `VideosScreen.kt`.
+- Incorrect `DynamicPlaylistEntity` package and property references in `PlaylistsScreen.kt`; remote entity exposes `provider` and no `trackCount`.
+- Invalid nullable StateFlow fallbacks, missing local `PlaylistNameDialog`, and a call to nonexistent `importPlaylist`.
+
+**Source fixes committed:**
+- `b3be3bbaef0a7e5cb45ecd410845ac2a6826b4ce` — use Compose `graphicsLayer` extension import.
+- `78c24f03fc5d21c6ca77551604a0642b0d8f5240` — remove duplicate opt-in annotation.
+- `4a704629bfda663244bfab986eb1e34f05b5c321` — add Videos `BackHandler` import.
+- `7f3565c254a9303a30fe4d11a63d4f81c44197c2` — align unified Playlists screen with the remote playlist entity and ViewModel API; add playlist-name dialog and preview/import flow.
+- `70af85162979fb4d4886f0097e05eb806f1ceb05` — use manifest metadata title and import `isImportable`.
+
+**Successful workflow checks:** Room/serialization dependency alignment; `:app:testDebugUnitTest`; `:app:lintDebug`; `:app:assembleDebug`; `:app:assembleRelease`; `:app:assembleDebugAndroidTest`. The combined Gradle step and artifact upload both passed.  
+**Artifact:** `android-build-reports`, ID `15720064828`.  
+**Emulator/device:** Not run, as requested. Instrumentation APK was compiled but no emulator was booted and no connected instrumentation tests were executed.  
+**Remaining gaps:** Remote playlist artwork collage and per-item overflow menus; video Resolution sorting (model lacks resolution metadata); true local playlist Last Modified sorting (model lacks updated timestamp). See `TASKS.md`.  
+**Handoff:** Hosted CI is green. User owns local install, emulator/device acceptance and UI behavior verification.
