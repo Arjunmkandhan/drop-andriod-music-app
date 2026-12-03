@@ -2,6 +2,7 @@ package com.example.musicplayer.ui.playlists
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.LaunchedEffect
@@ -40,7 +41,7 @@ import com.example.musicplayer.ui.dynamicplaylists.DynamicPlaylistEntity
 import com.example.musicplayer.ui.components.SortChipBar
 
 /** Unified local/remote playlists destination. */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun PlaylistsScreen(
     viewModel: PlaylistViewModel,
@@ -286,6 +287,7 @@ private fun EmptyPlaylistState(onCreate: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LocalPlaylistCard(
     playlist: PlaylistModel,
@@ -333,6 +335,7 @@ private fun LocalPlaylistCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LocalPlaylistRow(
     playlist: PlaylistModel,
@@ -369,6 +372,7 @@ private fun LocalPlaylistRow(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RemotePlaylistList(
     playlists: List<DynamicPlaylistEntity>,
