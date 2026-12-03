@@ -64,7 +64,8 @@ class MediaLibraryRepository(
                     val changed = previous == null ||
                         previous.sizeBytes != candidate.sizeBytes ||
                         previous.dateAddedSec != candidate.dateAddedSec ||
-                        previous.mediaType != candidate.mediaType
+                        previous.mediaType != candidate.mediaType ||
+                        (candidate.mediaType == MediaType.VIDEO && previous.videoMetadataAttempted.not())
                     if (changed) {
                         pending += storageScanner.readMetadata(candidate, previous?.id ?: 0)
                         updatedCount++
