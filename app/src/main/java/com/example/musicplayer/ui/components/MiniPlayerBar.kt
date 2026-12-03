@@ -20,7 +20,6 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.musicplayer.player.PlayerController
+import com.example.musicplayer.ui.components.WavyProgressTrack
 import kotlinx.coroutines.delay
 
 /**
@@ -141,13 +141,13 @@ fun MiniPlayerBar(
                 Spacer(modifier = Modifier.width(2.dp))
             }
 
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.5.dp),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            WavyProgressTrack(
+                progress = progress,
+                isPlaying = isPlaying,
+                modifier = Modifier.fillMaxWidth().height(8.dp),
+                activeColor = MaterialTheme.colorScheme.primary,
+                inactiveColor = MaterialTheme.colorScheme.surfaceVariant,
+                strokeWidth = 2.dp,
             )
         }
     }
