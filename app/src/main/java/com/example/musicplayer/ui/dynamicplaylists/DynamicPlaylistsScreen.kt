@@ -235,7 +235,6 @@ fun DynamicPlaylistsScreen(
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DynamicPlaylistCard(
     playlist: DynamicPlaylistEntity,
