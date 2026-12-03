@@ -721,3 +721,17 @@
 **Not run / limitations:** No local Gradle build, emulator, physical-device, TalkBack, or connected instrumentation execution. Run #47120246454 is a failed intermediate final attempt, not a passing verification. No schema v4 artifact has been accepted yet.
 
 **Next agent should:** Run the hosted Android CI on the corrected final head only after this handoff is committed; if it passes, retrieve and review the generated Room schema v4 artifact, then append the exact result and release the UIX-08 lock.
+
+## [2026-12-03 19:30 IST] [AGENT: ChatGPT] [MODEL: GPT-6] — UIX-08 Room KSP schema-export race correction
+
+**Branch:** `fix/-ui-design`  
+**Implementation commits:** `9c11e28a9313d8279fd2137120eee0ca5691fc1f` (CI serialization), `21665f1619592621f5312f3e9317b7ecd719ef08` (Material API cleanup), `2cf46bb0f2739327647c29ad5e23e0306c302337` (AutoMirrored icon import).  
+**Failed hosted run:** #47120813178 on pre-correction head `6487dc22f9d2d8bc422672a441111b46fcada677`.
+
+**Observed failure:** The CI run passed dependency alignment and Kotlin debug compilation, but `:app:kspReleaseKotlin` failed while decoding Room schema JSON. The error showed a truncated version-4 schema containing only `formatVersion`, `database.version`, and `identityHash`. The debug and release KSP tasks were executing concurrently and writing the same Room schema export path. The checked-in v3 schema is valid; this is a parallel schema-export race, not a malformed checked-in migration snapshot.
+
+**Fix:** Updated `.github/workflows/android-ci.yml` to run the combined Gradle verification with `--no-parallel --max-workers=1`, serializing KSP schema export and the other build tasks. Also replaced the new deprecated list icon reference with `Icons.AutoMirrored.Rounded.ViewList` and the new menu divider with `HorizontalDivider()`.
+
+**Validation:** No final CI has run on these corrections yet. No local Gradle build, emulator, physical-device, TalkBack, or connected instrumentation execution. Schema v4 must be checked from the next successful artifact.
+
+**Next:** Commit the final verification handoff, run hosted CI on that exact head, inspect the generated v4 schema JSON, and record the result. If KSP still fails, inspect the artifact/workspace schema output before changing entity definitions.
