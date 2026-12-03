@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.example.musicplayer.data.local.entity.PlaylistModel
 import com.example.musicplayer.ui.dynamicplaylists.DynamicPlaylistViewModel
 import com.example.musicplayer.ui.dynamicplaylists.DynamicPlaylistEntity
+import com.example.musicplayer.ui.components.SortChipBar
 
 /** Unified local/remote playlists destination. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -57,6 +58,27 @@ fun PlaylistsScreen(
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
     val scope = rememberCoroutineScope()
     var isGrid by remember { mutableStateOf(displayPreferences.getBoolean("grid", true)) }
+    var localSort by remember { mutableStateOf(displayPreferences.getString("local_sort", "NAME") ?: "NAME") }
+    var remoteSort by remember { mutableStateOf(displayPreferences.getString("remote_sort", "NAME") ?: "NAME") }
+    var localDescending by remember { mutableStateOf(displayPreferences.getBoolean("local_desc", false)) }
+    var remoteDescending by remember { mutableStateOf(displayPreferences.getBoolean("remote_desc", false)) }
+    val displayedLocal = remember(localPlaylists, localSort, localDescending) {
+        val sorted = when (localSort) {
+            "TRACK_COUNT" -> localPlaylists.sortedBy { it.trackCount }
+            "RECENT", "LAST_MODIFIED" -> localPlaylists.sortedBy { it.createdAt }
+            else -> localPlaylists.sortedBy { it.name.lowercase() }
+        }
+        if (localDescending) sorted.reversed() else sorted
+    }
+    val displayedRemote = remember(remotePlaylists, remoteSort, remoteDescending) {
+        val sorted = when (remoteSort) {
+            "PLATFORM" -> remotePlaylists.sortedBy { it.sourceProvider.name }
+            "SYNC_STATUS" -> remotePlaylists.sortedBy { it.dynamicSyncEnabled }
+            "RECENT" -> remotePlaylists.sortedBy { it.updatedAt }
+            else -> remotePlaylists.sortedBy { it.displayName.lowercase() }
+        }
+        if (remoteDescending) sorted.reversed() else sorted
+    }
     LaunchedEffect(activeTab) { if (pagerState.currentPage != activeTab) pagerState.animateScrollToPage(activeTab) }
     LaunchedEffect(pagerState.currentPage) { activeTab = pagerState.currentPage }
     var menuExpanded by remember { mutableStateOf(false) }
@@ -102,6 +124,21 @@ fun PlaylistsScreen(
                     Tab(selected = activeTab == 0, onClick = { scope.launch { pagerState.animateScrollToPage(0) } }, text = { Text("Playlists") })
                     Tab(selected = activeTab == 1, onClick = { scope.launch { pagerState.animateScrollToPage(1) } }, text = { Text("Remote playlists") })
                 }
+                SortChipBar(
+                    sectionKey = if (activeTab == 0) "playlists-local" else "playlists-remote",
+                    options = if (activeTab == 0) listOf("NAME" to "Name", "TRACK_COUNT" to "Track Count", "RECENT" to "Recent", "LAST_MODIFIED" to "Last Modified")
+                        else listOf("NAME" to "Name", "PLATFORM" to "Platform", "SYNC_STATUS" to "Sync Status", "RECENT" to "Recent"),
+                    selectedKey = if (activeTab == 0) localSort else remoteSort,
+                    descending = if (activeTab == 0) localDescending else remoteDescending,
+                    onSelect = { key ->
+                        if (activeTab == 0) { localSort = key; displayPreferences.edit().putString("local_sort", key).apply() }
+                        else { remoteSort = key; displayPreferences.edit().putString("remote_sort", key).apply() }
+                    },
+                    onToggleDirection = {
+                        if (activeTab == 0) { localDescending = !localDescending; displayPreferences.edit().putBoolean("local_desc", localDescending).apply() }
+                        else { remoteDescending = !remoteDescending; displayPreferences.edit().putBoolean("remote_desc", remoteDescending).apply() }
+                    },
+                )
             }
         },
         floatingActionButton = {
@@ -122,7 +159,7 @@ fun PlaylistsScreen(
                     onRefresh = viewModel::refreshPlaylists,
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    if (localPlaylists.isEmpty()) {
+                    if (displayedLocal.isEmpty()) {
                         EmptyPlaylistState(onCreate = { showCreate = true })
                     } else if (isGrid) {
                         LazyVerticalGrid(
@@ -131,7 +168,7 @@ fun PlaylistsScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            items(localPlaylists, key = { it.playlistId }) { playlist ->
+                            items(displayedLocal, key = { it.playlistId }) { playlist ->
                                 LocalPlaylistCard(
                                     playlist = playlist,
                                     onClick = { onPlaylistClick(playlist.playlistId) },
@@ -160,7 +197,7 @@ fun PlaylistsScreen(
                         }
                     } else {
                         RemotePlaylistList(
-                            playlists = remotePlaylists,
+                            playlists = displayedRemote,
                             isGrid = isGrid,
                             modifier = Modifier.fillMaxSize(),
                             onClick = onRemotePlaylistClick,
