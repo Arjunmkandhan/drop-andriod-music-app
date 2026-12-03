@@ -77,7 +77,9 @@ fun VideosScreen(
     var isSelectionMode by remember { mutableStateOf(false) }
     var selectedVideoIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var showBulkPlaylistDialog by remember { mutableStateOf(false) }
-    BackHandler(enabled = isSelectionMode) { isSelectionMode = false; selectedVideoIds = emptySet() }
+    BackHandler(enabled = isSelectionMode || state.searchQuery.isNotBlank()) {
+        if (isSelectionMode) { isSelectionMode = false; selectedVideoIds = emptySet() } else viewModel.onSearchQueryChange("")
+    }
     LaunchedEffect(state.videos) { selectedVideoIds = selectedVideoIds.intersect(state.videos.map { it.id }.toSet()) }
 
     LaunchedEffect(state.statusMessage) {
