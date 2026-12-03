@@ -49,7 +49,14 @@ interface PlaylistDao {
     suspend fun addTrack(crossRef: PlaylistTrackCrossRef): Long
 
     @Query("DELETE FROM playlist_tracks WHERE playlist_id = :playlistId AND media_id = :mediaId")
-    suspend fun removeTrack(playlistId: Long, mediaId: Long)
+    suspend fun deleteTrackRow(playlistId: Long, mediaId: Long): Int
+
+    @Transaction
+    suspend fun removeTrack(playlistId: Long, mediaId: Long) {
+        if (deleteTrackRow(playlistId, mediaId) > 0) {
+            touchPlaylist(playlistId, System.currentTimeMillis() / 1_000L)
+        }
+    }
 
     @Query("DELETE FROM playlist_tracks WHERE playlist_id = :playlistId AND media_id IN (:mediaIds)")
     suspend fun deleteTrackRows(playlistId: Long, mediaIds: List<Long>): Int
