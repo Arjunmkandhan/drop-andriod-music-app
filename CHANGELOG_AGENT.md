@@ -100,3 +100,9 @@
 - Added `:app:assembleDebugAndroidTest` so instrumentation test sources still compile and package into a test APK; CI does not boot an emulator or execute connected tests.
 - User owns local app installation and emulator/device testing. LIB-01..LIB-09 remains pending local acceptance; fix any bugs the user reports.
 - Fresh CI verification of the revised workflow is pending.
+
+
+### CI-01 — Hosted workflow run started (2026-12-03)
+- Workflow/docs commit: `9ef9360e6291b188877852617c99b5e50bdc06f7`.
+- Verified the committed workflow contains no emulator runner, API 35/36 matrix, TCG setting, or `connectedDebugAndroidTest`; it does run `:app:assembleDebugAndroidTest` to compile the instrumentation test APK.
+- Push run #407 (`47081055573`) and PR run #408 (`47081065088`) started. Both are still in the hosted JVM/build job; no result is claimed yet.

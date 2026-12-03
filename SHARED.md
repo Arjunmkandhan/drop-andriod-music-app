@@ -20,7 +20,7 @@
 | Module / Package | Assigned Agent | Status | Locked File Paths | Last Updated |
 | :--- | :--- | :--- | :--- | :--- |
 | LIB-01..LIB-09 ordinary library/playlist/player UX (Issue #20) | GPT-6 | `LOCKED — source fixes committed; hosted build checks and user-run local/device verification pending` | `app/src/main/java/com/example/musicplayer/ui/playlists/PlaylistDetailScreen.kt`, `app/src/main/java/com/example/musicplayer/ui/videos/VideosScreen.kt`, ui/songs, ui/playlists, ui/history, FastScroller, navigation, More, player, data/local, focused tests, app/schemas/**/3.json | 2026-12-03 |
-| CI-01 comprehensive Android verification | GPT-6 | `LOCKED — hosted CI excludes emulator execution; JVM/build and androidTest APK compilation verification pending` | `.github/workflows/android-ci.yml`, `VideosScreen.kt`, `TASKS.md`, `SHARED.md`, `LOGS.md`, `CHANGELOG_AGENT.md` | 2026-12-03 |
+| CI-01 comprehensive Android verification | GPT-6 | `LOCKED — hosted CI excludes emulator execution; runs #407/#408 verifying JVM/build and androidTest APK compilation` | `.github/workflows/android-ci.yml`, `VideosScreen.kt`, `TASKS.md`, `SHARED.md`, `LOGS.md`, `CHANGELOG_AGENT.md` | 2026-12-03 |
 | `gradle/` & `AndroidManifest.xml` | Setup / Human | `DONE` | `gradle/libs.versions.toml`, `app/build.gradle.kts`, `AndroidManifest.xml` | 2026-11-21 |
 | Build compatibility setting | Codex | `DONE` | `gradle.properties`, `gradle/libs.versions.toml` | 2026-11-29 |
 | Android storage permissions | Codex | `DONE` | `app/src/main/AndroidManifest.xml` (T-02) | 2026-11-29 |
@@ -235,5 +235,5 @@ BATCH-05 implementation is complete: safe target-folder resolution, portable fil
 - Hosted CI scope: full JVM unit tests, lint, debug/release APK assembly, Room/serialization runtime alignment, and `:app:assembleDebugAndroidTest` (compile the instrumentation test sources and package the test APK only).
 - Explicitly excluded: `reactivecircus/android-emulator-runner`, API 35/36 emulator matrix, `connectedDebugAndroidTest`, emulator boot/TCG settings.
 - CI-01 remains locked until the revised hosted workflow passes. LIB-01..LIB-09 remains locked pending the user's local build/device acceptance and any reported issues.
-- Current branch before this handoff: `feat/batch-dynamic-playlists` at `f4a75f247c5d20b3d630652333e4f7e5c1bb3d7a`; revised workflow/docs commit pending.
+- Current branch before this handoff: `feat/batch-dynamic-playlists` at `f4a75f247c5d20b3d630652333e4f7e5c1bb3d7a`; workflow commit: `9ef9360e6291b188877852617c99b5e50bdc06f7`.
 - Next: inspect fresh push/PR runs for the revised workflow. If hosted checks pass, report that boundary clearly and wait for the user's local emulator/device results; do not start emulator jobs in CI.
