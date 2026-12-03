@@ -510,11 +510,15 @@ private fun LocalPlaylistCard(
                     Text(playlist.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("${playlist.trackCount} tracks", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Box {
-                    IconButton(onClick = { expanded = true }) { Icon(Icons.Rounded.MoreVert, "Playlist options") }
-                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                        DropdownMenuItem(text = { Text("Rename") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { expanded = false; onRename() })
-                        DropdownMenuItem(text = { Text("Delete") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { expanded = false; onDelete() })
+                if (selectionMode) {
+                    Checkbox(checked = isSelected, onCheckedChange = { onToggleSelection() })
+                } else {
+                    Box {
+                        IconButton(onClick = { expanded = true }) { Icon(Icons.Rounded.MoreVert, "Playlist options") }
+                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                            DropdownMenuItem(text = { Text("Rename") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { expanded = false; onRename() })
+                            DropdownMenuItem(text = { Text("Delete") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { expanded = false; onDelete() })
+                        }
                     }
                 }
             }
@@ -548,11 +552,15 @@ private fun LocalPlaylistRow(
             Text(playlist.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("${playlist.trackCount} tracks", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Box {
-            IconButton(onClick = { expanded = true }) { Icon(Icons.Rounded.MoreVert, "Playlist options") }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                DropdownMenuItem(text = { Text("Rename") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { expanded = false; onRename() })
-                DropdownMenuItem(text = { Text("Delete") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { expanded = false; onDelete() })
+        if (selectionMode) {
+            Checkbox(checked = isSelected, onCheckedChange = { onToggleSelection() })
+        } else {
+            Box {
+                IconButton(onClick = { expanded = true }) { Icon(Icons.Rounded.MoreVert, "Playlist options") }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    DropdownMenuItem(text = { Text("Rename") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { expanded = false; onRename() })
+                    DropdownMenuItem(text = { Text("Delete") }, leadingIcon = { Icon(Icons.Rounded.Delete, null) }, onClick = { expanded = false; onDelete() })
+                }
             }
         }
     }
@@ -585,7 +593,6 @@ private fun RemotePlaylistList(
                         shape = RoundedCornerShape(18.dp),
                         color = if (playlist.playlistId in selectedIds) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
                     ) {
-                        var menuExpanded by remember(playlist.playlistId) { mutableStateOf(false) }
                         Column(Modifier.padding(12.dp).combinedClickable(
                             onClick = { if (selectionMode) onToggleSelection(playlist.playlistId) else onClick(playlist.playlistId) },
                             onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongPressSelection(playlist.playlistId) },
@@ -615,7 +622,7 @@ private fun RemotePlaylistList(
                             Text(playlist.displayName, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${playlist.provider.name} • ${if (playlist.dynamicSyncEnabled) "Dynamic sync" else "Manual sync"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        if (!selectionMode) RemotePlaylistActionsMenu(playlist, syncingIds, onSync, onToggleDynamicSync, onDelete)
+                        if (!selectionMode) RemotePlaylistActionsMenu(playlist, syncingIds, onClick, onSync, onToggleDynamicSync, onDelete)
                         else Checkbox(checked = playlist.playlistId in selectedIds, onCheckedChange = { onToggleSelection(playlist.playlistId) })
                     }
                 }
