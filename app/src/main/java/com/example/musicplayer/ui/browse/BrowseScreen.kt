@@ -87,9 +87,10 @@ fun BrowseScreen(
     var isSelectionMode by remember { mutableStateOf(false) }
     var selectedTrackIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var showBulkPlaylistDialog by remember { mutableStateOf(false) }
-    BackHandler(enabled = isSelectionMode || state.selectedFolderPath != null) {
+    BackHandler(enabled = isSelectionMode || state.selectedFolderPath != null || state.searchQuery.isNotBlank()) {
         if (isSelectionMode) { isSelectionMode = false; selectedTrackIds = emptySet() }
-        else viewModel.clearSelectedFolder()
+        else if (state.selectedFolderPath != null) viewModel.clearSelectedFolder()
+        else viewModel.onSearchQueryChange("")
     }
 
     LaunchedEffect(state.folderSongs) { selectedTrackIds = selectedTrackIds.intersect(state.folderSongs.map { it.id }.toSet()) }
