@@ -375,6 +375,93 @@ fun PlaylistsScreen(
     }
 }
 
+private data class PlaylistDeleteRequest(
+    val remote: Boolean,
+    val playlistIds: Set<Long>,
+    val names: List<String>,
+)
+
+@Composable
+private fun PlaylistArtworkMosaic(
+    artwork: List<PlaylistArtworkItem>,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            artwork.isEmpty() -> Icon(
+                Icons.AutoMirrored.Rounded.QueueMusic,
+                contentDescription = null,
+                modifier = Modifier.size(maxWidth * 0.42f),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            artwork.size == 1 -> {
+                val item = artwork.first()
+                LocalMediaArtwork(item.filePath, item.mediaType, maxWidth, cornerRadius = 0.dp)
+            }
+            else -> {
+                val gap = 2.dp
+                val cellSize = (maxWidth - gap) / 2
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                    repeat(2) { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                            repeat(2) { column ->
+                                val item = artwork.getOrNull(row * 2 + column)
+                                if (item == null) {
+                                    Box(Modifier.size(cellSize).background(MaterialTheme.colorScheme.surface))
+                                } else {
+                                    LocalMediaArtwork(item.filePath, item.mediaType, cellSize, cornerRadius = 0.dp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RemotePlaylistActionsMenu(
+    playlist: DynamicPlaylistEntity,
+    syncingIds: Set<Long>,
+    onSync: (Long) -> Unit,
+    onToggleDynamicSync: (DynamicPlaylistEntity) -> Unit,
+    onDelete: (DynamicPlaylistEntity) -> Unit,
+) {
+    var expanded by remember(playlist.playlistId) { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Rounded.MoreVert, contentDescription = "Actions for ${playlist.displayName}")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text("Open playlist") },
+                onClick = { expanded = false },
+            )
+            DropdownMenuItem(
+                text = { Text(if (playlist.playlistId in syncingIds) "Syncing…" else "Sync now") },
+                enabled = playlist.dynamicSyncEnabled && playlist.playlistId !in syncingIds,
+                onClick = { expanded = false; onSync(playlist.playlistId) },
+            )
+            DropdownMenuItem(
+                text = { Text(if (playlist.dynamicSyncEnabled) "Disable dynamic sync" else "Enable dynamic sync") },
+                onClick = { expanded = false; onToggleDynamicSync(playlist) },
+            )
+            Divider()
+            DropdownMenuItem(
+                text = { Text("Delete playlist") },
+                leadingIcon = { Icon(Icons.Rounded.Delete, null) },
+                onClick = { expanded = false; onDelete(playlist) },
+            )
+        }
+    }
+}
+
 @Composable
 private fun EmptyPlaylistState(onCreate: () -> Unit) {
     Column(
@@ -395,6 +482,7 @@ private fun EmptyPlaylistState(onCreate: () -> Unit) {
 @Composable
 private fun LocalPlaylistCard(
     playlist: PlaylistModel,
+    artwork: List<PlaylistArtworkItem> = emptyList(),
     onClick: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
@@ -414,13 +502,7 @@ private fun LocalPlaylistCard(
             onClick = { if (selectionMode) onToggleSelection() else onClick() },
             onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongPressSelection() },
         )) {
-            Box(
-                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.QueueMusic, null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
-            }
+            PlaylistArtworkMosaic(artwork, Modifier.fillMaxWidth().aspectRatio(1f))
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -443,6 +525,7 @@ private fun LocalPlaylistCard(
 @Composable
 private fun LocalPlaylistRow(
     playlist: PlaylistModel,
+    artwork: List<PlaylistArtworkItem> = emptyList(),
     onClick: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
@@ -458,9 +541,7 @@ private fun LocalPlaylistRow(
             .combinedClickable(onClick = { if (selectionMode) onToggleSelection() else onClick() }, onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongPressSelection() }).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(54.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-            Icon(Icons.AutoMirrored.Rounded.QueueMusic, null, tint = MaterialTheme.colorScheme.primary)
-        }
+        PlaylistArtworkMosaic(artwork, Modifier.size(54.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(playlist.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -487,6 +568,11 @@ private fun RemotePlaylistList(
     selectedIds: Set<Long> = emptySet(),
     onToggleSelection: (Long) -> Unit = {},
     onLongPressSelection: (Long) -> Unit = {},
+    artworkByPlaylist: Map<Long, List<PlaylistArtworkItem>> = emptyMap(),
+    syncingIds: Set<Long> = emptySet(),
+    onSync: (Long) -> Unit = {},
+    onToggleDynamicSync: (DynamicPlaylistEntity) -> Unit = {},
+    onDelete: (DynamicPlaylistEntity) -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
     val content: @Composable () -> Unit = {
@@ -498,15 +584,18 @@ private fun RemotePlaylistList(
                         shape = RoundedCornerShape(18.dp),
                         color = if (playlist.playlistId in selectedIds) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
                     ) {
+                        var menuExpanded by remember(playlist.playlistId) { mutableStateOf(false) }
                         Column(Modifier.padding(12.dp).combinedClickable(
                             onClick = { if (selectionMode) onToggleSelection(playlist.playlistId) else onClick(playlist.playlistId) },
                             onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongPressSelection(playlist.playlistId) },
                         )) {
-                            Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                                Icon(Icons.AutoMirrored.Rounded.QueueMusic, null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
-                            }
+                            PlaylistArtworkMosaic(artworkByPlaylist[playlist.playlistId].orEmpty(), Modifier.fillMaxWidth().aspectRatio(1f))
                             Spacer(Modifier.height(10.dp))
-                            Text(playlist.displayName, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(playlist.displayName, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (!selectionMode) RemotePlaylistActionsMenu(playlist, syncingIds, onSync, onToggleDynamicSync, onDelete)
+                                else Checkbox(checked = playlist.playlistId in selectedIds, onCheckedChange = { onToggleSelection(playlist.playlistId) })
+                            }
                             Text("${playlist.provider.name} • ${if (playlist.dynamicSyncEnabled) "Dynamic sync" else "Manual sync"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                         }
                     }
@@ -519,12 +608,14 @@ private fun RemotePlaylistList(
                         onClick = { if (selectionMode) onToggleSelection(playlist.playlistId) else onClick(playlist.playlistId) },
                         onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongPressSelection(playlist.playlistId) },
                     ).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.AutoMirrored.Rounded.QueueMusic, null, modifier = Modifier.size(52.dp), tint = MaterialTheme.colorScheme.primary)
+                        PlaylistArtworkMosaic(artworkByPlaylist[playlist.playlistId].orEmpty(), Modifier.size(52.dp))
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(playlist.displayName, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${playlist.provider.name} • ${if (playlist.dynamicSyncEnabled) "Dynamic sync" else "Manual sync"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                        if (!selectionMode) RemotePlaylistActionsMenu(playlist, syncingIds, onSync, onToggleDynamicSync, onDelete)
+                        else Checkbox(checked = playlist.playlistId in selectedIds, onCheckedChange = { onToggleSelection(playlist.playlistId) })
                     }
                 }
             }
