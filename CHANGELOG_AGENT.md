@@ -134,3 +134,5 @@
 - Added regression coverage for resolution sorting, local Last Modified sorting, local/remote artwork query ordering, playlist modification timestamps, and v3→v4 migration data preservation.
 - **Verification:** Hosted CI intentionally deferred until the end of implementation per user instruction. No local Gradle build, emulator, device, or connected instrumentation execution performed. Room schema v4 snapshot must be collected from the final hosted KSP artifact and reviewed.
 - **Remaining:** Run one final hosted CI on the complete implementation; inspect the generated v4 schema artifact; append exact results and release the UIX-08 lock. Browse Date Modified remains an approximation based on date-added metadata; folder-container selection and remote playlist-detail track selection remain out of scope.
+
+- **Final CI compile correction:** Run #47120246454 exposed a declaration-order error in the new tab-scoped selection reset effect. Moved the effect below its state declarations in commit `c32d75903773be4abb83177248378589b19b2e20`. The run is recorded as failed; a fresh final hosted CI is required on the corrected head. No emulator/device checks were run.
