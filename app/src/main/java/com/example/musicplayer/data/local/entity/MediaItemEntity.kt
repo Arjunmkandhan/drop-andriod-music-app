@@ -46,6 +46,8 @@ data class MediaItemEntity(
     val videoWidthPx: Int? = null,
     @ColumnInfo(name = "video_height_px")
     val videoHeightPx: Int? = null,
+    @ColumnInfo(name = "video_metadata_attempted")
+    val videoMetadataAttempted: Boolean = false,
 )
 
 /** Stable UI/domain representation shared by the library, player, and playlist features. */
