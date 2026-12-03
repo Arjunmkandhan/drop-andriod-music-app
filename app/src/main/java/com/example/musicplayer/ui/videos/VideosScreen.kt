@@ -165,8 +165,7 @@ fun VideosScreen(
                         FilterChip(
                             selected = state.sortOrder == order,
                             onClick = { viewModel.onSortOrderChange(order) },
-                            enabled = order != VideoSortOrder.ARTIST,
-                            label = { Text(if (order == VideoSortOrder.ARTIST) "Artist (audio only)" else order.label) },
+                            label = { Text(order.label) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                 selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -176,6 +175,7 @@ fun VideosScreen(
                 }
 
                 IconButton(
+                    enabled = state.sortOrder != VideoSortOrder.CUSTOM,
                     onClick = viewModel::toggleSortDirection,
                     modifier = Modifier.padding(end = 8.dp),
                 ) {
@@ -228,6 +228,9 @@ fun VideosScreen(
                     onAddToQueue = viewModel::addToQueue,
                     onAddToPlaylist = { video -> videoForPlaylistDialog = video },
                     onScanRequested = viewModel::fullScanLibrary,
+                    scrollToTopEvents = viewModel.scrollToTopRequests,
+                    customReorder = state.sortOrder == VideoSortOrder.CUSTOM,
+                    onMoveCustomItem = viewModel::moveVideo,
                     selectionMode = isSelectionMode,
                     selectedIds = selectedVideoIds,
                     onToggleSelection = { id -> selectedVideoIds = if (id in selectedVideoIds) selectedVideoIds - id else selectedVideoIds + id },

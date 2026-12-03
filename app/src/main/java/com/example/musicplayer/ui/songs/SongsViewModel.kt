@@ -14,6 +14,7 @@ import java.io.File
 import java.util.concurrent.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -48,6 +49,8 @@ class SongsViewModel(
     private val selectedFolderPath = MutableStateFlow<String?>(null)
     private val isScanning = MutableStateFlow(false)
     private val statusMessage = MutableStateFlow<String?>(null)
+    val scrollToTopRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    fun requestScrollToTop() { scrollToTopRequests.tryEmit(Unit) }
 
     @OptIn(FlowPreview::class)
     private val debouncedQuery = searchQuery.debounce(200L)

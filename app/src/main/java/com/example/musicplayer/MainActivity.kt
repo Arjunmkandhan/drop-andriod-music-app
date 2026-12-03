@@ -113,6 +113,7 @@ class MainActivity : ComponentActivity() {
                 )
                 val videosViewModel: VideosViewModel = viewModel(
                     factory = VideosViewModel.factory(
+                        context = applicationContext,
                         mediaRepository = mediaRepository,
                         playlistDao = database.playlistDao(),
                         playerController = playerController,

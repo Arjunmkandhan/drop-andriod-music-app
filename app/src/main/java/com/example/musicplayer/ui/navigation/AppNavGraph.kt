@@ -129,6 +129,14 @@ fun AppNavGraph(
                         NavigationBarItem(
                             selected = selected,
                             onClick = {
+                                val alreadyOnDestination = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                                if (alreadyOnDestination) {
+                                    when (tab) {
+                                        TopTab.SONGS -> songsViewModel.requestScrollToTop()
+                                        TopTab.VIDEOS -> videosViewModel.requestScrollToTop()
+                                        else -> Unit
+                                    }
+                                }
                                 navController.navigate(tab.route) {
                                     popUpTo(navController.graph.findStartDestination().id) {
                                         saveState = true

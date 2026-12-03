@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlinx.coroutines.flow.SharedFlow
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -183,6 +184,7 @@ fun SongsScreen(
                 onAddToQueue = viewModel::addToQueue,
                 onAddToPlaylist = { track -> trackForPlaylistDialog = track },
                 onScanRequested = viewModel::fullScanLibrary,
+                scrollToTopEvents = viewModel.scrollToTopRequests,
                 selectionMode = isSelectionMode,
                 selectedIds = selectedTrackIds,
                 onToggleSelection = { id -> selectedTrackIds = if (id in selectedTrackIds) selectedTrackIds - id else selectedTrackIds + id },
@@ -273,6 +275,9 @@ fun LibraryTracksList(
     onAddToQueue: (MediaItemModel) -> Unit,
     onAddToPlaylist: (MediaItemModel) -> Unit,
     onScanRequested: () -> Unit,
+    scrollToTopEvents: SharedFlow<Unit>? = null,
+    customReorder: Boolean = false,
+    onMoveCustomItem: (Long, Int) -> Unit = { _, _ -> },
     selectionMode: Boolean = false,
     selectedIds: Set<Long> = emptySet(),
     onToggleSelection: (Long) -> Unit = {},
@@ -283,6 +288,7 @@ fun LibraryTracksList(
     }
 
     val listState = rememberLazyListState()
+    LaunchedEffect(scrollToTopEvents) { scrollToTopEvents?.collect { listState.animateScrollToItem(0) } }
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
@@ -306,6 +312,9 @@ fun LibraryTracksList(
                     selectionMode = selectionMode,
                     isSelected = track.id in selectedIds,
                     onToggleSelection = { onToggleSelection(track.id) },
+                    customReorder = customReorder,
+                    onMoveUp = { onMoveCustomItem(track.id, -1) },
+                    onMoveDown = { onMoveCustomItem(track.id, 1) },
                 )
             }
         }
@@ -328,6 +337,9 @@ private fun SongRow(
     selectionMode: Boolean = false,
     isSelected: Boolean = false,
     onToggleSelection: () -> Unit = {},
+    customReorder: Boolean = false,
+    onMoveUp: () -> Unit = {},
+    onMoveDown: () -> Unit = {},
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -407,7 +419,13 @@ private fun SongRow(
             )
         }
 
-        if (!selectionMode) Box {
+        if (!selectionMode && customReorder) {
+            Column {
+                TextButton(onClick = onMoveUp) { Text("↑") }
+                TextButton(onClick = onMoveDown) { Text("↓") }
+            }
+        }
+        if (!selectionMode && !customReorder) Box {
             IconButton(
                 onClick = { menuExpanded = true },
                 modifier = Modifier.size(32.dp),

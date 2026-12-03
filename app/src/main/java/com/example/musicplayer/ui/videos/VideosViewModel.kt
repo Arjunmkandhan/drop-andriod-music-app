@@ -1,5 +1,6 @@
 package com.example.musicplayer.ui.videos
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -20,7 +21,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class VideoSortOrder(val label: String) { RECENT("Recent"), SIZE("Size"), TITLE("Title"), DURATION("Duration") }
+enum class VideoSortOrder(val label: String) { RECENT("Recent"), SIZE("Size"), TITLE("Title"), ARTIST("Artist"), DURATION("Duration"), CUSTOM("Custom") }
 enum class VideoSortDirection(val label: String) {
     ASCENDING("Ascending"), DESCENDING("Descending");
     fun toggled() = if (this == ASCENDING) DESCENDING else ASCENDING
@@ -39,28 +40,53 @@ class VideosViewModel(
     private val mediaRepository: MediaLibraryRepository,
     private val playlistDao: PlaylistDao,
     private val playerController: PlayerController,
+    context: Context,
 ) : ViewModel() {
+    private val customOrderPreferences = context.applicationContext.getSharedPreferences("video_library_order", Context.MODE_PRIVATE)
+    private val customOrderIds = MutableStateFlow(customOrderPreferences.getString("ids", null)?.split(",")?.mapNotNull { it.toLongOrNull() }.orEmpty())
     private val searchQuery = MutableStateFlow("")
     private val sortOrder = MutableStateFlow(VideoSortOrder.RECENT)
     private val sortDirection = MutableStateFlow(VideoSortDirection.DESCENDING)
     private val isScanning = MutableStateFlow(false)
     private val statusMessage = MutableStateFlow<String?>(null)
+    val scrollToTopRequests = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    fun requestScrollToTop() { scrollToTopRequests.tryEmit(Unit) }
 
     @OptIn(FlowPreview::class)
     private val debouncedQuery = searchQuery.debounce(200L)
-    private data class FilterParams(val raw: String, val query: String, val order: VideoSortOrder, val direction: VideoSortDirection)
-    private val filters = combine(searchQuery, debouncedQuery, sortOrder, sortDirection) { raw, query, order, direction ->
-        FilterParams(raw, query, order, direction)
+    private data class FilterParams(val raw: String, val query: String, val order: VideoSortOrder, val direction: VideoSortDirection, val customIds: List<Long>)
+    private val filters = combine(searchQuery, debouncedQuery, sortOrder, sortDirection, customOrderIds) { raw, query, order, direction, customIds ->
+        FilterParams(raw, query, order, direction, customIds)
     }
 
     val uiState: StateFlow<VideosUiState> = combine(mediaRepository.mediaItems, playlistDao.observePlaylists(), filters, isScanning, statusMessage) { allMedia, playlists, params, scanning, message ->
         val videos = allMedia.asSequence().filter { it.mediaType == MediaType.VIDEO }
             .filter { params.query.isBlank() || it.title.contains(params.query.trim(), ignoreCase = true) }.toList()
-        VideosUiState(sortVideos(videos, params.order, params.direction), playlists, params.raw, params.order, params.direction, scanning, message)
+        VideosUiState(sortVideos(videos, params.order, params.direction, params.customIds), playlists, params.raw, params.order, params.direction, scanning, message)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), VideosUiState())
 
     fun onSearchQueryChange(query: String) { searchQuery.value = query }
-    fun onSortOrderChange(order: VideoSortOrder) { sortOrder.value = order }
+    fun onSortOrderChange(order: VideoSortOrder) {
+        if (order == VideoSortOrder.CUSTOM && customOrderIds.value.isEmpty()) {
+            val ids = uiState.value.videos.map { it.id }
+            customOrderIds.value = ids
+            customOrderPreferences.edit().putString("ids", ids.joinToString(",")).apply()
+        }
+        sortOrder.value = order
+    }
+
+    fun moveVideo(mediaId: Long, offset: Int) {
+        if (searchQuery.value.isNotBlank()) return
+        val ids = uiState.value.videos.map { it.id }.toMutableList()
+        val from = ids.indexOf(mediaId)
+        val to = from + offset
+        if (from !in ids.indices || to !in ids.indices) return
+        val moved = ids.removeAt(from)
+        ids.add(to, moved)
+        customOrderIds.value = ids
+        customOrderPreferences.edit().putString("ids", ids.joinToString(",")).apply()
+    }
+
     fun toggleSortDirection() { sortDirection.value = sortDirection.value.toggled() }
     fun clearStatusMessage() { statusMessage.value = null }
     fun quickScanLibrary() = scanLibrary(LibraryScanMode.QUICK)
@@ -110,21 +136,23 @@ class VideosViewModel(
     }
 
     companion object {
-        fun factory(mediaRepository: MediaLibraryRepository, playlistDao: PlaylistDao, playerController: PlayerController): ViewModelProvider.Factory =
+        fun factory(context: Context, mediaRepository: MediaLibraryRepository, playlistDao: PlaylistDao, playerController: PlayerController): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T = VideosViewModel(mediaRepository, playlistDao, playerController) as T
+                override fun <T : ViewModel> create(modelClass: Class<T>): T = VideosViewModel(mediaRepository, playlistDao, playerController, context) as T
             }
     }
 }
 
-internal fun sortVideos(videos: List<MediaItemModel>, order: VideoSortOrder, direction: VideoSortDirection): List<MediaItemModel> {
+internal fun sortVideos(videos: List<MediaItemModel>, order: VideoSortOrder, direction: VideoSortDirection, customOrderIds: List<Long> = emptyList()): List<MediaItemModel> {
+    val customPositions = customOrderIds.withIndex().associate { it.value to it.index }
     val comparator = when (order) {
         VideoSortOrder.RECENT -> compareBy<MediaItemModel> { it.dateAddedSec }
         VideoSortOrder.SIZE -> compareBy<MediaItemModel> { it.sizeBytes }
         VideoSortOrder.TITLE -> compareBy<MediaItemModel, String>(String.CASE_INSENSITIVE_ORDER) { it.title }
         VideoSortOrder.ARTIST -> compareBy<MediaItemModel, String>(String.CASE_INSENSITIVE_ORDER) { it.artist }
         VideoSortOrder.DURATION -> compareBy<MediaItemModel> { it.durationMs }
+        VideoSortOrder.CUSTOM -> compareBy<MediaItemModel> { customPositions[it.id] ?: Int.MAX_VALUE }
     }
-    return if (direction == VideoSortDirection.ASCENDING) videos.sortedWith(comparator) else videos.sortedWith(comparator.reversed())
+    return if (order == VideoSortOrder.CUSTOM) videos.sortedWith(comparator.thenBy { it.title.lowercase() }) else if (direction == VideoSortDirection.ASCENDING) videos.sortedWith(comparator) else videos.sortedWith(comparator.reversed())
 }

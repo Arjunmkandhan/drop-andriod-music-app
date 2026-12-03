@@ -32,6 +32,12 @@ class VideosSortTest {
     )
 
     @Test
+    fun customSortUsesSavedOrderAndAppendsUnknownIdsAlphabetically() {
+        val result = sortVideos(videos, VideoSortOrder.CUSTOM, VideoSortDirection.DESCENDING, listOf(3, 1))
+        assertEquals(listOf(3L, 1L, 2L), result.map { it.id })
+    }
+
+    @Test
     fun recentSortSupportsBothDirections() {
         assertEquals(listOf(2L, 3L, 1L), sortVideos(videos, VideoSortOrder.RECENT, VideoSortDirection.ASCENDING).map { it.id })
         assertEquals(listOf(1L, 3L, 2L), sortVideos(videos, VideoSortOrder.RECENT, VideoSortDirection.DESCENDING).map { it.id })
