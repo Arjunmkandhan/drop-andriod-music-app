@@ -301,7 +301,7 @@ fun PlaylistsScreen(
             confirmButton = {
                 Button(onClick = {
                     if (request.remote) remoteViewModel?.deleteRemotePlaylists(request.playlistIds)
-                    else request.playlistIds.forEach(viewModel::deletePlaylist)
+                    else viewModel.deletePlaylists(request.playlistIds)
                     isSelectionMode = false
                     selectedLocalIds = emptySet()
                     selectedRemoteIds = emptySet()
