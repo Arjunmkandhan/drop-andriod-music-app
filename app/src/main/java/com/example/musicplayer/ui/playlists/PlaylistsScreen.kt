@@ -29,6 +29,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,6 +88,10 @@ fun PlaylistsScreen(
     var showImport by remember { mutableStateOf(false) }
     var importUrl by remember { mutableStateOf("") }
     var renameTarget by remember { mutableStateOf<PlaylistModel?>(null) }
+    var selectedLocalIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var selectedRemoteIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    val selecting = if (activeTab == 0) selectedLocalIds.isNotEmpty() else selectedRemoteIds.isNotEmpty()
+    BackHandler(enabled = selecting) { selectedLocalIds = emptySet(); selectedRemoteIds = emptySet() }
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(remoteMessage) {
@@ -139,6 +145,23 @@ fun PlaylistsScreen(
                         else { remoteDescending = !remoteDescending; displayPreferences.edit().putBoolean("remote_desc", remoteDescending).apply() }
                     },
                 )
+
+                if (selecting) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { selectedLocalIds = emptySet(); selectedRemoteIds = emptySet() }) { Text("Close") }
+                        Text(if (activeTab == 0) "${selectedLocalIds.size} selected" else "${selectedRemoteIds.size} selected")
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = {
+                            if (activeTab == 0) selectedLocalIds = if (selectedLocalIds.size == displayedLocal.size) emptySet() else displayedLocal.map { it.playlistId }.toSet()
+                            else selectedRemoteIds = if (selectedRemoteIds.size == displayedRemote.size) emptySet() else displayedRemote.map { it.playlistId }.toSet()
+                        }) { Text("Select all") }
+                        TextButton(onClick = {
+                            if (activeTab == 0) selectedLocalIds.forEach { viewModel.deletePlaylist(it) }
+                            else remoteViewModel?.deleteRemotePlaylists(selectedRemoteIds)
+                            selectedLocalIds = emptySet(); selectedRemoteIds = emptySet()
+                        }) { Text("Delete") }
+                    }
+                }
             }
         },
         floatingActionButton = {
@@ -174,6 +197,10 @@ fun PlaylistsScreen(
                                     onClick = { onPlaylistClick(playlist.playlistId) },
                                     onRename = { renameTarget = playlist },
                                     onDelete = { viewModel.deletePlaylist(playlist.playlistId) },
+                                    selectionMode = selecting,
+                                    isSelected = playlist.playlistId in selectedLocalIds,
+                                    onToggleSelection = { selectedLocalIds = if (playlist.playlistId in selectedLocalIds) selectedLocalIds - playlist.playlistId else selectedLocalIds + playlist.playlistId },
+                                    onLongPressSelection = { selectedLocalIds = selectedLocalIds + playlist.playlistId },
                                 )
                             }
                         }
@@ -201,6 +228,10 @@ fun PlaylistsScreen(
                             isGrid = isGrid,
                             modifier = Modifier.fillMaxSize(),
                             onClick = onRemotePlaylistClick,
+                            selectionMode = selecting,
+                            selectedIds = selectedRemoteIds,
+                            onToggleSelection = { id -> selectedRemoteIds = if (id in selectedRemoteIds) selectedRemoteIds - id else selectedRemoteIds + id },
+                            onLongPressSelection = { id -> selectedRemoteIds = selectedRemoteIds + id },
                         )
                     }
                 }
@@ -261,15 +292,22 @@ private fun LocalPlaylistCard(
     onClick: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    selectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onToggleSelection: () -> Unit = {},
+    onLongPressSelection: () -> Unit = {},
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        onClick = onClick,
+        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        Column(Modifier.padding(12.dp)) {
+        Column(Modifier.padding(12.dp).combinedClickable(
+            onClick = { if (selectionMode) onToggleSelection() else onClick() },
+            onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongPressSelection() },
+        )) {
             Box(
                 Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
@@ -301,11 +339,16 @@ private fun LocalPlaylistRow(
     onClick: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    selectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onToggleSelection: () -> Unit = {},
+    onLongPressSelection: () -> Unit = {},
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
-            .clickable(onClick = onClick).padding(10.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer)
+            .combinedClickable(onClick = { if (selectionMode) onToggleSelection() else onClick() }, onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongPressSelection() }).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(54.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
@@ -332,7 +375,12 @@ private fun RemotePlaylistList(
     isGrid: Boolean,
     modifier: Modifier = Modifier,
     onClick: (Long) -> Unit,
+    selectionMode: Boolean = false,
+    selectedIds: Set<Long> = emptySet(),
+    onToggleSelection: (Long) -> Unit = {},
+    onLongPressSelection: (Long) -> Unit = {},
 ) {
+    val haptic = LocalHapticFeedback.current
     val content: @Composable () -> Unit = {
         if (isGrid) {
             LazyVerticalGrid(columns = GridCells.Fixed(2), contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -340,10 +388,12 @@ private fun RemotePlaylistList(
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        onClick = { onClick(playlist.playlistId) },
+                        color = if (playlist.playlistId in selectedIds) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
                     ) {
-                        Column(Modifier.padding(12.dp)) {
+                        Column(Modifier.padding(12.dp).combinedClickable(
+                            onClick = { if (selectionMode) onToggleSelection(playlist.playlistId) else onClick(playlist.playlistId) },
+                            onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongPressSelection(playlist.playlistId) },
+                        )) {
                             Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                                 Icon(Icons.AutoMirrored.Rounded.QueueMusic, null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
                             }
@@ -357,7 +407,10 @@ private fun RemotePlaylistList(
         } else {
             LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(playlists, key = { it.playlistId }) { playlist ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable { onClick(playlist.playlistId) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (playlist.playlistId in selectedIds) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer).combinedClickable(
+                        onClick = { if (selectionMode) onToggleSelection(playlist.playlistId) else onClick(playlist.playlistId) },
+                        onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongPressSelection(playlist.playlistId) },
+                    ).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.AutoMirrored.Rounded.QueueMusic, null, modifier = Modifier.size(52.dp), tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
