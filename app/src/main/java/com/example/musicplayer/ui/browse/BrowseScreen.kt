@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,6 +54,7 @@ import com.example.musicplayer.ui.songs.LibraryFoldersList
 import com.example.musicplayer.ui.songs.LibraryTracksList
 import com.example.musicplayer.ui.songs.SortOrder
 import com.example.musicplayer.ui.songs.SongsViewModel
+import com.example.musicplayer.ui.components.SortChipBar
 import java.io.File
 
 /**
@@ -69,6 +71,8 @@ fun BrowseScreen(
     val state by viewModel.uiState.collectAsState()
     val currentPlaying by playerController.currentMediaItem.collectAsState()
     val isPlaying by playerController.isPlaying.collectAsState()
+    val sortPreferences = LocalContext.current.getSharedPreferences("section_sort_preferences", android.content.Context.MODE_PRIVATE)
+    var descending by remember { mutableStateOf(sortPreferences.getBoolean("direction:browse", false)) }
     val snackbarHostState = remember { SnackbarHostState() }
     var trackForPlaylistDialog by remember { mutableStateOf<MediaItemModel?>(null) }
     var isSelectionMode by remember { mutableStateOf(false) }
@@ -164,22 +168,17 @@ fun BrowseScreen(
                 .padding(horizontal = 16.dp, vertical = 6.dp),
         )
 
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(SortOrder.entries) { order ->
-                FilterChip(
-                    selected = state.sortOrder == order,
-                    onClick = { viewModel.onSortOrderChange(order) },
-                    label = { Text(order.label) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
-                )
-            }
-        }
+        SortChipBar(
+            sectionKey = "browse",
+            options = SortOrder.entries.map { it.name to it.label },
+            selectedKey = state.sortOrder.name,
+            descending = descending,
+            onSelect = { key -> SortOrder.entries.firstOrNull { it.name == key }?.let(viewModel::onSortOrderChange) },
+            onToggleDirection = {
+                descending = !descending
+                sortPreferences.edit().putBoolean("direction:browse", descending).apply()
+            },
+        )
 
         if (isSelectionMode) {
             Row(
@@ -225,10 +224,10 @@ fun BrowseScreen(
                     )
                 }
                 LibraryTracksList(
-                    tracks = state.folderSongs,
+                    tracks = if (descending) state.folderSongs.reversed() else state.folderSongs,
                     currentTrackId = currentPlaying?.id,
                     isPlaying = isPlaying,
-                    onPlay = { track -> viewModel.playSong(track, state.folderSongs) },
+                    onPlay = { track -> viewModel.playSong(track, if (descending) state.folderSongs.reversed() else state.folderSongs) },
                     onPlayNext = viewModel::playNext,
                     onAddToQueue = viewModel::addToQueue,
                     onAddToPlaylist = { track -> trackForPlaylistDialog = track },
