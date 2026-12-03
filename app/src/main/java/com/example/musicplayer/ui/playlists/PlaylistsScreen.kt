@@ -92,7 +92,10 @@ fun PlaylistsScreen(
     var selectedLocalIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var selectedRemoteIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     val selecting = if (activeTab == 0) selectedLocalIds.isNotEmpty() else selectedRemoteIds.isNotEmpty()
-    BackHandler(enabled = selecting) { selectedLocalIds = emptySet(); selectedRemoteIds = emptySet() }
+    BackHandler(enabled = selecting || activeTab == 1) {
+        if (selecting) { selectedLocalIds = emptySet(); selectedRemoteIds = emptySet() }
+        else scope.launch { pagerState.animateScrollToPage(0) }
+    }
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(remoteMessage) {
