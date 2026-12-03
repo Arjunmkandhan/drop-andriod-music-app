@@ -611,3 +611,14 @@
 **Validation:** Inspected branch state and source files through GitHub; compared `main...fix/-ui-design` (34 commits ahead, 0 behind; 13 source/doc paths changed in comparison output). No build/test command was run.  
 **Not run / limitations:** Per user request, no Gradle build, unit/instrumentation tests, CI, emulator or device checks. Known gaps are recorded in UIX-07: Browse folder-container and remote playlist detail track selection; playlist artwork collages and remote item overflow menus; video Resolution sorting because the media model has no resolution fields; true local playlist Last Modified because the model only exposes `createdAt`; Browse Date Modified uses available date-added metadata as an approximation. The implementation remains unverified and must not be marked DONE.  
 **Next agent should:** Complete UIX-07 and remaining collection/detail interactions, inspect the resulting diff, then wait for the user's local build/device validation before closing the task.
+
+
+## [2026-12-03 18:03 IST] [AGENT: ChatGPT] [MODEL: GPT-6] — Remote playlist selection follow-up
+**Branch:** `fix/-ui-design`  
+**Commit:** `d0c117c35fb5d8899453dc52ef6a437a2593c6f5`  
+**Phase/Task:** UIX-02 / remote playlist collection selection  
+**Files changed:** `app/src/main/java/com/example/musicplayer/ui/dynamicplaylists/DynamicPlaylistsScreen.kt`  
+**Summary:** Removed the standalone Select/Cancel action from the legacy remote-playlist collection surface. Long-pressing a remote playlist now enters selection mode with haptic feedback; existing batch delete and Select All actions remain available, and system Back exits selection mode. Added the Compose gesture and BackHandler imports/opt-ins required by the new interaction.  
+**Validation:** Source inspected after update; no build or tests run.  
+**Not run / limitations:** Gradle build, tests, CI, emulator and device validation remain skipped at the user's request. Remote playlist detail track selection is still pending.  
+**Next agent should:** Continue UIX-07 and remaining remote detail/folder selection gaps, then run local verification when authorized.
