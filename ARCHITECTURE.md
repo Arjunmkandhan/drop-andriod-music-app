@@ -91,8 +91,8 @@ com.example.musicplayer/
 
 ### 3.1 Full-Storage Scanner & Room Database (`data/local/`)
 * **Entities:**
-    * `MediaItemEntity`: `id: Long (PK, autoGenerate)`, `filePath: String (Unique Index)`, `folderPath: String`, `title: String`, `artist: String`, `album: String`, `durationMs: Long`, `sizeBytes: Long`, `dateAddedSec: Long`, `mediaType: MediaType` (`AUDIO` or `VIDEO`), `isYouTubeDownload: Boolean`.
-    * `PlaylistEntity`: `playlistId: Long (PK, autoGenerate)`, `name: String`, `createdAt: Long`.
+    * `MediaItemEntity`: `id: Long (PK, autoGenerate)`, `filePath: String (Unique Index)`, `folderPath: String`, `title: String`, `artist: String`, `album: String`, `durationMs: Long`, `sizeBytes: Long`, `dateAddedSec: Long`, `mediaType: MediaType` (`AUDIO` or `VIDEO`), `isYouTubeDownload: Boolean`, nullable `videoWidthPx` / `videoHeightPx`, and `videoMetadataAttempted` for one-time legacy metadata backfill.
+    * `PlaylistEntity`: `playlistId: Long (PK, autoGenerate)`, `name: String`, `createdAt: Long`, and `updatedAt: Long` (backfilled from creation time and updated on rename, membership, and reorder mutations).
     * `PlaylistTrackCrossRef`: `playlistId: Long`, `mediaId: Long`, `position: Int` (Composite PK `["playlistId", "mediaId"]` + Index on `playlistId`).
 * **Scanner Algorithm (`StorageScanner.kt`):**
     1. Check `Environment.isExternalStorageManager()`.
@@ -180,7 +180,7 @@ Folder browsing is now rendered by `ui/browse/BrowseScreen.kt`. It reuses `Songs
 
 
 ### T-16 implementation status (feature branch)
-The Videos destination uses `ui/videos/VideosViewModel.kt` and `VideosScreen.kt`. It filters the existing `MediaLibraryRepository.mediaItems` Flow to `MediaType.VIDEO`, searches by title, and sorts by Recent, Size, Title, or Duration in either direction. Sync delegates to the existing `refreshLibrary()` operation. Video playback, queue actions, and playlist insertion reuse `PlayerController` and `PlaylistDao`; no Room schema, scanner, or repository changes were needed. MainActivity owns the ViewModel and AppNavGraph renders it at Videos. Build verification remains pending.
+The Videos destination uses `ui/videos/VideosViewModel.kt` and `VideosScreen.kt`. It filters the existing `MediaLibraryRepository.mediaItems` Flow to `MediaType.VIDEO`, searches by title, and sorts by Recent, Size, Resolution, Title, Artist, or Duration in either direction. Resolution sorts by pixel area and keeps unknown dimensions last. Sync delegates to the existing `refreshLibrary()` operation. Video playback, queue actions, and playlist insertion reuse `PlayerController` and `PlaylistDao`; no Room schema, scanner, or repository changes were needed. MainActivity owns the ViewModel and AppNavGraph renders it at Videos. Build verification remains pending.
 
 
 ## App preferences (T-17)
@@ -235,4 +235,4 @@ The current beta extends the single-module Compose/Room/Media3 application with 
 - **Playback history:** `PlaybackHistoryEntity`, `PlaybackHistoryDao` and the `MIGRATION_2_3` Room migration persist audio/video playback snapshots; `ui/history` displays day-grouped history.
 - **Library/queue UX:** Songs/Videos multi-select and bulk playlist operations, custom sorting/reordering, queue reconciliation, scroll-to-top and reusable fast-scrolling components build on existing Room and Media3 ownership.
 
-Current app metadata is `3.0.0-beta` / versionCode 4; Room schema is v3. Hosted CI runs JVM tests, lint, debug/release assembly, dependency alignment and Android instrumentation APK compilation. It does not execute instrumentation tests or launch an emulator. Local device acceptance remains pending; this is a beta, not a stable certification.
+Current app metadata is `3.0.0-beta` / versionCode 4; Room schema is v4 after the additive v3→v4 video-dimensions and playlist-modification migration. Hosted CI runs JVM tests, lint, debug/release assembly, dependency alignment and Android instrumentation APK compilation. It does not execute instrumentation tests or launch an emulator. Local device acceptance remains pending; this is a beta, not a stable certification.
