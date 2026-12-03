@@ -20,7 +20,7 @@
 * Provide both an **All Songs** view and a **Folder Browser** view similar to VLC.
 
 ### Feature B: Custom Playlists & Full Playback Controls
-* Create, rename, and delete custom playlists persisted in Room.
+* Create, rename, and delete custom playlists persisted in Room. Track a real Last Modified timestamp for rename, membership, and reorder changes; show playlist artwork mosaics from the first available local media items.
 * Add or remove local songs (and downloaded YouTube tracks) to/from any playlist.
 * **Custom Track Ordering:** Drag-and-drop reordering inside playlists (`position` integer column in Room) that immediately updates the active `Media3` playback queue.
 * **Playback Modes:** Background playback with lock-screen/notification controls (`MediaSessionService`), seek scrubbing, shuffle toggle, and 3-state repeat/loop cycling (`OFF` -> `LOOP_ALL` -> `LOOP_SINGLE`).
@@ -45,7 +45,7 @@ The feature branch `feat/library-navigation-refresh-settings` contains Songs, Vi
 ### Target navigation (implementation sequence tracked in TASKS.md)
 * **Bottom destinations, in this exact order:** Songs, Videos, Browse, Playlists, YouTube, More.
 * **Songs:** Audio items only; retain current search, sort, playback/context actions, and library sync.
-* **Videos:** Video items only; search; sort by Recent, Size, Title, Duration; each sort supports ascending and descending; library sync.
+* **Videos:** Video items only; search; sort by Recent, Size, Resolution, Title, Artist, Duration; each sort supports ascending and descending; resolution uses persisted video dimensions and unknown values remain last; library sync.
 * **Browse:** Move the existing Songs > Folders experience here. Preserve folder grouping, folder drill-down, and playback actions.
 * **Playlists:** Preserve current playlist list, detail, editing, and drag-reorder behavior.
 * **YouTube:** Preserve current Browse/Downloads experience and downloader behavior.
@@ -92,7 +92,7 @@ The feature branch `feat/library-navigation-refresh-settings` contains Songs, Vi
 * **ProGuard / Keep Rules:** Located at `app/src/main/keepRules/rules.keep` (must preserve `org.mozilla.javascript.**` for NewPipeExtractor).
 
 ### T-16 implementation note
-Videos filters the shared Room-backed media Flow strictly on `MediaType.VIDEO`, searches title only, and sorts by Recent, Size, Title, or Duration in ascending or descending order. Sync uses the existing media repository scan/reconciliation. Playback, queue, and playlist actions reuse existing contracts. No database or scanner changes were required. Build verification is pending.
+Videos filters the shared Room-backed media Flow strictly on `MediaType.VIDEO`, searches title only, and sorts by Recent, Size, Resolution, Title, Artist, or Duration in ascending or descending order. Video dimensions are persisted from MediaMetadataRetriever, and a one-time metadata-attempt flag lets the next eligible scan backfill existing indexed videos without repeating unsupported extractions. Sync uses the existing media repository scan/reconciliation. Playback, queue, and playlist actions reuse existing contracts. No database or scanner changes were required. Build verification is pending.
 
 
 ## Settings and About (T-17)
