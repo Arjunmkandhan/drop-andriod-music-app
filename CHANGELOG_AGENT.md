@@ -136,3 +136,5 @@
 - **Remaining:** Run one final hosted CI on the complete implementation; inspect the generated v4 schema artifact; append exact results and release the UIX-08 lock. Browse Date Modified remains an approximation based on date-added metadata; folder-container selection and remote playlist-detail track selection remain out of scope.
 
 - **Final CI compile correction:** Run #47120246454 exposed a declaration-order error in the new tab-scoped selection reset effect. Moved the effect below its state declarations in commit `c32d75903773be4abb83177248378589b19b2e20`. The run is recorded as failed; a fresh final hosted CI is required on the corrected head. No emulator/device checks were run.
+
+- **Room KSP export race correction:** Final attempt #47120813178 exposed concurrent debug/release KSP writes truncating the new Room schema v4 JSON. The CI Gradle command now uses `--no-parallel --max-workers=1` so schema export runs sequentially. A fresh final hosted CI is required on this workflow change; no device/emulator execution was performed.
