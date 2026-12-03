@@ -578,3 +578,14 @@
 **Validation:** Re-read AGENTS.md, AGENT_PROTOCOL.md, recent LOGS.md entries, TASKS.md, SHARED.md, CONTEXT.md and ARCHITECTURE.md; inspected the canonical Android app skill and current branch head. Workflow and documentation edits reviewed structurally. Fresh push run #407 (`47081055573`) and pull-request run #408 (`47081065088`) were created for this commit and are in progress. No Gradle task was executed locally.  
 **Not run / limitations:** No emulator or physical-device test was run. `assembleDebugAndroidTest` compiles/packages instrumentation tests only; it does not execute them. Hosted CI verification is pending. The revised workflow was inspected on the branch and contains no emulator-runner, API matrix, TCG environment, or connected instrumentation task; it does include `assembleDebugAndroidTest`. LIB-01..LIB-09 remains pending user-run local/device acceptance.  
 **Next agent should:** Verify branch head and inspect fresh push/PR runs. Confirm JVM tests, lint, debug/release builds, runtime alignment and `assembleDebugAndroidTest` all pass. Do not add emulator execution back to hosted CI. After hosted checks pass, wait for user local installation/device results and address only reported or reproduced defects.
+
+
+## [2026-12-03 15:00 IST] [AGENT: ChatGPT] [MODEL: GPT-6] — Prepare Drop 3.0.0-beta integration
+**Branch:** `feat/batch-dynamic-playlists`  
+**Commit:** pending  
+**Phase/Task:** V3-01..V3-04 / beta versioning, schema snapshot, documentation and authorized merge  
+**Files changed:** `app/build.gradle.kts`, `app/schemas/com.example.musicplayer.data.local.AppDatabase/3.json`, `README.md`, `CONTEXT.md`, `TASKS.md`, `SHARED.md`, `LOGS.md`, `CHANGELOG_AGENT.md`, `V3_BETA_RELEASE_NOTES.md`  
+**Summary:** Set Android versionName to `3.0.0-beta` and versionCode to 4. Added the compiler-generated Room schema v3 snapshot for playback history, using the successful CI #407 artifact. Reconciled product overview, release/task/lock records and changelog. User authorized merging to main as a beta while local device acceptance remains pending.  
+**Validation:** Runs #407 (push) and #408 (pull_request) passed on `9ef9360e6291b188877852617c99b5e50bdc06f7`. Inspected build artifact; generated schema v3 identity hash is `715cd0e910a65c0a891cd79b18a75d63`; existing entities match schema v2 and the new entity is `playback_history`. Final beta commit requires fresh hosted CI.  
+**Not run / limitations:** No local Gradle build, emulator launch, connected instrumentation execution or physical-device test. Prior CI success is on the workflow commit, not this beta commit. Beta is not stable/device-certified.  
+**Next agent should:** Wait for fresh push/PR hosted CI on beta commit; if green, merge PR #19 to main using squash, then verify main head and post-merge CI. Keep local device acceptance pending until user reports results.

@@ -249,3 +249,15 @@ V2.1.0 source changes are pushed to `feat/batch-dynamic-playlists`. No Gradle bu
 - Keep CI useful by running the complete JVM unit-test suite, lint, debug/release APK builds, Room/serialization runtime alignment, and `:app:assembleDebugAndroidTest` so Android instrumentation test sources still compile into a test APK.
 - No connected-device task, emulator action, API-level matrix, or TCG fallback remains in hosted CI.
 - CI-01 remains IN_PROGRESS until fresh hosted CI runs pass. Physical-device/emulator execution remains a separate local acceptance step owned by the user.
+
+
+## Phase 10: Drop 3.0.0-beta release integration — 2026-12-03
+
+| ID | Task | Status |
+|---|---|---|
+| V3-01 | Set Android versionName to `3.0.0-beta` and versionCode to 4 | IMPLEMENTED — final hosted CI pending |
+| V3-02 | Commit generated Room schema v3 for playback-history migration | IMPLEMENTED — snapshot sourced from successful hosted build artifact #407 |
+| V3-03 | Reconcile README, context, task/lock records, changelog, release notes and agent handoff docs | IMPLEMENTED — final hosted CI pending |
+| V3-04 | Merge feature branch to main as authorized beta integration | AUTHORIZED — merge after final hosted CI passes; local device acceptance remains pending |
+
+**Release boundary:** User authorized a beta merge before local emulator/device acceptance. Keep LIB-01..LIB-09 as IMPLEMENTED / LOCAL VERIFICATION PENDING; do not call this stable or device-verified. CI-01 is complete for hosted scope only: JVM tests, lint, debug/release assembly, dependency alignment and Android instrumentation APK compilation. Emulator boot and connected instrumentation execution remain excluded by user decision.

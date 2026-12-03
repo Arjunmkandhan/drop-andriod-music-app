@@ -106,3 +106,12 @@
 - Workflow/docs commit: `9ef9360e6291b188877852617c99b5e50bdc06f7`.
 - Verified the committed workflow contains no emulator runner, API 35/36 matrix, TCG setting, or `connectedDebugAndroidTest`; it does run `:app:assembleDebugAndroidTest` to compile the instrumentation test APK.
 - Push run #407 (`47081055573`) and PR run #408 (`47081065088`) started. Both are still in the hosted JVM/build job; no result is claimed yet.
+
+
+## Drop 3.0.0-beta — 2026-12-03
+
+- Set `app/build.gradle.kts` to `versionName = "3.0.0-beta"` and `versionCode = 4`.
+- Added compiler-generated Room schema v3 for additive playback-history migration. Source: successful hosted build artifact from run #407; identity hash `715cd0e910a65c0a891cd79b18a75d63`.
+- Updated README, CONTEXT, TASKS, SHARED and LOGS; dedicated beta release notes added. Historical v2 release notes and static audit snapshots remain archival.
+- Hosted CI runs #407/#408 passed on prior workflow commit `9ef9360e6291b188877852617c99b5e50bdc06f7`; fresh CI is required for final beta commit.
+- User authorized merge to main as beta. Local emulator/physical-device acceptance remains pending; no stable release/tag is created.
