@@ -11,6 +11,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,7 +42,7 @@ fun FastScroller(
     val fraction = (firstVisible.toFloat() / (totalItems - 1).coerceAtLeast(1))
         .coerceIn(0f, 1f)
     var dragFraction by remember(totalItems) { mutableFloatStateOf(fraction) }
-    val isDragging = remember(totalItems, fraction) { mutableFloatStateOf(false) }
+    val isDragging = remember(totalItems) { mutableStateOf(false) }
 
     Box(
         modifier = modifier
@@ -50,7 +51,7 @@ fun FastScroller(
             .pointerInput(totalItems) {
                 detectDragGestures(
                     onDragStart = { offset ->
-                        isDragging.floatValue = true
+                        isDragging.value = true
                         val current = (offset.y / size.height.toFloat()).coerceIn(0f, 1f)
                         dragFraction = (current / travelFraction).coerceIn(0f, 1f)
                     },
@@ -59,8 +60,8 @@ fun FastScroller(
                         val current = (change.position.y / size.height.toFloat()).coerceIn(0f, 1f)
                         dragFraction = (current / travelFraction).coerceIn(0f, 1f)
                     },
-                    onDragEnd = { isDragging.floatValue = false },
-                    onDragCancel = { isDragging.floatValue = false },
+                    onDragEnd = { isDragging.value = false },
+                    onDragCancel = { isDragging.value = false },
                 )
             },
         contentAlignment = Alignment.Center,
@@ -73,7 +74,7 @@ fun FastScroller(
                 strokeWidth = size.width,
             )
             val thumbHeight = size.height * thumbFraction
-            val y = (size.height - thumbHeight) * (if (isDragging.floatValue) dragFraction else fraction)
+            val y = (size.height - thumbHeight) * (if (isDragging.value) dragFraction else fraction)
             drawRoundRect(
                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
                 topLeft = Offset(0f, y),
@@ -83,8 +84,8 @@ fun FastScroller(
         }
     }
 
-    androidx.compose.runtime.LaunchedEffect(dragFraction, isDragging.floatValue, totalItems) {
-        if (isDragging.floatValue) {
+    androidx.compose.runtime.LaunchedEffect(dragFraction, isDragging.value, totalItems) {
+        if (isDragging.value) {
             val target = (dragFraction * (totalItems - 1).coerceAtLeast(0)).toInt()
                 .coerceIn(0, totalItems - 1)
             listState.scrollToItem(target)
