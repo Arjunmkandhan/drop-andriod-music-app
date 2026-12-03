@@ -8,6 +8,7 @@ import com.example.musicplayer.data.local.entity.MediaItemEntity
 import com.example.musicplayer.data.local.entity.MediaItemModel
 import com.example.musicplayer.data.local.entity.PlaylistEntity
 import com.example.musicplayer.data.local.entity.PlaylistModel
+import com.example.musicplayer.data.local.entity.PlaylistArtworkItem
 import com.example.musicplayer.data.local.entity.toModel
 import com.example.musicplayer.player.PlayerController
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +36,11 @@ class PlaylistViewModel(
             started = SharingStarted.WhileSubscribed(5_000L),
             initialValue = emptyList(),
         )
+
+    val playlistArtwork: StateFlow<Map<Long, List<PlaylistArtworkItem>>> =
+        playlistDao.observePlaylistArtwork()
+            .map { items -> items.groupBy { it.playlistId } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyMap())
 
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
@@ -108,7 +114,7 @@ class PlaylistViewModel(
         val trimmed = newName.trim()
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
-            runCatching { playlistDao.rename(playlistId, trimmed) }
+            runCatching { playlistDao.rename(playlistId, trimmed, System.currentTimeMillis() / 1_000L) }
                 .onFailure { _message.value = "Could not rename playlist" }
         }
     }
