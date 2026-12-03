@@ -412,7 +412,11 @@ private fun SongRow(
                         color = MaterialTheme.colorScheme.secondaryContainer,
                     ) {
                         Text(
-                            text = "VIDEO",
+                            text = track.videoWidthPx?.takeIf { it > 0 }?.let { width ->
+                                track.videoHeightPx?.takeIf { it > 0 }?.let { height ->
+                                    "VIDEO • ${minOf(width, height)}p"
+                                }
+                            } ?: "VIDEO",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
