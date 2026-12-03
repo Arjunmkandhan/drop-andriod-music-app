@@ -207,12 +207,16 @@ fun PlaylistsScreen(
                         }
                     } else {
                         LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            items(localPlaylists, key = { it.playlistId }) { playlist ->
+                            items(displayedLocal, key = { it.playlistId }) { playlist ->
                                 LocalPlaylistRow(
                                     playlist = playlist,
                                     onClick = { onPlaylistClick(playlist.playlistId) },
                                     onRename = { renameTarget = playlist },
                                     onDelete = { viewModel.deletePlaylist(playlist.playlistId) },
+                                    selectionMode = selecting,
+                                    isSelected = playlist.playlistId in selectedLocalIds,
+                                    onToggleSelection = { selectedLocalIds = if (playlist.playlistId in selectedLocalIds) selectedLocalIds - playlist.playlistId else selectedLocalIds + playlist.playlistId },
+                                    onLongPressSelection = { selectedLocalIds = selectedLocalIds + playlist.playlistId },
                                 )
                             }
                         }
