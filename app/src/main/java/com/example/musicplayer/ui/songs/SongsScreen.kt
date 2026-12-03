@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -94,6 +95,10 @@ fun SongsScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     var trackForPlaylistDialog by remember { mutableStateOf<MediaItemModel?>(null) }
+    var isSelectionMode by remember { mutableStateOf(false) }
+    var selectedTrackIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var showBulkPlaylistDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(state.songs) { selectedTrackIds = selectedTrackIds.intersect(state.songs.map { it.id }.toSet()) }
 
     LaunchedEffect(state.statusMessage) {
         val msg = state.statusMessage ?: return@LaunchedEffect
@@ -161,6 +166,14 @@ fun SongsScreen(
                 }
             }
 
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { isSelectionMode = !isSelectionMode; selectedTrackIds = emptySet() }) { Text(if (isSelectionMode) "Cancel selection" else "Select") }
+                if (isSelectionMode) {
+                    TextButton(onClick = { selectedTrackIds = if (selectedTrackIds.size == state.songs.size) emptySet() else state.songs.map { it.id }.toSet() }) { Text(if (selectedTrackIds.size == state.songs.size) "Deselect all" else "Select all") }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(enabled = selectedTrackIds.isNotEmpty(), onClick = { showBulkPlaylistDialog = true }) { Text("Add (${selectedTrackIds.size}) to playlist") }
+                }
+            }
             LibraryTracksList(
                 tracks = state.songs,
                 currentTrackId = currentPlaying?.id,
@@ -170,6 +183,9 @@ fun SongsScreen(
                 onAddToQueue = viewModel::addToQueue,
                 onAddToPlaylist = { track -> trackForPlaylistDialog = track },
                 onScanRequested = viewModel::fullScanLibrary,
+                selectionMode = isSelectionMode,
+                selectedIds = selectedTrackIds,
+                onToggleSelection = { id -> selectedTrackIds = if (id in selectedTrackIds) selectedTrackIds - id else selectedTrackIds + id },
             )
         }
 
@@ -180,6 +196,13 @@ fun SongsScreen(
                 .padding(bottom = 12.dp),
         )
         }
+    }
+
+    if (showBulkPlaylistDialog) {
+        AddToPlaylistDialog(trackTitle = "${selectedTrackIds.size} selected songs", playlists = state.playlists, onSelectPlaylist = { playlist ->
+            viewModel.addTracksToPlaylist(playlist.playlistId, playlist.name, selectedTrackIds.toList())
+            selectedTrackIds = emptySet(); isSelectionMode = false; showBulkPlaylistDialog = false
+        }, onDismiss = { showBulkPlaylistDialog = false })
     }
 
     trackForPlaylistDialog?.let { selectedTrack ->
@@ -250,6 +273,9 @@ fun LibraryTracksList(
     onAddToQueue: (MediaItemModel) -> Unit,
     onAddToPlaylist: (MediaItemModel) -> Unit,
     onScanRequested: () -> Unit,
+    selectionMode: Boolean = false,
+    selectedIds: Set<Long> = emptySet(),
+    onToggleSelection: (Long) -> Unit = {},
 ) {
     if (tracks.isEmpty()) {
         EmptyLibraryPlaceholder(onScanRequested = onScanRequested)
@@ -277,6 +303,9 @@ fun LibraryTracksList(
                     onPlayNext = { onPlayNext(track) },
                     onAddToQueue = { onAddToQueue(track) },
                     onAddToPlaylist = { onAddToPlaylist(track) },
+                    selectionMode = selectionMode,
+                    isSelected = track.id in selectedIds,
+                    onToggleSelection = { onToggleSelection(track.id) },
                 )
             }
         }
@@ -296,6 +325,9 @@ private fun SongRow(
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     onAddToPlaylist: () -> Unit,
+    selectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onToggleSelection: () -> Unit = {},
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -310,11 +342,12 @@ private fun SongRow(
                     MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)
                 },
             )
-            .clickable(onClick = onClick)
+            .clickable(onClick = if (selectionMode) onToggleSelection else onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (selectionMode) Checkbox(checked = isSelected, onCheckedChange = { onToggleSelection() })
         LocalMediaArtwork(
             filePath = track.filePath,
             mediaType = track.mediaType,
@@ -374,7 +407,7 @@ private fun SongRow(
             )
         }
 
-        Box {
+        if (!selectionMode) Box {
             IconButton(
                 onClick = { menuExpanded = true },
                 modifier = Modifier.size(32.dp),

@@ -119,6 +119,17 @@ class SongsViewModel(
     }
     fun playNext(song: MediaItemModel) { playerController.playNext(song); statusMessage.value = "Playing \"" + song.title + "\" next" }
     fun addToQueue(song: MediaItemModel) { playerController.addToQueue(song); statusMessage.value = "Added \"" + song.title + "\" to queue" }
+    fun addTracksToPlaylist(playlistId: Long, playlistName: String, mediaIds: List<Long>) {
+        viewModelScope.launch {
+            var added = 0
+            mediaIds.distinct().forEach { mediaId ->
+                if (playlistDao.addTrackAtEnd(playlistId, mediaId)) added++
+            }
+            statusMessage.value = if (added == 0) "All selected items were already in " + playlistName
+                else "Added " + added + " item(s) to " + playlistName
+        }
+    }
+
     fun addToPlaylist(playlistId: Long, playlistName: String, mediaId: Long) {
         viewModelScope.launch {
             val inserted = playlistDao.addTrackAtEnd(playlistId, mediaId)

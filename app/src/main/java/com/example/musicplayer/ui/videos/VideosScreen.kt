@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -63,6 +65,10 @@ fun VideosScreen(
     val isPlaying by playerController.isPlaying.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var videoForPlaylistDialog by remember { mutableStateOf<MediaItemModel?>(null) }
+    var isSelectionMode by remember { mutableStateOf(false) }
+    var selectedVideoIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var showBulkPlaylistDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(state.videos) { selectedVideoIds = selectedVideoIds.intersect(state.videos.map { it.id }.toSet()) }
 
     LaunchedEffect(state.statusMessage) {
         val message = state.statusMessage ?: return@LaunchedEffect
@@ -185,6 +191,14 @@ fun VideosScreen(
                 }
             }
 
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { isSelectionMode = !isSelectionMode; selectedVideoIds = emptySet() }) { Text(if (isSelectionMode) "Cancel selection" else "Select") }
+                if (isSelectionMode) {
+                    TextButton(onClick = { selectedVideoIds = if (selectedVideoIds.size == state.videos.size) emptySet() else state.videos.map { it.id }.toSet() }) { Text(if (selectedVideoIds.size == state.videos.size) "Deselect all" else "Select all") }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(enabled = selectedVideoIds.isNotEmpty(), onClick = { showBulkPlaylistDialog = true }) { Text("Add (${selectedVideoIds.size}) to playlist") }
+                }
+            }
             if (state.videos.isEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
@@ -214,6 +228,9 @@ fun VideosScreen(
                     onAddToQueue = viewModel::addToQueue,
                     onAddToPlaylist = { video -> videoForPlaylistDialog = video },
                     onScanRequested = viewModel::fullScanLibrary,
+                    selectionMode = isSelectionMode,
+                    selectedIds = selectedVideoIds,
+                    onToggleSelection = { id -> selectedVideoIds = if (id in selectedVideoIds) selectedVideoIds - id else selectedVideoIds + id },
                 )
             }
         }
@@ -225,6 +242,13 @@ fun VideosScreen(
                 .padding(bottom = 12.dp),
         )
         }
+    }
+
+    if (showBulkPlaylistDialog) {
+        AddToPlaylistDialog(trackTitle = "${selectedVideoIds.size} selected videos", playlists = state.playlists, onSelectPlaylist = { playlist ->
+            viewModel.addTracksToPlaylist(playlist.playlistId, playlist.name, selectedVideoIds.toList())
+            selectedVideoIds = emptySet(); isSelectionMode = false; showBulkPlaylistDialog = false
+        }, onDismiss = { showBulkPlaylistDialog = false })
     }
 
     videoForPlaylistDialog?.let { video ->
