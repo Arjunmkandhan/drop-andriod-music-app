@@ -123,3 +123,14 @@
 - Main push CI run #415 (`47084336319`) is pending. It covers hosted JVM/build checks and instrumentation APK compilation, not emulator execution.
 - App version is `3.0.0-beta` / versionCode 4; Room schema v3 is included.
 - Local emulator/device/provider end-to-end acceptance remains pending with the user. This merge is beta integration only, not stable release certification.
+
+## 2026-12-03 — UIX-08 mobile-android-ui-ux skill application (verification pending)
+
+- Read the complete canonical `mobile-android-ui-ux/SKILL.md` and all three references: UX patterns/gestures, design tokens/audit, and modular UI architecture. Applied the skill's action hierarchy, visible selection alternative, contextual item actions, safe deletion, real feedback, stable sort semantics, and feature-owned state/data boundaries.
+- Playlist collections now show four-item artwork mosaics derived from actual local/downloaded media, with a semantic placeholder when no artwork is available. Remote playlist item menus provide Open, Sync now (when enabled/not already syncing), Enable/Disable Dynamic Sync, and confirmed Delete.
+- Local and remote single/bulk playlist deletion use consequence-aware confirmation. Local selection has a visible Select items entry, checked-state controls, tab-scoped selection, and Back/Close exit. Local mutation feedback is surfaced through the existing snackbar.
+- Added Room v3→v4 migration: nullable video width/height, one-time video metadata-attempt flag for legacy backfill, and local playlist `updated_at` backfilled from `created_at`. Playlist rename, membership, and reorder update the timestamp. Local Last Modified sorting now uses `updatedAt`.
+- Video Resolution sort uses pixel area, deterministic title tie-breaks, and keeps missing dimensions last in either direction. Video rows display available resolution. Existing indexed videos are re-read once on the next eligible library scan.
+- Added regression coverage for resolution sorting, local Last Modified sorting, local/remote artwork query ordering, playlist modification timestamps, and v3→v4 migration data preservation.
+- **Verification:** Hosted CI intentionally deferred until the end of implementation per user instruction. No local Gradle build, emulator, device, or connected instrumentation execution performed. Room schema v4 snapshot must be collected from the final hosted KSP artifact and reviewed.
+- **Remaining:** Run one final hosted CI on the complete implementation; inspect the generated v4 schema artifact; append exact results and release the UIX-08 lock. Browse Date Modified remains an approximation based on date-added metadata; folder-container selection and remote playlist-detail track selection remain out of scope.
