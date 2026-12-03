@@ -707,3 +707,17 @@
 **Not run / limitations:** No local Gradle build, emulator, physical-device test, TalkBack test, or connected instrumentation test. The final generated Room schema v4 snapshot has not yet been retrieved/reviewed. Browse Date Modified remains an approximation based on date-added metadata; folder-container selection and remote playlist-detail track selection are outside UIX-08.
 
 **Next agent should:** Verify the current branch head, run the final Android CI once, inspect and commit `app/schemas/com.example.musicplayer.data.local.AppDatabase/4.json` from the CI artifact, then append the exact CI result and release the UIX-08 lock in `SHARED.md`.
+
+## [2026-12-03 19:24 IST] [AGENT: ChatGPT] [MODEL: GPT-6] — UIX-08 final CI compile correction
+
+**Branch:** `fix/-ui-design`  
+**Commit:** `c32d75903773be4abb83177248378589b19b2e20`  
+**Phase/Task:** UIX-08 — final hosted verification
+
+**Validation:** Final hosted run #47120246454 was triggered on prior head `9a7a803f46e1903b39f636c4faf1de65774c8170`. Dependency alignment and CI setup passed, but `:app:compileDebugKotlin` and `:app:compileReleaseKotlin` failed on `PlaylistsScreen.kt:92`: the tab-selection `LaunchedEffect` referenced `isSelectionMode`, `selectedLocalIds`, and `selectedRemoteIds` before those local state declarations. This is a Kotlin declaration-order error; the state reset effect has now been moved immediately after its state declarations in commit `c32d75903773be4abb83177248378589b19b2e20`.
+
+**Files changed:** `app/src/main/java/com/example/musicplayer/ui/playlists/PlaylistsScreen.kt`, `LOGS.md`, `TASKS.md`, `SHARED.md` (the latter three are being updated for this correction).
+
+**Not run / limitations:** No local Gradle build, emulator, physical-device, TalkBack, or connected instrumentation execution. Run #47120246454 is a failed intermediate final attempt, not a passing verification. No schema v4 artifact has been accepted yet.
+
+**Next agent should:** Run the hosted Android CI on the corrected final head only after this handoff is committed; if it passes, retrieve and review the generated Room schema v4 artifact, then append the exact result and release the UIX-08 lock.
