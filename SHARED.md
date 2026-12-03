@@ -17,9 +17,9 @@
 
 ## 2. Active Module Locks
 
-| LIB-01..LIB-09 ordinary library/playlist/player UX (Issue #20) | GPT-6 | `IMPLEMENTED — FastScroller compiler correction pushed; KSP schema/build/test/device verification pending` | ui/songs, ui/videos, ui/playlists, ui/history, FastScroller, navigation, More, player, data/local, focused tests and app/schemas/**/3.json | 2026-12-03 |
 | Module / Package | Assigned Agent | Status | Locked File Paths | Last Updated |
 | :--- | :--- | :--- | :--- | :--- |
+| LIB-01..LIB-09 ordinary library/playlist/player UX (Issue #20) | GPT-6 | `LOCKED — PlaylistDetailScreen.kt compiler correction; broader build/test/device verification pending` | `app/src/main/java/com/example/musicplayer/ui/playlists/PlaylistDetailScreen.kt`, ui/songs, ui/videos, ui/playlists, ui/history, FastScroller, navigation, More, player, data/local, focused tests, app/schemas/**/3.json | 2026-12-03 |
 | `gradle/` & `AndroidManifest.xml` | Setup / Human | `DONE` | `gradle/libs.versions.toml`, `app/build.gradle.kts`, `AndroidManifest.xml` | 2026-11-21 |
 | Build compatibility setting | Codex | `DONE` | `gradle.properties`, `gradle/libs.versions.toml` | 2026-11-29 |
 | Android storage permissions | Codex | `DONE` | `app/src/main/AndroidManifest.xml` (T-02) | 2026-11-29 |
