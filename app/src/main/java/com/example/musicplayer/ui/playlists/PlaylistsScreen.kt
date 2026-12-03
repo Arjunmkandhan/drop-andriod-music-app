@@ -35,8 +35,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.musicplayer.data.local.entity.PlaylistModel
+import com.example.musicplayer.data.local.entity.PlaylistArtworkItem
+import com.example.musicplayer.ui.components.LocalMediaArtwork
 import com.example.musicplayer.ui.dynamicplaylists.DynamicPlaylistViewModel
 import com.example.musicplayer.data.local.entity.DynamicPlaylistEntity
 import com.example.musicplayer.ui.dynamicplaylists.PlaylistPreviewState
@@ -55,7 +58,10 @@ fun PlaylistsScreen(
     modifier: Modifier = Modifier,
 ) {
     val localPlaylists by viewModel.playlists.collectAsState()
+    val localArtwork by viewModel.playlistArtwork.collectAsState()
     val remotePlaylists by (remoteViewModel?.playlists ?: remember { MutableStateFlow(emptyList<DynamicPlaylistEntity>()) }).collectAsState()
+    val remoteArtwork by (remoteViewModel?.playlistArtwork ?: remember { MutableStateFlow<Map<Long, List<PlaylistArtworkItem>>>(emptyMap()) }).collectAsState()
+    val remoteSyncingIds by (remoteViewModel?.syncingPlaylistIds ?: remember { MutableStateFlow<Set<Long>>(emptySet()) }).collectAsState()
     val remoteMessage by (remoteViewModel?.message ?: remember { MutableStateFlow<String?>(null) }).collectAsState()
     val importPreview by (remoteViewModel?.preview ?: remember { MutableStateFlow(PlaylistPreviewState()) }).collectAsState()
     val isRefreshing by viewModel.isRefreshing.collectAsState()
@@ -72,7 +78,8 @@ fun PlaylistsScreen(
     val displayedLocal = remember(localPlaylists, localSort, localDescending) {
         val sorted = when (localSort) {
             "TRACK_COUNT" -> localPlaylists.sortedBy { it.trackCount }
-            "RECENT", "LAST_MODIFIED" -> localPlaylists.sortedBy { it.createdAt }
+            "LAST_MODIFIED" -> localPlaylists.sortedBy { it.updatedAt }
+            "RECENT" -> localPlaylists.sortedBy { it.createdAt }
             else -> localPlaylists.sortedBy { it.name.lowercase() }
         }
         if (localDescending) sorted.reversed() else sorted
@@ -95,6 +102,7 @@ fun PlaylistsScreen(
     var renameTarget by remember { mutableStateOf<PlaylistModel?>(null) }
     var selectedLocalIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var selectedRemoteIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var deleteRequest by remember { mutableStateOf<PlaylistDeleteRequest?>(null) }
     val selecting = if (activeTab == 0) selectedLocalIds.isNotEmpty() else selectedRemoteIds.isNotEmpty()
     BackHandler(enabled = selecting || activeTab == 1) {
         if (selecting) { selectedLocalIds = emptySet(); selectedRemoteIds = emptySet() }
@@ -165,10 +173,12 @@ fun PlaylistsScreen(
                             else selectedRemoteIds = if (selectedRemoteIds.size == displayedRemote.size) emptySet() else displayedRemote.map { it.playlistId }.toSet()
                         }) { Text("Select all") }
                         TextButton(onClick = {
-                            if (activeTab == 0) selectedLocalIds.forEach { viewModel.deletePlaylist(it) }
-                            else remoteViewModel?.deleteRemotePlaylists(selectedRemoteIds)
-                            selectedLocalIds = emptySet(); selectedRemoteIds = emptySet()
-                        }) { Text("Delete") }
+                            deleteRequest = if (activeTab == 0) {
+                                PlaylistDeleteRequest(false, selectedLocalIds, displayedLocal.filter { it.playlistId in selectedLocalIds }.map { it.name })
+                            } else {
+                                PlaylistDeleteRequest(true, selectedRemoteIds, displayedRemote.filter { it.playlistId in selectedRemoteIds }.map { it.displayName })
+                            }
+                        }, enabled = if (activeTab == 0) selectedLocalIds.isNotEmpty() else selectedRemoteIds.isNotEmpty()) { Text("Delete") }
                     }
                 }
             }
@@ -203,9 +213,10 @@ fun PlaylistsScreen(
                             items(displayedLocal, key = { it.playlistId }) { playlist ->
                                 LocalPlaylistCard(
                                     playlist = playlist,
+                                    artwork = localArtwork[playlist.playlistId].orEmpty(),
                                     onClick = { onPlaylistClick(playlist.playlistId) },
                                     onRename = { renameTarget = playlist },
-                                    onDelete = { viewModel.deletePlaylist(playlist.playlistId) },
+                                    onDelete = { deleteRequest = PlaylistDeleteRequest(false, setOf(playlist.playlistId), listOf(playlist.name)) },
                                     selectionMode = selecting,
                                     isSelected = playlist.playlistId in selectedLocalIds,
                                     onToggleSelection = { selectedLocalIds = if (playlist.playlistId in selectedLocalIds) selectedLocalIds - playlist.playlistId else selectedLocalIds + playlist.playlistId },
@@ -245,11 +256,50 @@ fun PlaylistsScreen(
                             selectedIds = selectedRemoteIds,
                             onToggleSelection = { id -> selectedRemoteIds = if (id in selectedRemoteIds) selectedRemoteIds - id else selectedRemoteIds + id },
                             onLongPressSelection = { id -> selectedRemoteIds = selectedRemoteIds + id },
+                            artworkByPlaylist = remoteArtwork,
+                            syncingIds = remoteSyncingIds,
+                            onSync = { id -> remoteViewModel.syncPlaylist(id) },
+                            onToggleDynamicSync = { playlist ->
+                                remoteViewModel.updatePlaylistPreferences(playlist.playlistId, playlist.orderedEnabled, !playlist.dynamicSyncEnabled)
+                            },
+                            onDelete = { playlist ->
+                                deleteRequest = PlaylistDeleteRequest(true, setOf(playlist.playlistId), listOf(playlist.displayName))
+                            },
                         )
                     }
                 }
             }
         }
+    }
+
+    deleteRequest?.let { request ->
+        AlertDialog(
+            onDismissRequest = { deleteRequest = null },
+            title = { Text(if (request.playlistIds.size == 1) "Delete playlist?" else "Delete ${request.playlistIds.size} playlists?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        if (request.remote) {
+                            "This removes the imported playlist records and their track history. Downloaded media files remain in your library."
+                        } else {
+                            "This removes the playlist and its saved track order. The underlying media files remain in your library."
+                        },
+                    )
+                    request.names.take(5).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                    if (request.names.size > 5) Text("And ${request.names.size - 5} more…", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    if (request.remote) remoteViewModel?.deleteRemotePlaylists(request.playlistIds)
+                    else request.playlistIds.forEach(viewModel::deletePlaylist)
+                    selectedLocalIds = emptySet()
+                    selectedRemoteIds = emptySet()
+                    deleteRequest = null
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { deleteRequest = null }) { Text("Cancel") } },
+        )
     }
 
     if (showCreate) {
