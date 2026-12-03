@@ -52,7 +52,6 @@ import com.example.musicplayer.player.PlayerController
 import com.example.musicplayer.ui.songs.AddToPlaylistDialog
 import com.example.musicplayer.ui.songs.LibraryFoldersList
 import com.example.musicplayer.ui.songs.LibraryTracksList
-import com.example.musicplayer.ui.songs.SortOrder
 import com.example.musicplayer.ui.songs.SongsViewModel
 import com.example.musicplayer.ui.components.SortChipBar
 import java.io.File
@@ -73,6 +72,16 @@ fun BrowseScreen(
     val isPlaying by playerController.isPlaying.collectAsState()
     val sortPreferences = LocalContext.current.getSharedPreferences("section_sort_preferences", android.content.Context.MODE_PRIVATE)
     var descending by remember { mutableStateOf(sortPreferences.getBoolean("direction:browse", false)) }
+    var browseSort by remember { mutableStateOf(sortPreferences.getString("selected:browse", "NAME") ?: "NAME") }
+    val displayedFolderSongs = remember(state.folderSongs, browseSort, descending) {
+        val sorted = when (browseSort) {
+            "DATE_MODIFIED" -> state.folderSongs.sortedBy { it.dateAddedSec }
+            "SIZE" -> state.folderSongs.sortedBy { it.sizeBytes }
+            "TYPE" -> state.folderSongs.sortedBy { it.mediaType.name }
+            else -> state.folderSongs.sortedBy { it.title.lowercase() }
+        }
+        if (descending) sorted.reversed() else sorted
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     var trackForPlaylistDialog by remember { mutableStateOf<MediaItemModel?>(null) }
     var isSelectionMode by remember { mutableStateOf(false) }
@@ -170,10 +179,10 @@ fun BrowseScreen(
 
         SortChipBar(
             sectionKey = "browse",
-            options = SortOrder.entries.map { it.name to it.label },
-            selectedKey = state.sortOrder.name,
+            options = listOf("NAME" to "Name", "DATE_MODIFIED" to "Date Modified", "SIZE" to "Size", "TYPE" to "Type"),
+            selectedKey = browseSort,
             descending = descending,
-            onSelect = { key -> SortOrder.entries.firstOrNull { it.name == key }?.let(viewModel::onSortOrderChange) },
+            onSelect = { key -> browseSort = key; sortPreferences.edit().putString("selected:browse", key).apply() },
             onToggleDirection = {
                 descending = !descending
                 sortPreferences.edit().putBoolean("direction:browse", descending).apply()
@@ -224,10 +233,10 @@ fun BrowseScreen(
                     )
                 }
                 LibraryTracksList(
-                    tracks = if (descending) state.folderSongs.reversed() else state.folderSongs,
+                    tracks = displayedFolderSongs,
                     currentTrackId = currentPlaying?.id,
                     isPlaying = isPlaying,
-                    onPlay = { track -> viewModel.playSong(track, if (descending) state.folderSongs.reversed() else state.folderSongs) },
+                    onPlay = { track -> viewModel.playSong(track, displayedFolderSongs) },
                     onPlayNext = viewModel::playNext,
                     onAddToQueue = viewModel::addToQueue,
                     onAddToPlaylist = { track -> trackForPlaylistDialog = track },
