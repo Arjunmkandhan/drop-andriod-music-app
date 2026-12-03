@@ -49,6 +49,9 @@ fun FastScroller(
         .coerceIn(0f, 1f)
     var dragFraction by remember(totalItems) { mutableFloatStateOf(fraction) }
     val isDragging = remember(totalItems) { mutableStateOf(false) }
+    // Resolve theme colours in the composable scope; Canvas drawing is not composable.
+    val trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+    val thumbColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
 
     Box(
         modifier = modifier
@@ -74,7 +77,7 @@ fun FastScroller(
     ) {
         Canvas(modifier = Modifier.fillMaxHeight().width(3.dp)) {
             drawLine(
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                color = trackColor,
                 start = Offset(size.width / 2f, 0f),
                 end = Offset(size.width / 2f, size.height),
                 strokeWidth = size.width,
@@ -82,7 +85,7 @@ fun FastScroller(
             val thumbHeight = size.height * thumbFraction
             val y = (size.height - thumbHeight) * (if (isDragging.value) dragFraction else fraction)
             drawRoundRect(
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+                color = thumbColor,
                 topLeft = Offset(0f, y),
                 size = androidx.compose.ui.geometry.Size(size.width, thumbHeight),
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width, size.width),

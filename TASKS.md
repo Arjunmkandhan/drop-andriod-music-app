@@ -200,3 +200,8 @@ V2.1.0 source changes are pushed to `feat/batch-dynamic-playlists`. No Gradle bu
 - Added focused tests for video/playlist sorting, fast-scroller bounds, transactional bulk playlist append, queue fallback and Room v2→v3 History migration/DAO behavior.
 - Current source head: 0c9bbc759425aea54d82c2c490b3f3d82047f535. Implementation is IN_PROGRESS / VERIFICATION PENDING. KSP-generated app/schemas/com.example.musicplayer.data.local.AppDatabase/3.json is not committed yet; generate it with a successful KSP build and review the diff.
 - Android CI run 47054079873 was observed running against earlier implementation commit 16aef2f; it is not evidence for the latest source head. No local Gradle build, JVM test suite, instrumentation run, or device test has been executed in this session.
+
+## FastScroller Compose compiler correction — 2026-12-03
+
+- Fixed the reported `FastScroller.kt:77` composable-context error by resolving Material 3 theme colours in the enclosing `@Composable` function and capturing plain `Color` values in the `Canvas` draw lambda.
+- Status: source correction prepared; build verification remains pending until the user rebuilds or CI is run.

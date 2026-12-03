@@ -494,3 +494,13 @@
 **Validation:** Reviewed the remote branch tree and source snippets; GitHub commit/tree updates succeeded. Observed Android CI run 47054079873 in progress on earlier commit 16aef2fac2d8c7f36a5c4dc61fd18454474f7903; it does not validate the latest source commit.
 **Not run / limitations:** No local .\gradlew.bat :app:testDebugUnitTest, .\gradlew.bat :app:assembleDebug, lint, instrumentation or physical-device test. KSP schema snapshot app/schemas/com.example.musicplayer.data.local.AppDatabase/3.json has not been generated/committed; generate it with a successful KSP build and inspect the diff before calling History migration fully verified. The branch wrapper distribution remains machine-specific and was not changed.
 **Next agent should:** Pull latest branch head 0c9bbc759425aea54d82c2c490b3f3d82047f535; run .\gradlew.bat :app:testDebugUnitTest and .\gradlew.bat :app:assembleDebug; run Room migration/instrumentation and device tests; commit generated schema v3 and fix any compiler/test failures. Keep Issue #20 open until those checks pass.
+
+## [2026-12-03 IST] [AGENT: Codex] [MODEL: GPT-6] — Fix FastScroller Canvas composable-context compiler error
+**Branch:** `feat/batch-dynamic-playlists`  
+**Commit:** pending  
+**Phase/Task:** LIB-07 / Issue #20 follow-up build correction  
+**Files changed:** `app/src/main/java/com/example/musicplayer/ui/components/FastScroller.kt`, `TASKS.md`, `SHARED.md`, `LOGS.md`  
+**Summary:** Moved `MaterialTheme.colorScheme.outline` and `MaterialTheme.colorScheme.primary` reads out of the non-composable `Canvas` draw lambda and into the enclosing `@Composable` function. The Canvas now captures resolved `Color` values, avoiding composable invocations from the draw scope.  
+**Validation:** Reviewed the reported line and confirmed both theme lookups are now evaluated in composable scope. GitHub source diff and branch update are the validation available in this environment.  
+**Not run / limitations:** No local Android Gradle build or test suite is available in this session; `.\\gradlew.bat :app:assembleDebug`, `.\\gradlew.bat :app:testDebugUnitTest`, instrumentation, and device checks remain pending.  
+**Next agent should:** Pull the latest branch and rerun `.\\gradlew.bat :app:assembleDebug`; if it succeeds, run `.\\gradlew.bat :app:testDebugUnitTest` and continue the outstanding Room schema/instrumentation/device verification. Keep the LIB-01..LIB-09 lock active until required verification is complete.
