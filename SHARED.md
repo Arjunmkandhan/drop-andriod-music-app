@@ -17,7 +17,7 @@
 
 ## 2. Active Module Locks
 
-| UI/UX overhaul (UIX-01..06) | GPT-6 | `LOCKED — implementation in progress; verification intentionally skipped at user request` | `app/src/main/java/com/example/musicplayer/ui/navigation/AppNavGraph.kt`, `ui/songs/**`, `ui/playlists/**`, `ui/dynamicplaylists/**`, `ui/videos/**`, `ui/browse/**`, `ui/components/FullPlayerSheet.kt`, `ui/components/MiniPlayerBar.kt`, `TASKS.md`, `SHARED.md`, `LOGS.md` | 2026-12-03 |
+| UI/UX overhaul (UIX-01..07) | GPT-6 | `IMPLEMENTED — VERIFICATION PENDING; lock released with known gaps tracked in TASKS.md` | `app/src/main/java/com/example/musicplayer/ui/navigation/AppNavGraph.kt`, `ui/songs/**`, `ui/playlists/**`, `ui/dynamicplaylists/**`, `ui/videos/**`, `ui/browse/**`, `ui/components/FullPlayerSheet.kt`, `ui/components/MiniPlayerBar.kt`, `TASKS.md`, `SHARED.md`, `LOGS.md` | 2026-12-03 |
 
 | Module / Package | Assigned Agent | Status | Locked File Paths | Last Updated |
 | :--- | :--- | :--- | :--- | :--- |
@@ -256,3 +256,12 @@ BATCH-05 implementation is complete: safe target-folder resolution, portable fil
 - Main-branch hosted CI run #415 (`47084336319`) is validating the merged beta. It runs JVM tests, lint, debug/release assembly, dependency alignment and instrumentation APK compilation only.
 - Earlier push/PR runs #407/#408 passed on the CI workflow commit. Do not confuse those runs with emulator/device verification.
 - LIB-01..LIB-09 remains IMPLEMENTED / LOCAL VERIFICATION PENDING. The user still owns local installation and emulator/device acceptance. No stable tag or public release is implied.
+
+
+## UIX handoff — 2026-12-03
+
+- Branch: `fix/-ui-design`; code checkpoint before documentation updates: `e27c3af2622e1d4cf5d785703d89326dac06b11f`.
+- Implemented shared reorderable/persisted sort-chip controls; per-section sort direction and selected criterion persistence; long-press selection in Songs, Videos, Browse files, local/remote playlist collections and local playlist tracks; selection-aware Back handling; unified swipeable local/remote playlist pager; persisted playlist Grid/List; full-screen Now Playing; and shared playhead-bounded wavy progress in full and mini player.
+- Known gaps: folder-container selection and remote playlist detail track selection; playlist collage artwork and remote playlist overflow menus; true video Resolution sorting because the media model has no resolution fields; true local playlist Last Modified because `PlaylistModel` has no modified timestamp; Browse Date Modified currently uses date-added metadata.
+- Validation: source inspection only. No Gradle build, tests, CI, emulator or device checks were run at the user's direction.
+- Lock released for this session. Resume with UIX-07 and remaining UX gaps, then run the user's requested local build/device verification before marking DONE.
