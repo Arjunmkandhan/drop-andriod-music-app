@@ -6,6 +6,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -57,6 +59,8 @@ fun SortChipBar(
         )
     }
     var reorderMode by remember(sectionKey) { mutableStateOf(false) }
+    LaunchedEffect(selectedKey) { prefs.edit().putString("selected:$sectionKey", selectedKey).apply() }
+    BackHandler(enabled = reorderMode) { reorderMode = false; draggingKey = null; dragAccumulated = 0f }
     var dragAccumulated by remember { mutableFloatStateOf(0f) }
     var draggingKey by remember { mutableStateOf<String?>(null) }
     val haptic = LocalHapticFeedback.current
@@ -105,7 +109,7 @@ fun SortChipBar(
                                     if (from != to) {
                                         order = order.toMutableList().also { it.add(to, it.removeAt(from)) }
                                         prefs.edit().putString("order:$sectionKey", order.joinToString("|")).apply()
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     }
                                     dragAccumulated = 0f
                                 }
