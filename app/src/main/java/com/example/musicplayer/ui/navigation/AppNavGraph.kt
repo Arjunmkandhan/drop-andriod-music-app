@@ -4,6 +4,12 @@ import com.example.musicplayer.ui.about.AboutScreen
 import com.example.musicplayer.ui.settings.AppSettingsRepository
 import com.example.musicplayer.ui.settings.SettingsScreen
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -104,6 +110,11 @@ fun AppNavGraph(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     var showFullPlayer by remember { mutableStateOf(false) }
+    val activeRoute = currentDestination?.route
+    val isNestedDestination = activeRoute != null && TopTab.entries.none { it.route == activeRoute }
+    BackHandler(enabled = showFullPlayer || isNestedDestination) {
+        if (showFullPlayer) showFullPlayer = false else navController.popBackStack()
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -189,15 +200,8 @@ fun AppNavGraph(
                     onPlaylistClick = { playlistId ->
                         navController.navigate("playlist_detail/$playlistId")
                     },
-                    onRemotePlaylistsClick = { navController.navigate(ROUTE_REMOTE_PLAYLISTS) },
-                )
-            }
-
-            composable(ROUTE_REMOTE_PLAYLISTS) {
-                DynamicPlaylistsScreen(
-                    viewModel = dynamicPlaylistViewModel,
-                    onBack = { navController.popBackStack() },
-                    onPlaylistClick = { playlistId -> navController.navigate("playlists/remote/$playlistId") },
+                    remoteViewModel = dynamicPlaylistViewModel,
+                    onRemotePlaylistClick = { playlistId -> navController.navigate("playlists/remote/$playlistId") },
                 )
             }
 
@@ -278,10 +282,15 @@ fun AppNavGraph(
         }
     }
 
-    if (showFullPlayer) {
+    AnimatedVisibility(
+        visible = showFullPlayer,
+        enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
+        exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
+    ) {
         FullPlayerSheet(
             playerController = playerController,
             onDismiss = { showFullPlayer = false },
+            modifier = Modifier.fillMaxSize(),
         )
     }
 }
