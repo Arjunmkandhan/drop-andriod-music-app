@@ -735,3 +735,12 @@
 **Validation:** No final CI has run on these corrections yet. No local Gradle build, emulator, physical-device, TalkBack, or connected instrumentation execution. Schema v4 must be checked from the next successful artifact.
 
 **Next:** Commit the final verification handoff, run hosted CI on that exact head, inspect the generated v4 schema JSON, and record the result. If KSP still fails, inspect the artifact/workspace schema output before changing entity definitions.
+
+## [2026-12-03 19:35 IST] [AGENT: ChatGPT] [MODEL: GPT-6] — Final hosted CI started after KSP serialization fix
+
+- **Branch:** `fix/-ui-design`
+- **CI run:** [#47121897513](https://github.com/Arjunmkandhan/drop-andriod-music-app/actions/runs/47121897513)
+- **Validated head:** `11272cfbed631de89264a1560ca45a1eb8641edf`
+- **Status at log time:** dependency alignment checks passed; combined JVM tests, lint, debug/release APK builds, and instrumentation APK compilation were still in progress. Room schema artifact upload had not started.
+- **Workflow correction:** Gradle verification now runs with `--no-parallel --max-workers=1` to prevent concurrent debug/release KSP writes to the same Room schema v4 output.
+- **No emulator, physical-device, TalkBack, or connected instrumentation test execution.** Do not mark UIX-08 fully verified until run #47121897513 completes and the v4 schema artifact is reviewed.
