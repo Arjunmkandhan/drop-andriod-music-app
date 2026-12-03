@@ -78,14 +78,17 @@ data class MediaItemModel(
     val sizeBytes: Long,
     val dateAddedSec: Long,
     val mediaType: MediaType,
-    val isYouTubeDownload: Boolean = false
+    val isYouTubeDownload: Boolean = false,
+    val videoWidthPx: Int? = null,
+    val videoHeightPx: Int? = null
 )
 
 data class PlaylistModel(
     val playlistId: Long,
     val name: String,
     val trackCount: Int,
-    val createdAt: Long
+    val createdAt: Long,
+    val updatedAt: Long = createdAt
 )
 ```
 
