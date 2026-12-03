@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
@@ -103,7 +104,7 @@ class DynamicPlaylistViewModel(
 
     val playlistArtwork: StateFlow<Map<Long, List<PlaylistArtworkItem>>> =
         database.dynamicPlaylistDao().observePlaylistArtwork()
-            .let { flow -> kotlinx.coroutines.flow.map(flow) { items -> items.groupBy { it.playlistId } } }
+            .map { items -> items.groupBy { it.playlistId } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyMap())
 
     val jobs: StateFlow<List<BatchJobEntity>> = jobsRepository.observeJobs()
