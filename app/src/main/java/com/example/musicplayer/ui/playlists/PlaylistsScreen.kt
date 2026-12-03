@@ -88,6 +88,7 @@ fun PlaylistsScreen(
     }
     LaunchedEffect(activeTab) { if (pagerState.currentPage != activeTab) pagerState.animateScrollToPage(activeTab) }
     LaunchedEffect(pagerState.currentPage) { activeTab = pagerState.currentPage }
+    LaunchedEffect(activeTab) { isSelectionMode = false; selectedLocalIds = emptySet(); selectedRemoteIds = emptySet() }
     var menuExpanded by remember { mutableStateOf(false) }
     var showCreate by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
