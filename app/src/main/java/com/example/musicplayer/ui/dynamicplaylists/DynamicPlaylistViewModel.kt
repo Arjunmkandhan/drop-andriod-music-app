@@ -327,14 +327,19 @@ class DynamicPlaylistViewModel(
         dynamicSyncEnabled: Boolean,
     ) {
         viewModelScope.launch {
-            val updated = database.dynamicPlaylistDao().updatePlaylistPreferences(
-                playlistId = playlistId,
-                orderedEnabled = orderedEnabled,
-                dynamicSyncEnabled = dynamicSyncEnabled,
-                updatedAt = System.currentTimeMillis(),
-            )
-            if (updated > 0) {
-                _message.value = if (dynamicSyncEnabled) "Dynamic sync enabled." else "Dynamic sync disabled."
+            runCatching {
+                database.dynamicPlaylistDao().updatePlaylistPreferences(
+                    playlistId = playlistId,
+                    orderedEnabled = orderedEnabled,
+                    dynamicSyncEnabled = dynamicSyncEnabled,
+                    updatedAt = System.currentTimeMillis(),
+                )
+            }.onSuccess { updated ->
+                if (updated > 0) {
+                    _message.value = if (dynamicSyncEnabled) "Dynamic sync enabled." else "Dynamic sync disabled."
+                }
+            }.onFailure { error ->
+                _message.value = error.message ?: "Could not update playlist preferences."
             }
         }
     }
