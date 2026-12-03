@@ -86,9 +86,11 @@ fun BrowseScreen(
     var trackForPlaylistDialog by remember { mutableStateOf<MediaItemModel?>(null) }
     var isSelectionMode by remember { mutableStateOf(false) }
     var selectedTrackIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var selectedFolderPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showBulkPlaylistDialog by remember { mutableStateOf(false) }
-    BackHandler(enabled = isSelectionMode || state.selectedFolderPath != null || state.searchQuery.isNotBlank()) {
+    BackHandler(enabled = isSelectionMode || selectedFolderPaths.isNotEmpty() || state.selectedFolderPath != null || state.searchQuery.isNotBlank()) {
         if (isSelectionMode) { isSelectionMode = false; selectedTrackIds = emptySet() }
+        else if (selectedFolderPaths.isNotEmpty()) selectedFolderPaths = emptySet()
         else if (state.selectedFolderPath != null) viewModel.clearSelectedFolder()
         else viewModel.onSearchQueryChange("")
     }
@@ -190,16 +192,29 @@ fun BrowseScreen(
             },
         )
 
-        if (isSelectionMode) {
+        if (isSelectionMode || selectedFolderPaths.isNotEmpty()) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = { isSelectionMode = false; selectedTrackIds = emptySet() }) { Text("Close") }
-                Text("${selectedTrackIds.size} selected", style = MaterialTheme.typography.titleSmall)
+                TextButton(onClick = { isSelectionMode = false; selectedTrackIds = emptySet(); selectedFolderPaths = emptySet() }) { Text("Close") }
+                Text(
+                    "${if (state.selectedFolderPath == null) selectedFolderPaths.size else selectedTrackIds.size} selected",
+                    style = MaterialTheme.typography.titleSmall,
+                )
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                TextButton(onClick = { selectedTrackIds = if (selectedTrackIds.size == state.folderSongs.size) emptySet() else state.folderSongs.map { it.id }.toSet() }) { Text("Select all") }
-                TextButton(enabled = selectedTrackIds.isNotEmpty(), onClick = { showBulkPlaylistDialog = true }) { Text("Add to playlist") }
+                if (state.selectedFolderPath == null) {
+                    TextButton(onClick = {
+                        selectedFolderPaths = if (selectedFolderPaths.size == state.folders.size) emptySet() else state.folders.map { it.path }.toSet()
+                    }) { Text("Select all") }
+                    TextButton(
+                        enabled = selectedFolderPaths.size == 1,
+                        onClick = { selectedFolderPaths.firstOrNull()?.let(viewModel::selectFolder); selectedFolderPaths = emptySet() },
+                    ) { Text("Open") }
+                } else {
+                    TextButton(onClick = { selectedTrackIds = if (selectedTrackIds.size == state.folderSongs.size) emptySet() else state.folderSongs.map { it.id }.toSet() }) { Text("Select all") }
+                    TextButton(enabled = selectedTrackIds.isNotEmpty(), onClick = { showBulkPlaylistDialog = true }) { Text("Add to playlist") }
+                }
             }
         }
 
@@ -209,6 +224,10 @@ fun BrowseScreen(
                 folders = state.folders,
                 onFolderClick = viewModel::selectFolder,
                 onScanRequested = viewModel::fullScanLibrary,
+                selectionMode = selectedFolderPaths.isNotEmpty(),
+                selectedPaths = selectedFolderPaths,
+                onToggleSelection = { path -> selectedFolderPaths = if (path in selectedFolderPaths) selectedFolderPaths - path else selectedFolderPaths + path },
+                onLongPressSelection = { path -> selectedFolderPaths = selectedFolderPaths + path },
             )
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
