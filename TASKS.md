@@ -218,9 +218,9 @@ V2.1.0 source changes are pushed to `feat/batch-dynamic-playlists`. No Gradle bu
 
 | ID | Ticket | Target Files | Depends On | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **CI-01** | **Comprehensive Android verification** — Run every JVM test and Android instrumentation test, lint, debug/release APK builds, Room/serialization dependency alignment, and instrumentation on Android API 35 and 36. Keep CI coverage aligned with every checked-in test class and expand tests as feature work adds coverage. | `.github/workflows/android-ci.yml`, `app/src/test/**`, `app/src/androidTest/**`, relevant compile fixes, `TASKS.md`, `SHARED.md`, `LOGS.md` | Existing feature implementation | `IN_PROGRESS — TCG fallback correction committed in 1f0fef3; fresh runs #403/#404 in progress on that code SHA` |
+| **CI-01** | **Hosted Android build verification** — Run all JVM unit tests, compile the Android instrumentation test APK without launching an emulator, lint, debug/release APK builds, and Room/serialization dependency alignment. Emulator/device test execution is performed locally by the user. | `.github/workflows/android-ci.yml`, `app/src/test/**`, `app/src/androidTest/**`, relevant compile fixes, `TASKS.md`, `SHARED.md`, `LOGS.md` | Existing feature implementation | `IN_PROGRESS — hosted emulator execution removed per user direction; latest workflow update pending CI verification` |
 
-**Coverage boundary:** The workflow executes the full checked-in JVM and Android instrumentation suites, not just selected test classes. The current suite covers scanner/reconciliation safety, parsers and URL classification, YouTube matching, download publication/retry/job state, Room migrations and dynamic-playlist sync/archive, sorting/queue behavior, media filtering, FastScroller bounds, and the existing Compose screen tests. Automated tests do not yet exercise every end-to-end user journey (notably real provider/network behavior, all navigation/player lifecycle paths, permissions on physical devices, and every screen interaction); these remain explicit follow-up test work/manual acceptance rather than being falsely described as covered.
+**Coverage boundary:** CI executes the full checked-in JVM unit-test suite and compiles the complete Android instrumentation-test source set into the test APK. It does **not** launch an emulator or execute instrumentation tests. The suite includes scanner/reconciliation, parsers, YouTube matching, download/job state, Room migrations, dynamic-playlist sync/archive, sorting/queue behavior, media filtering, FastScroller bounds, and Compose screen tests. Emulator/device execution, provider/network smoke tests, permissions, and full end-to-end user journeys are left to local testing and manual acceptance.
 
 
 ## CI-01 emulator runner correction — 2026-12-03
@@ -241,3 +241,11 @@ V2.1.0 source changes are pushed to `feat/batch-dynamic-playlists`. No Gradle bu
 - API 35 and API 36 emulators successfully booted with TCG. Instrumentation did not execute because `:app:compileDebugAndroidTestKotlin` failed. Exact compiler diagnostic: `app/src/androidTest/java/com/example/musicplayer/ui/more/MoreScreenTest.kt:26:21 No value passed for parameter 'onHistoryClick'.`
 - Corrected the Compose test invocation with the required no-op `onHistoryClick` callback. This is a test-source compile defect, not transient infrastructure; emulator startup is now working.
 - Validation pending fresh push and pull_request CI for this correction. Existing test suite is not exhaustive; physical-device permission, provider/network, full navigation/player lifecycle and manual acceptance gaps remain. Preserve LIB-01..LIB-09 and CI-01 locks.
+
+
+## CI-01 — hosted workflow without emulator execution (2026-12-03)
+
+- Per the user's direction, remove the Android emulator matrix from GitHub Actions; emulator startup and instrumentation execution are not reliable on hosted runners and will be tested locally by the user.
+- Keep CI useful by running the complete JVM unit-test suite, lint, debug/release APK builds, Room/serialization runtime alignment, and `:app:assembleDebugAndroidTest` so Android instrumentation test sources still compile into a test APK.
+- No connected-device task, emulator action, API-level matrix, or TCG fallback remains in hosted CI.
+- CI-01 remains IN_PROGRESS until fresh hosted CI runs pass. Physical-device/emulator execution remains a separate local acceptance step owned by the user.

@@ -566,3 +566,15 @@
 **Validation:** Inspected failed job logs for API 35 and API 36 and confirmed the exact Kotlin compiler diagnostic. Reviewed `MoreScreen.kt` signature and the affected Compose test. No local Gradle execution available; fresh CI is pending.
 **Not run / limitations:** Instrumentation tests have not executed yet. No physical-device/manual tests. Existing automated suite does not prove exhaustive end-to-end feature coverage.
 **Next agent should:** Verify new branch head and inspect push + pull_request CI for that exact implementation SHA; monitor JVM/build and API 35/API 36 instrumentation until all pass. Keep CI-01 and LIB-01..LIB-09 locks active.
+
+
+## [2026-12-03 15:XX IST] [AGENT: ChatGPT] [MODEL: GPT-6] — Remove emulator execution from hosted Android CI
+**Branch:** `feat/batch-dynamic-playlists`  
+**Commit:** pending  
+**Phase/Task:** CI-01 / hosted Android build verification  
+**Files changed:** `.github/workflows/android-ci.yml`, `TASKS.md`, `SHARED.md`, `LOGS.md`, `CHANGELOG_AGENT.md`  
+**User decision:** Do not run emulator or connected instrumentation tests in GitHub Actions. The user will install the app and execute emulator/device tests locally, then report any bugs for investigation and fixes.  
+**Workflow change:** Removed the API 35/36 emulator matrix, emulator-runner action, TCG fallback and `connectedDebugAndroidTest` execution. Hosted CI retains all JVM unit tests, lint, debug/release APK builds, Room/serialization runtime alignment, and adds `:app:assembleDebugAndroidTest` to compile/package Android instrumentation tests without booting a device.  
+**Validation:** Re-read AGENTS.md, AGENT_PROTOCOL.md, recent LOGS.md entries, TASKS.md, SHARED.md, CONTEXT.md and ARCHITECTURE.md; inspected the canonical Android app skill and current branch head. Workflow and documentation edits reviewed structurally. Fresh CI has not yet run; no Gradle task was executed locally.  
+**Not run / limitations:** No emulator or physical-device test was run. `assembleDebugAndroidTest` compiles/packages instrumentation tests only; it does not execute them. Hosted CI verification is pending. LIB-01..LIB-09 remains pending user-run local/device acceptance.  
+**Next agent should:** Verify branch head and inspect fresh push/PR runs. Confirm JVM tests, lint, debug/release builds, runtime alignment and `assembleDebugAndroidTest` all pass. Do not add emulator execution back to hosted CI. After hosted checks pass, wait for user local installation/device results and address only reported or reproduced defects.

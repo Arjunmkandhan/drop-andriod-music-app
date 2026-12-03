@@ -19,8 +19,8 @@
 
 | Module / Package | Assigned Agent | Status | Locked File Paths | Last Updated |
 | :--- | :--- | :--- | :--- | :--- |
-| LIB-01..LIB-09 ordinary library/playlist/player UX (Issue #20) | GPT-6 | `LOCKED — source fixes committed; comprehensive CI and local/device verification pending` | `app/src/main/java/com/example/musicplayer/ui/playlists/PlaylistDetailScreen.kt`, `app/src/main/java/com/example/musicplayer/ui/videos/VideosScreen.kt`, ui/songs, ui/playlists, ui/history, FastScroller, navigation, More, player, data/local, focused tests, app/schemas/**/3.json | 2026-12-03 |
-| CI-01 comprehensive Android verification | GPT-6 | `LOCKED — TCG fallback correction committed in 1f0fef3; fresh runs #403/#404 in progress` | `.github/workflows/android-ci.yml`, `VideosScreen.kt`, `TASKS.md`, `SHARED.md`, `LOGS.md`, `CHANGELOG_AGENT.md` | 2026-12-03 |
+| LIB-01..LIB-09 ordinary library/playlist/player UX (Issue #20) | GPT-6 | `LOCKED — source fixes committed; hosted build checks and user-run local/device verification pending` | `app/src/main/java/com/example/musicplayer/ui/playlists/PlaylistDetailScreen.kt`, `app/src/main/java/com/example/musicplayer/ui/videos/VideosScreen.kt`, ui/songs, ui/playlists, ui/history, FastScroller, navigation, More, player, data/local, focused tests, app/schemas/**/3.json | 2026-12-03 |
+| CI-01 comprehensive Android verification | GPT-6 | `LOCKED — hosted CI excludes emulator execution; JVM/build and androidTest APK compilation verification pending` | `.github/workflows/android-ci.yml`, `VideosScreen.kt`, `TASKS.md`, `SHARED.md`, `LOGS.md`, `CHANGELOG_AGENT.md` | 2026-12-03 |
 | `gradle/` & `AndroidManifest.xml` | Setup / Human | `DONE` | `gradle/libs.versions.toml`, `app/build.gradle.kts`, `AndroidManifest.xml` | 2026-11-21 |
 | Build compatibility setting | Codex | `DONE` | `gradle.properties`, `gradle/libs.versions.toml` | 2026-11-29 |
 | Android storage permissions | Codex | `DONE` | `app/src/main/AndroidManifest.xml` (T-02) | 2026-11-29 |
@@ -227,3 +227,13 @@ BATCH-05 implementation is complete: safe target-folder resolution, portable fil
 
 
 * **[2026-12-03] [AGENT: ChatGPT] [MODEL: GPT-6] [CI-01 instrumentation compile correction]** - TCG-enabled API 35/36 emulators now boot, but both instrumentation jobs stop during `compileDebugAndroidTestKotlin` on `MoreScreenTest.kt:26:21` because the test omitted the newly required `onHistoryClick` argument. Added a no-op callback to the existing test invocation. This is a test compilation defect, not an emulator/infrastructure failure. Fresh CI is required; keep CI-01 and LIB-01..LIB-09 locked.
+
+
+## CI-01 handoff — emulator execution moved to local testing (2026-12-03)
+
+- User decision: do not launch Android emulators or execute connected instrumentation tests in GitHub Actions. The user will install the APK and run emulator/device tests locally, then report any bugs for remediation.
+- Hosted CI scope: full JVM unit tests, lint, debug/release APK assembly, Room/serialization runtime alignment, and `:app:assembleDebugAndroidTest` (compile the instrumentation test sources and package the test APK only).
+- Explicitly excluded: `reactivecircus/android-emulator-runner`, API 35/36 emulator matrix, `connectedDebugAndroidTest`, emulator boot/TCG settings.
+- CI-01 remains locked until the revised hosted workflow passes. LIB-01..LIB-09 remains locked pending the user's local build/device acceptance and any reported issues.
+- Current branch before this handoff: `feat/batch-dynamic-playlists` at `f4a75f247c5d20b3d630652333e4f7e5c1bb3d7a`; revised workflow/docs commit pending.
+- Next: inspect fresh push/PR runs for the revised workflow. If hosted checks pass, report that boundary clearly and wait for the user's local emulator/device results; do not start emulator jobs in CI.

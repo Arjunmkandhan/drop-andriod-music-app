@@ -92,3 +92,11 @@
 - Runs #403/#404 on `1f0fef3fdb893feb3206de6d0eb38cd09ec6a1fd` passed JVM tests, lint, debug/release builds and emulator startup, but API 35/36 instrumentation compilation failed because `MoreScreenTest` omitted the required `onHistoryClick` argument.
 - Added `onHistoryClick = {}` to the existing test fixture. No production behavior or dependency changed.
 - Fresh push and pull_request CI required. Keep verification pending; physical-device/manual and exhaustive end-to-end coverage are not claimed.
+
+
+## CI-01 — Move emulator and instrumentation execution to local testing (2026-12-03)
+- Per user direction, removed Android emulator execution from GitHub Actions because hosted emulator runs are unreliable.
+- CI continues to run all JVM unit tests, lint, debug/release APK assembly, and Room/serialization dependency alignment.
+- Added `:app:assembleDebugAndroidTest` so instrumentation test sources still compile and package into a test APK; CI does not boot an emulator or execute connected tests.
+- User owns local app installation and emulator/device testing. LIB-01..LIB-09 remains pending local acceptance; fix any bugs the user reports.
+- Fresh CI verification of the revised workflow is pending.
