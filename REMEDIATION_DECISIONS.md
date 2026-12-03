@@ -46,3 +46,8 @@
 - [ ] Only after user acceptance should the branch be merged into main and tagged/released as v2.0.0.
 
 **Status:** Implementation branch in progress. Do not call this a validated stable release until the gates above pass.
+
+
+## Superseding decision — Drop 3.0.0-beta integration (2026-12-03)
+
+The earlier v2.0.0 instruction that the user would personally merge the branch is historical and is superseded for this task only. The user has now explicitly authorized merging `feat/batch-dynamic-playlists` into `main` as Drop `3.0.0-beta` (versionCode 4). The merge is permitted after the final beta candidate's hosted CI passes. Local emulator/device acceptance remains pending and must remain visible as an outstanding beta validation item. This authorization does not authorize a stable tag, public release, or a claim of device certification.

@@ -310,3 +310,8 @@ The provider-neutral classifier lives in `app/src/main/java/com/example/musicpla
 - Matching-review and interrupted-matching states do not consume the download retry budget. Interrupted downloads do consume an attempt because the transfer had started.
 - Adaptive mux options are exposed only when a compatible MP4 video codec and M4A audio pair exist. Without that pair, the worker falls back to audio or a muxed stream rather than producing a silent video or attempting an unsupported Opus/VP9/AV1 MP4 mux.
 - Tests added in `BatchJobDaoStateTest` cover atomic claims, attempt counts, retry deadlines, interrupted matching recovery and cancellation state preservation. These tests have not been executed; no CI/build result is claimed because the user explicitly asked to skip CI.
+
+
+## 3.0.0-beta integration status — 2026-12-03
+
+BATCH-00..13 implementation and the related remediation/library UX changes are integrated on `feat/batch-dynamic-playlists`. BATCH-14 remains abandoned/out of scope. The app is versioned `3.0.0-beta` (versionCode 4); Room schema v3 adds playback history through `MIGRATION_2_3`. Hosted CI runs #407/#408 passed on workflow commit `9ef9360e6291b188877852617c99b5e50bdc06f7`; fresh CI is required for the final beta version/docs/schema commit. Instrumentation sources are compiled into a test APK only; local emulator/device execution and provider end-to-end testing remain pending. The user authorized merging to main as a beta, not a stable release.

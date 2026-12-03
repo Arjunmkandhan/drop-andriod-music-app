@@ -189,3 +189,13 @@ BATCH-00 through BATCH-03 are DONE and CI-verified as recorded above. BATCH-04 t
 The integration branch `fix/batch-008-worker-ui-audit` contains the original BATCH-00..13 implementation from `feat/batch-dynamic-playlists`, the Phase 1 corrections (BATCH-001..003), and the BATCH-008 worker/UI audit. BATCH-004/005/006 were already implemented on the feature branch; this closeout additionally moves playlist-related filesystem inspection, folder creation/deletion, and provider parsing onto `Dispatchers.IO` so blocking operations do not execute from Compose/ViewModel main-thread scopes. BATCH-007's dedicated worker, bounded transfers, serialized extraction, retry/backoff, provider cooldown, cancellation handling, and aggregate notifications remain in place. BATCH-008 CI passed on the integration branch. Other previously added tests remain unexecuted in this pass because the user requested that CI not be a gate; no local Gradle/device verification is claimed.
 
 **Implementation phases:** Phase 1 = BATCH-001..003; Phase 2 = BATCH-008 followed by review/hardening of BATCH-005, BATCH-006, and BATCH-004; Phase 3 = BATCH-007. All of these implementation scopes are present on the integration branch. BATCH-14 remains intentionally abandoned/out of scope as previously directed.
+
+
+## 3.0.0-beta integration handoff — 2026-12-03
+
+- The feature branch includes BATCH-00..13 plus the later library UX work tracked by LIB-01..LIB-09. BATCH-14 remains abandoned/out of scope.
+- Android app metadata: `versionName = "3.0.0-beta"`, `versionCode = 4`.
+- Room schema v3 is checked in; it adds `playback_history` using the additive v2→v3 migration. Generated snapshot: `app/schemas/com.example.musicplayer.data.local.AppDatabase/3.json`.
+- Hosted CI #407/#408 passed on prior workflow commit 9ef9360. CI executes JVM tests, lint, debug/release builds, runtime alignment and instrumentation APK compilation; it does not boot an emulator or run connected tests.
+- The final beta commit must receive fresh hosted CI. Local Gradle/device/provider-flow acceptance remains pending and user-owned. Do not claim full feature acceptance or stable release readiness until the user completes that validation.
+- User has explicitly authorized merging this branch to `main` as a beta. No stable release tag is implied.
